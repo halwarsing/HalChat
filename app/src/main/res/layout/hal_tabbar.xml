@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Нижние вкладки «Чаты · Обзор · Магазин · Профиль», как sc-tabbar на вебе.
+Подключается include в MainActivity, MeetActivity, MarketActivity и экране профиля. Текущую вкладку код отмечает setSelected(true) у tab*-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/halTabBar"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingStart="6dp"
+    android:paddingEnd="6dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="4dp"
+    android:background="@drawable/hal_tabbar_bg">
+
+    <LinearLayout
+        android:id="@+id/tabChats"
+        style="@style/HalTab"
+        android:contentDescription="@string/hal_tab_chats">
+        <FrameLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content">
+            <ImageView
+                style="@style/HalTabIcon"
+                android:src="@drawable/ic_tab_chats"/>
+            <TextView
+                android:id="@+id/tabChatsBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="20dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="-5dp"
+                android:layout_marginEnd="-13dp"
+                android:minWidth="20dp"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:gravity="center"
+                android:background="@drawable/hal_counter"
+                android:fontFamily="@font/manrope_extrabold"
+                android:textColor="@color/white"
+                android:textSize="11sp"
+                android:visibility="gone"
+                tools:text="4"
+                tools:visibility="visible"/>
+        </FrameLayout>
+        <TextView
+            style="@style/HalTabText"
+            android:text="@string/hal_tab_chats"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/tabMeet"
+        style="@style/HalTab"
+        android:contentDescription="@string/hal_tab_meet">
+        <ImageView
+            style="@style/HalTabIcon"
+            android:src="@drawable/ic_meet"/>
+        <TextView
+            style="@style/HalTabText"
+            android:text="@string/hal_tab_meet"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/tabMarket"
+        style="@style/HalTab"
+        android:contentDescription="@string/hal_tab_market">
+        <ImageView
+            style="@style/HalTabIcon"
+            android:src="@drawable/ic_market"/>
+        <TextView
+            style="@style/HalTabText"
+            android:text="@string/hal_tab_market"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/tabProfile"
+        style="@style/HalTab"
+        android:contentDescription="@string/hal_tab_profile">
+        <ImageView
+            style="@style/HalTabIcon"
+            android:src="@drawable/ic_tab_profile"/>
+        <TextView
+            style="@style/HalTabText"
+            android:text="@string/hal_tab_profile"/>
+    </LinearLayout>
+</LinearLayout>

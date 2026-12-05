@@ -2,19 +2,99 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="background">#252525</color>
-    <color name="backgroundToolbar">#8c0f1014</color>
-    <color name="secondBackground">#16181f</color>
-    <color name="thirdBackground">#1b1f27</color>
-    <color name="backgroundInput">#A61f2230</color>
-    <color name="hcStroke">#1FFFFFFF</color>
-    <color name="disabledBtn">#222222</color>
-    <color name="textColor">#FFFFFF</color>
-    <color name="textHintColor">#C8C8C8</color>
     <color name="transparent">#00000000</color>
-    <color name="accientBackground">#4A90E2</color>
-    <color name="fourthBackground">#1F2230</color>
     <color name="accent1">#ff2fb9</color>
     <color name="accent2">#6a5cff</color>
-    <color name="backgroundHint">#B816181F</color>
+    <!--Фирменный синий иконок HalChat-->
+    <color name="accientBackground">#4A90E2</color>
+
+    <!--HalDesign: тёмная тема (по умолчанию), светлая — values-notnight/colors.xml. Как sc-* в selectChat3.css-->
+    <color name="halBgTop">#0E0F14</color>
+    <color name="halBgBottom">#131622</color>
+    <color name="halGlowPink">#29FE007E</color>
+    <color name="halGlowBlue">#293A01FF</color>
+    <color name="halGlowWhite">#0FFFFFFF</color>
+    <!--Сплошной фон под панелями, где градиент не нужен-->
+    <color name="halBg">#11121A</color>
+    <color name="halPanel">#A816181F</color>
+    <color name="halPanelSolid">#16181F</color>
+    <color name="halSurface">#1B1E28</color>
+    <color name="halInput">#8C0F1014</color>
+    <color name="halChip">#991F2230</color>
+    <color name="halTile">#0DFFFFFF</color>
+    <color name="halStroke">#14FFFFFF</color>
+    <color name="halStroke2">#1FFFFFFF</color>
+    <color name="halPress">#0DFFFFFF</color>
+    <color name="halScrim">#9E06070A</color>
+    <color name="halText">#E8EAF2</color>
+    <color name="halText2">#CFD3E4</color>
+    <color name="halMuted">#9AA0B5</color>
+    <!--Белые части иконок, лежащие прямо на фоне (стрелки, крестик)-->
+    <color name="halIcon">#E8EAF2</color>
+    <color name="halBubbleIn">#1F2230</color>
+    <color name="halBubbleOut">#282A3B</color>
+    <!--Обводка своего сообщения: accent1→accent2 на 45 %-->
+    <color name="halOutLine1">#73FF2FB9</color>
+    <color name="halOutLine2">#736A5CFF</color>
+    <color name="halPollBar">#29E8EAF2</color>
+    <color name="halDot">#B8C1CC</color>
+    <color name="halSelected1">#2EFE007E</color>
+    <color name="halSelected2">#2E3A01FF</color>
+    <!--Обводка выбранной карточки варианта (cc-option на вебе)-->
+    <color name="halSelLine">#999B84FF</color>
+    <color name="halOnline">#3DDC97</color>
+    <color name="halDanger">#FF4D6D</color>
+    <color name="halWarn">#FFC266</color>
+    <color name="halWarnBg">#1AFFC266</color>
+    <color name="halWarnStroke">#59FFC266</color>
+    <color name="halLink">#4AD1FF</color>
+    <color name="halAiBg">#144AD1FF</color>
+    <color name="halAiStroke">#734AD1FF</color>
+    <color name="halTabBar">#F0101117</color>
+    <color name="halStatusBar">#0E0F14</color>
+    <color name="halNavBar">#101117</color>
+    <color name="halDisabled">#33FFFFFF</color>
+    <color name="halPriceFreeBg">#2610B981</color>
+    <color name="halPriceFree">#3DDC97</color>
+    <color name="halPriceHbnBg">#26D946EF</color>
+    <color name="halPriceHbn">#F0ABFC</color>
+    <!--Ники в группах, по fromId % 8-->
+    <color name="halNick0">#FF6FCF</color>
+    <color name="halNick1">#4AD1FF</color>
+    <color name="halNick2">#3DDC97</color>
+    <color name="halNick3">#FFB347</color>
+    <color name="halNick4">#A79BFF</color>
+    <color name="halNick5">#FF8A8A</color>
+    <color name="halNick6">#7FE3D0</color>
+    <color name="halNick7">#E8C26A</color>
+
+    <!--Старые имена: ссылаются на HalDesign, чтобы все экраны меняли тему вместе-->
+    <color name="background">@color/halBg</color>
+    <color name="backgroundToolbar">@color/halPanel</color>
+    <color name="secondBackground">@color/halPanelSolid</color>
+    <color name="thirdBackground">@color/halSurface</color>
+    <color name="fourthBackground">@color/halBubbleIn</color>
+    <color name="backgroundInput">@color/halInput</color>
+    <color name="backgroundHint">@color/halPanel</color>
+    <color name="hcStroke">@color/halStroke2</color>
+    <color name="disabledBtn">@color/halDisabled</color>
+    <color name="textColor">@color/halText</color>
+    <color name="textHintColor">@color/halMuted</color>
+
+    <!--HalChatMeet и HalNetMarket: те же токены HalDesign-->
+    <color name="meetPanel">@color/halPanel</color>
+    <color name="meetPanelSolid">@color/halPanelSolid</color>
+    <color name="meetStroke">@color/halStroke</color>
+    <color name="meetStroke2">@color/halStroke2</color>
+    <color name="meetInput">@color/halInput</color>
+    <color name="meetText">@color/halText</color>
+    <color name="meetText2">@color/halText2</color>
+    <color name="meetMuted">@color/halMuted</color>
+    <!--Середина градиента accent1→accent2: у Chip фон только сплошной-->
+    <color name="meetAccentMid">#B445DC</color>
+    <color name="meetOnline">@color/halOnline</color>
+    <color name="meetWarn">@color/halWarn</color>
+    <color name="meetDanger">@color/halDanger</color>
+    <color name="meetError">#FF9AA9</color>
+    <color name="meetStar">#FFD166</color>
 </resources>

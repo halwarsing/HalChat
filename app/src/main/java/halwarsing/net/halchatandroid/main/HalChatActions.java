@@ -10,6 +10,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import halwarsing.net.halchatandroid.type.HCAction;
+import halwarsing.net.halchatandroid.type.HCChat;
 
 public class HalChatActions {
     private static final String TAG="HCActions";
@@ -52,10 +53,9 @@ public class HalChatActions {
                         long newestActionId=getNewestActionId(actions);
 
                         if(actions.length()==0)return;
-
-                        for(int i=0;i<actions.length();i++) {
+                        for(int i=actions.length()-1;i>=0;i--) {
                             HCAction action=HCAction.getFromJSONAPI(actions.getJSONObject(i));
-                            if(action!=null)processAction(action).join();
+                            if(action!=null)processAction(action,lastAction>=0).join();
                         }
 
                         if(newestActionId>lastAction) {
@@ -89,7 +89,14 @@ public class HalChatActions {
 
 
 
-    protected CompletableFuture<Void> processAction(HCAction action) {
+    /**
+     * Применяет действие к локальным данным
+     *
+     * @param action Действие с сервера (по WS или из getActions)
+     * @param notify true - показать уведомление о приглашении, если чата ещё не было в БД
+     * @return Future, завершается после применения действия
+     */
+    protected CompletableFuture<Void> processAction(HCAction action,boolean notify) {
         Log.e(TAG,"Action: "+action.type+";"+action.uid);
         CompletableFuture<?> actionFuture=CompletableFuture.completedFuture(null);
         switch (action.type) {
@@ -106,7 +113,12 @@ public class HalChatActions {
             case 3:
                 //Invite User
                 if(action.toId==hc.idUser) {
-                    hc.chatGroupChats.addNewChat(action.fromChat);
+                    boolean isNewChat=!hc.chatGroupChats.hasChatInDB(action.fromChat);
+                    actionFuture=hc.chatGroupChats.addNewChat(action.fromChat).handle((v,error)->{
+                        if(error!=null)Log.e(TAG,"Invite addNewChat",error);
+                        else if(notify&&isNewChat)hc.notifNewChat(action.fromChat,action.fromId);
+                        return null;
+                    });
                 }
                 break;
             case 5:
@@ -118,7 +130,10 @@ public class HalChatActions {
                 break;
             case 10:
                 //exit chat
-                if(action.fromId==hc.idUser) {
+                HCChat exitChat=hc.chatGroupChats.getChatInfo(action.fromChat);
+                //Из личного чата выход любого участника удаляет чат на сервере (exitChat: isDelete=1, isExit=1 обоим)
+                boolean isPrivate=exitChat!=null&&(exitChat.chatType==1||exitChat.chatType==3);
+                if(action.fromId==hc.idUser||isPrivate) {
                     hc.chatGroupChats.deleteChat(action.fromChat);
                 } else {
                     hc.chatGroupChats.deleteChatUser(action.fromChat,action.fromId);

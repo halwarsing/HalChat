@@ -64,6 +64,7 @@ public class EmojiAdapter extends BaseAdapter {
         ImageView emojiImage = convertView.findViewById(R.id.emoji_image);
         hc.hd.getFileById(emoji.image).thenAccept(fileIcon->{
             new Handler(Looper.getMainLooper()).post(() -> {
+                if(!HalChatFunctionsLib.isAliveContext(context))return;
                 Glide.with(context)
                         .asDrawable()
                         .load(fileIcon)

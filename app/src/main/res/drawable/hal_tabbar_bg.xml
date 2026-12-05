@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Нижние вкладки (sc-tabbar): линия сверху-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape><solid android:color="@color/halStroke2"/></shape>
+    </item>
+    <item android:top="1dp">
+        <shape><solid android:color="@color/halTabBar"/></shape>
+    </item>
+</layer-list>

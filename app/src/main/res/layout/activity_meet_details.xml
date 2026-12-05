@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    tools:context=".main.MeetDetailsActivity">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingEnd="@dimen/meetScreenPadding"
+        android:background="@color/backgroundToolbar">
+        <ImageButton
+            android:id="@+id/toolbar_back"
+            android:layout_width="@dimen/meetTouch"
+            android:layout_height="@dimen/meetTouch"
+            android:layout_marginStart="4dp"
+            android:padding="12dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/meet_back"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_back" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="10dp"
+            android:text="@string/meet_title"
+            android:textColor="@color/meetText"
+            android:textSize="@dimen/meetTitleText"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <TextView
+            android:id="@+id/meetState"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:padding="24dp"
+            android:textColor="@color/meetMuted"
+            android:textSize="@dimen/meetBodyText"
+            android:text="@string/meet_loading" />
+
+        <ScrollView
+            android:id="@+id/meetContent"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingTop="16dp"
+                android:paddingBottom="20dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="@dimen/meetAvatarBig"
+                        android:layout_height="@dimen/meetAvatarBig"
+                        app:cardCornerRadius="@dimen/meetAvatarBigRadius"
+                        app:cardElevation="0dp"
+                        app:cardBackgroundColor="@color/meetStroke">
+                        <ImageView
+                            android:id="@+id/meetIcon"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:scaleType="centerCrop"
+                            android:contentDescription="@string/avatar_content"
+                            android:src="@drawable/ic_robot" />
+                    </androidx.cardview.widget.CardView>
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="14dp"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/meetName"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/meetText"
+                            android:textSize="@dimen/meetHeadText"
+                            android:textStyle="bold"
+                            android:textIsSelectable="true" />
+                        <TextView
+                            android:id="@+id/meetKind"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:textColor="@color/meetMuted"
+                            android:textSize="@dimen/meetCaptionText"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/meetDesc"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:lineSpacingMultiplier="1.3"
+                    android:textColor="@color/meetText2"
+                    android:textSize="@dimen/meetBodyText"
+                    android:textIsSelectable="true" />
+
+                <TextView
+                    android:id="@+id/meetTags"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:lineSpacingMultiplier="1.3"
+                    android:textColor="@color/accent1"
+                    android:textSize="@dimen/meetSmallText"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/meetStats"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
+                    android:background="@drawable/meet_tile"
+                    android:lineSpacingExtra="6dp"
+                    android:textColor="@color/meetText"
+                    android:textSize="@dimen/meetBodyText" />
+
+                <!--Жалоба внизу прокрутки, а не рядом с главными кнопками: чтобы не нажать случайно-->
+                <Button
+                    android:id="@+id/meetReport"
+                    style="@style/MeetButton.Danger"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/meetControlHeight"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/meet_report" />
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+
+    <!--Действия внизу, в зоне большого пальца. Если код скрыл все кнопки, панель нулевой высоты-->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/meetScreenPadding"
+        android:paddingEnd="@dimen/meetScreenPadding"
+        android:background="@drawable/meet_bottom_bar">
+        <Button
+            android:id="@+id/meetAction"
+            style="@style/MeetButton"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/meetMainBtnHeight"
+            android:layout_marginTop="12dp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <Button
+                android:id="@+id/meetFavorite"
+                style="@style/MeetButton.Secondary"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/meetControlHeight"
+                android:layout_weight="1"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="12dp" />
+            <Button
+                android:id="@+id/meetShare"
+                style="@style/MeetButton.Secondary"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/meetControlHeight"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="12dp"
+                android:text="@string/meet_share" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="button2" parent="Widget.AppCompat.Button">
         <item name="android:gravity">center_vertical|center_horizontal</item>
-        <item name="android:textColor">@color/textColor</item>
+        <item name="android:textColor">@color/white</item>
         <item name="android:textSize">@dimen/standardText</item>
         <item name="android:background">@drawable/round_btn</item>
         <item name="background">@drawable/round_btn</item>
@@ -11,14 +11,22 @@
         <item name="textAllCaps">false</item>
     </style>
 
+    <!--Главная кнопка: градиент, белый текст. Без отступов и подъёма MaterialButton, иначе тень не совпадает с фоном и по краям видны полосы-->
     <style name="button" parent="Widget.MaterialComponents.Button">
         <item name="android:gravity">center_vertical|center_horizontal</item>
-        <item name="android:textColor">@color/textColor</item>
-        <item name="android:textSize">@dimen/standardText</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:textSize">@dimen/halBodyText</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0</item>
         <item name="android:background">@drawable/round_btn</item>
         <item name="background">@drawable/round_btn</item>
         <item name="backgroundTint">@null</item>
         <item name="android:backgroundTint">@null</item>
+        <item name="android:minHeight">@dimen/halTouch</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">0dp</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
         <item name="textAllCaps">false</item>
@@ -40,10 +48,11 @@
         <item name="android:textColor">@color/textColor</item>
         <item name="android:textColorHint">@color/textHintColor</item>
         <item name="android:textSize">@dimen/standardText</item>
-        <item name="android:paddingStart">10dp</item>
-        <item name="android:paddingEnd">10dp</item>
-        <item name="android:paddingTop">5dp</item>
-        <item name="android:paddingBottom">5dp</item>
+        <item name="android:minHeight">@dimen/halTouch</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
         <item name="android:background">@drawable/round_input</item>
     </style>
 
@@ -92,15 +101,35 @@
         <item name="maxHeight">500dip</item>
     </style>
 
+    <!--Тема приложения (HalDesign). Название историческое: тема и тёмная, и светлая, цвета из values / values-notnight-->
     <style name="HalChatAndroidThemeDark" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
-        <item name="android:fontFamily">@font/robotocondensed</item>
-        <item name="fontFamily">@font/robotocondensed</item>
+        <item name="android:fontFamily">@font/manrope</item>
+        <item name="fontFamily">@font/manrope</item>
         <item name="android:textSize">@dimen/standardText</item>
-        <item name="colorPrimary">@color/backgroundToolbar</item>
-        <item name="colorPrimaryDark">@color/backgroundToolbar</item>
-        <item name="colorAccent">@color/textColor</item>
+        <item name="colorPrimary">@color/accent2</item>
+        <item name="colorPrimaryDark">@color/halStatusBar</item>
+        <item name="colorPrimaryVariant">@color/accent2</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/accent1</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorAccent">@color/accent2</item>
+        <item name="colorSurface">@color/halPanelSolid</item>
+        <item name="colorOnSurface">@color/halText</item>
+        <item name="android:colorBackground">@color/halBg</item>
+        <item name="colorControlNormal">@color/halMuted</item>
+        <item name="colorControlActivated">@color/accent2</item>
+        <item name="colorControlHighlight">@color/halStroke2</item>
+        <item name="android:textColorPrimary">@color/halText</item>
+        <item name="android:textColorSecondary">@color/halMuted</item>
+        <item name="android:textColorHint">@color/halMuted</item>
+        <item name="android:textColorLink">@color/halLink</item>
+        <item name="android:statusBarColor">@color/halStatusBar</item>
+        <item name="android:navigationBarColor">@color/halNavBar</item>
+        <item name="android:windowLightStatusBar">@bool/halLightBars</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">@bool/halLightBars</item>
+        <item name="bottomSheetDialogTheme">@style/HalBottomSheetDialog</item>
+        <item name="android:alertDialogTheme">@style/HalDialog</item>
+        <item name="alertDialogTheme">@style/HalDialog.Compat</item>
         <item name="android:windowBackground">@drawable/gradient_background_selector</item>
         <item name="background">@drawable/gradient_background_selector</item>
         <item name="materialButtonStyle">@style/button</item>
@@ -122,6 +151,571 @@
         <item name="android:switchStyle">@style/switchbtn</item>
         <item name="switchStyle">@style/switchbtn</item>
         <item name="materialSwitchStyle">@style/switchbtn</item>
+    </style>
+
+    <!--HalChatMeet: тема трёх экранов Meet. Чипы тегов создаются в коде с контекстом экрана, поэтому их стиль задаётся здесь-->
+    <style name="MeetTheme" parent="AppTheme">
+        <item name="chipStyle">@style/MeetTagChip</item>
+        <item name="colorControlActivated">@color/accent1</item>
+        <item name="android:textColorLink">@color/meetText</item>
+        <item name="android:alertDialogTheme">@style/MeetDialog</item>
+        <item name="android:spinnerItemStyle">@style/MeetSpinnerItem</item>
+        <item name="android:spinnerDropDownItemStyle">@style/MeetSpinnerDropDownItem</item>
+        <item name="spinnerDropDownItemStyle">@style/MeetSpinnerDropDownItem</item>
+    </style>
+
+    <!--Окна AlertDialog и DatePickerDialog во всём приложении: плотная панель 20, как sc-modal-->
+    <!--android.app.AlertDialog и DatePickerDialog-->
+    <style name="HalDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/meet_dialog_bg</item>
+        <item name="android:colorBackground">@color/halPanelSolid</item>
+        <item name="android:colorAccent">@color/accent2</item>
+        <item name="android:textColorPrimary">@color/halText</item>
+        <item name="android:textColorSecondary">@color/halText2</item>
+        <item name="android:fontFamily">@font/manrope</item>
+    </style>
+
+    <!--androidx AlertDialog и MaterialAlertDialogBuilder-->
+    <style name="HalDialog.Compat" parent="ThemeOverlay.MaterialComponents.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/meet_dialog_bg</item>
+        <item name="android:colorBackground">@color/halPanelSolid</item>
+        <item name="colorSurface">@color/halPanelSolid</item>
+        <item name="colorPrimary">@color/accent2</item>
+        <item name="colorAccent">@color/accent2</item>
+        <item name="android:textColorPrimary">@color/halText</item>
+        <item name="android:textColorSecondary">@color/halText2</item>
+        <item name="android:fontFamily">@font/manrope</item>
+        <item name="fontFamily">@font/manrope</item>
+        <item name="buttonBarPositiveButtonStyle">@style/HalDialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/HalDialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/HalDialogButton</item>
+    </style>
+
+    <style name="HalDialogButton" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/accent2</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="textAllCaps">false</item>
+    </style>
+
+    <!--Старое имя для экранов Meet-->
+    <style name="MeetDialog" parent="HalDialog"/>
+
+    <!--Нижние панели (BottomSheetDialog): «Новое», действия с сообщением, «Прикрепить»-->
+    <style name="HalBottomSheetDialog" parent="ThemeOverlay.MaterialComponents.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/HalBottomSheet</item>
+        <item name="android:backgroundDimAmount">0.6</item>
+        <item name="android:navigationBarColor">@color/halPanelSolid</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">@bool/halLightBars</item>
+    </style>
+
+    <style name="HalBottomSheet" parent="Widget.MaterialComponents.BottomSheet.Modal">
+        <item name="android:background">@drawable/hal_sheet_bg</item>
+        <item name="backgroundTint">@null</item>
+    </style>
+
+    <!--Аватар: чаты и группы — скруглённый квадрат 14 (hc-av), люди — круг (hc-av.round)-->
+    <style name="HalAvatarShape">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">14dp</item>
+    </style>
+
+    <style name="HalAvatarShape.Round">
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <!--Аватар 40 в шапке чата (hc-av.sm)-->
+    <style name="HalAvatarShape.Header">
+        <item name="cornerSize">12dp</item>
+    </style>
+
+    <!--Фото 80 нового чата: тот же скруглённый квадрат, что у групп в списке-->
+    <style name="HalAvatarShape.Big">
+        <item name="cornerSize">22dp</item>
+    </style>
+
+    <!--Заголовок раздела («HalChat», «Профиль»)-->
+    <style name="HalTitle">
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="android:textSize">@dimen/halTitleText</item>
+        <item name="android:textColor">@color/halText</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <!--Подпись раздела в нижней панели («НОВОЕ»), как sc-res-title-->
+    <style name="HalSectionLabel">
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="android:textSize">@dimen/halCaptionText</item>
+        <item name="android:textColor">@color/halMuted</item>
+        <item name="android:letterSpacing">0.06</item>
+        <item name="android:textAllCaps">true</item>
+    </style>
+
+    <!--Кнопка-иконка 48 без фона-->
+    <style name="HalIconButton">
+        <item name="android:layout_width">@dimen/halTouch</item>
+        <item name="android:layout_height">@dimen/halTouch</item>
+        <item name="android:background">@drawable/hal_icon_btn</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:padding">12dp</item>
+    </style>
+
+    <!--Плитка 48 с синей иконкой (кнопки композера)-->
+    <style name="HalTileButton">
+        <item name="android:layout_width">@dimen/halTouch</item>
+        <item name="android:layout_height">@dimen/halTouch</item>
+        <item name="android:background">@drawable/hal_tile</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:padding">12dp</item>
+    </style>
+
+    <!--«+» на главной: сплошная форма, тень по контуру-->
+    <style name="HalFab">
+        <item name="android:layout_width">@dimen/halFab</item>
+        <item name="android:layout_height">@dimen/halFab</item>
+        <item name="android:background">@drawable/hal_fab</item>
+        <item name="android:padding">16dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:elevation">6dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:outlineSpotShadowColor" tools:targetApi="p">@color/accent1</item>
+        <item name="android:outlineAmbientShadowColor" tools:targetApi="p">@color/accent2</item>
+    </style>
+
+    <!--Пункт сегмента («Эмодзи / Пиксели»). Выбранный пункт отмечает код через setSelected(true)-->
+    <style name="HalSegmentButton" parent="button">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:background">@drawable/hal_segment_item</item>
+        <item name="background">@drawable/hal_segment_item</item>
+        <item name="android:textColor">@color/hal_segment_text</item>
+        <item name="android:textSize">@dimen/halSecondaryText</item>
+    </style>
+
+    <!--Вариант опроса в пузыре: текст и число голосов. Фон (poll_variant / poll_variant_selected) ставит MessageAdapter-->
+    <style name="HalPollVariant">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:background">@drawable/poll_variant</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="HalPollText">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:textColor">@color/halText</item>
+        <item name="android:textSize">@dimen/halSecondaryText</item>
+        <item name="android:fontFamily">@font/manrope_semibold</item>
+    </style>
+
+    <style name="HalPollCount">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/halText2</item>
+        <item name="android:textSize">@dimen/halSecondaryText</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+    </style>
+
+    <!--Группа пунктов в профиле и настройках-->
+    <style name="HalGroup">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">12dp</item>
+        <item name="android:layout_marginEnd">12dp</item>
+        <item name="android:layout_marginBottom">12dp</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">4dp</item>
+        <item name="android:background">@drawable/hal_group_bg</item>
+    </style>
+
+    <!--Стрелка «›» справа у пункта, который открывает экран-->
+    <style name="HalChevron">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:text">›</item>
+        <item name="android:textSize">22sp</item>
+        <item name="android:textColor">@color/halMuted</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <!--Пункт нижней панели: заголовок и подпись (sc-mi)-->
+    <style name="HalSheetItemTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/manrope_bold</item>
+        <item name="android:textSize">@dimen/standardText</item>
+        <item name="android:textColor">@color/halText</item>
+    </style>
+
+    <style name="HalSheetItemDesc">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:textSize">@dimen/halCaptionText</item>
+        <item name="android:textColor">@color/halMuted</item>
+    </style>
+
+    <!--Вкладка нижней панели (layout/hal_tabbar.xml)-->
+    <style name="HalTab">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">@dimen/halTab</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/hal_tab_item</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="HalTabIcon">
+        <item name="android:layout_width">26dp</item>
+        <item name="android:layout_height">26dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:duplicateParentState">true</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <style name="HalTabText">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">3dp</item>
+        <item name="android:fontFamily">@font/manrope_bold</item>
+        <item name="android:textSize">@dimen/halSmallText</item>
+        <item name="android:textColor">@color/hal_tab_text</item>
+        <item name="android:duplicateParentState">true</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <!--Строка меню 52-60 с плиткой и подписью-->
+    <style name="HalMenuRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:background">@drawable/hal_row</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!--Пункт меню одним TextView с иконкой слева (действия с сообщением)-->
+    <style name="HalMenuTextRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:drawablePadding">14dp</item>
+        <item name="android:background">@drawable/hal_row</item>
+        <item name="android:textColor">@color/halText</item>
+        <item name="android:textSize">@dimen/standardText</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="HalMenuText">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">14dp</item>
+        <item name="android:textSize">@dimen/standardText</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/halText</item>
+    </style>
+
+    <style name="HalMenuIcon">
+        <item name="android:layout_width">40dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:background">@drawable/hal_tile_small</item>
+        <item name="android:padding">9dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <!--Формы (создание чата, cc-* на вебе)-->
+    <!--Заголовок экрана в шапке 56-->
+    <style name="HalHeaderTitle">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:textColor">@color/halText</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <!--Заголовок блока формы («Что создаём?»)-->
+    <style name="HalFormLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">18dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="android:textSize">@dimen/halBodyText</item>
+        <item name="android:textColor">@color/halText</item>
+    </style>
+
+    <!--Подпись под полем-->
+    <style name="HalFormHint">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">@dimen/halSmallText</item>
+        <item name="android:textColor">@color/halMuted</item>
+    </style>
+
+    <!--Поле формы (cc-input)-->
+    <style name="HalInput" parent="edittext">
+        <item name="android:background">@drawable/hal_input</item>
+        <item name="android:textColor">@color/halText</item>
+        <item name="android:textColorHint">@color/halMuted</item>
+        <item name="android:textSize">@dimen/standardText</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+    </style>
+
+    <!--Карточка варианта (cc-option): плитка с иконкой, название, пояснение, отметка. Выбранная — setSelected(true)-->
+    <style name="HalOption">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">72dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+        <item name="android:background">@drawable/hal_option</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="HalOptionIcon">
+        <item name="android:layout_width">42dp</item>
+        <item name="android:layout_height">42dp</item>
+        <item name="android:background">@drawable/hal_tile_small</item>
+        <item name="android:padding">9dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <style name="HalOptionText">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">12dp</item>
+        <item name="android:layout_marginEnd">12dp</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+
+    <style name="HalOptionTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="android:textSize">@dimen/halBodyText</item>
+        <item name="android:textColor">@color/halText</item>
+    </style>
+
+    <style name="HalOptionDesc">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:textSize">@dimen/halCaptionText</item>
+        <item name="android:textColor">@color/halMuted</item>
+        <item name="android:lineSpacingMultiplier">1.1</item>
+    </style>
+
+    <style name="HalOptionCheck">
+        <item name="android:layout_width">22dp</item>
+        <item name="android:layout_height">22dp</item>
+        <item name="android:src">@drawable/hal_option_check</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <!--Главная кнопка 52 внизу экрана (cc-btn)-->
+    <style name="HalMainButton" parent="button">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">52dp</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+    </style>
+
+    <!--Вторая кнопка-«стекло» 52 (cc-btnghost)-->
+    <style name="HalGhostButton" parent="HalMainButton">
+        <item name="android:background">@drawable/hal_btn_ghost</item>
+        <item name="background">@drawable/hal_btn_ghost</item>
+        <item name="android:textColor">@color/halText</item>
+        <item name="android:textSize">@dimen/halBodyText</item>
+        <item name="android:fontFamily">@font/manrope_bold</item>
+        <item name="iconTint">@null</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">8dp</item>
+        <item name="iconSize">22dp</item>
+    </style>
+
+    <!--Текстовая кнопка 48 (cc-link): «Задать свой пароль», «Назад»-->
+    <style name="HalLinkButton" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/halTouch</item>
+        <item name="android:minHeight">@dimen/halTouch</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textColor">@color/halMuted</item>
+        <item name="android:textSize">@dimen/halBodyText</item>
+        <item name="android:fontFamily">@font/manrope_semibold</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="rippleColor">@color/halStroke2</item>
+    </style>
+
+    <style name="MeetButton" parent="button">
+        <item name="android:background">@drawable/meet_btn_primary</item>
+        <item name="background">@drawable/meet_btn_primary</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:textSize">@dimen/meetBodyText</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:minHeight">@dimen/meetControlHeight</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="MeetButton.Secondary">
+        <item name="android:background">@drawable/meet_btn_secondary</item>
+        <item name="background">@drawable/meet_btn_secondary</item>
+        <item name="android:textColor">@color/meet_btn_text</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+
+    <style name="MeetButton.Danger" parent="MeetButton.Secondary">
+        <item name="android:textColor">@color/meet_btn_danger_text</item>
+    </style>
+
+    <!--«Опубликовать» внизу справа, в зоне большого пальца-->
+    <style name="MeetButton.Fab">
+        <item name="android:background">@drawable/meet_fab</item>
+        <item name="background">@drawable/meet_fab</item>
+        <item name="android:minHeight">@dimen/meetMainBtnHeight</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:elevation">6dp</item>
+        <item name="icon">@drawable/ic_meet_add</item>
+        <item name="iconTint">@color/white</item>
+        <item name="iconPadding">8dp</item>
+        <item name="iconSize">20dp</item>
+    </style>
+
+    <style name="MeetChipText" parent="TextAppearance.MaterialComponents.Chip">
+        <item name="android:textSize">@dimen/meetCaptionText</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">@font/manrope</item>
+    </style>
+
+    <!--Тег (mt-tag): выбранный заливается цветом середины градиента-->
+    <style name="MeetTagChip" parent="Widget.MaterialComponents.Chip.Choice">
+        <item name="chipBackgroundColor">@color/meet_chip_bg</item>
+        <item name="chipStrokeColor">@color/meet_chip_stroke</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="chipCornerRadius">16dp</item>
+        <item name="chipMinHeight">34dp</item>
+        <item name="chipStartPadding">4dp</item>
+        <item name="chipEndPadding">4dp</item>
+        <item name="android:textColor">@color/meet_chip_text</item>
+        <item name="android:textAppearance">@style/MeetChipText</item>
+        <item name="rippleColor">@color/meetStroke2</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="chipIconVisible">false</item>
+        <item name="closeIconVisible">false</item>
+        <item name="ensureMinTouchTargetSize">true</item>
+    </style>
+
+    <!--Пункт переключателя «Все / Чаты / Люди» (mt-segment button)-->
+    <style name="MeetSegmentChip" parent="MeetTagChip">
+        <item name="chipBackgroundColor">@color/meet_segment_bg</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="chipCornerRadius">9dp</item>
+        <item name="chipMinHeight">36dp</item>
+        <item name="chipStartPadding">6dp</item>
+        <item name="chipEndPadding">6dp</item>
+        <item name="android:textColor">@color/meet_segment_text</item>
+    </style>
+
+    <style name="MeetTabText" parent="TextAppearance.Design.Tab">
+        <item name="android:textSize">@dimen/meetSmallText</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="textAllCaps">false</item>
+    </style>
+
+    <style name="MeetInput" parent="edittext">
+        <item name="android:background">@drawable/meet_input</item>
+        <item name="android:textColor">@color/meetText</item>
+        <item name="android:textColorHint">@color/meetMuted</item>
+        <item name="android:textSize">@dimen/meetBodyText</item>
+        <item name="android:minHeight">@dimen/meetControlHeight</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+    </style>
+
+    <style name="MeetSpinner" parent="spinner">
+        <item name="android:background">@drawable/meet_select</item>
+        <item name="android:popupBackground">@drawable/popup_background</item>
+        <item name="android:minHeight">@dimen/meetControlHeight</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">34dp</item>
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">0dp</item>
+    </style>
+
+    <!--Размер текста прямо в стиле: textSize из textViewStyle (20sp) сильнее textAppearance-->
+    <style name="MeetSpinnerItem" parent="Widget.AppCompat.TextView.SpinnerItem">
+        <item name="android:textSize">@dimen/meetSmallText</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/meetText</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">0dp</item>
+    </style>
+
+    <style name="MeetSpinnerDropDownItem" parent="Widget.AppCompat.DropDownItem.Spinner">
+        <item name="android:textSize">@dimen/meetBodyText</item>
+        <item name="android:textColor">@color/meetText</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:minHeight">@dimen/meetControlHeight</item>
+    </style>
+
+    <!--Подпись поля формы (mt-field > span)-->
+    <style name="MeetLabel" parent="textview">
+        <item name="android:textColor">@color/meetText2</item>
+        <item name="android:textSize">@dimen/meetSmallText</item>
+        <item name="android:textStyle">bold</item>
     </style>
 
 </resources>

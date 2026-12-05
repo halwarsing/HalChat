@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Поле ввода Meet: поиск, описание, дата рождения. При фокусе обводка accent2-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape>
+            <solid android:color="@color/meetInput"/>
+            <stroke android:width="1dp" android:color="@color/accent2"/>
+            <corners android:radius="@dimen/meetRadiusControl"/>
+        </shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape>
+            <solid android:color="@color/halPress"/>
+            <stroke android:width="1dp" android:color="@color/meetStroke2"/>
+            <corners android:radius="@dimen/meetRadiusControl"/>
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <solid android:color="@color/meetInput"/>
+            <stroke android:width="1dp" android:color="@color/meetStroke2"/>
+            <corners android:radius="@dimen/meetRadiusControl"/>
+        </shape>
+    </item>
+</selector>

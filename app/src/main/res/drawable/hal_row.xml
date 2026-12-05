@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Строка списка и пункт меню: подсветка при нажатии по форме 16-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/halStroke2">
+    <item android:id="@android:id/mask">
+        <shape>
+            <solid android:color="@color/white"/>
+            <corners android:radius="@dimen/halRadius"/>
+        </shape>
+    </item>
+</ripple>

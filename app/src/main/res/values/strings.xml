@@ -265,4 +265,175 @@
     <string name="local_ai_max_tokens">Макс. токенов</string>
     <string name="local_ai_status_ready">Выберите GGUF-модель</string>
     <string name="local_ai_default_system_prompt">Ты полезный ассистент. Отвечай на русском языке.</string>
+
+    <!--HalChatMeet-->
+    <string name="meet_title" translatable="false">HalChatMeet</string>
+    <string name="meet_open_desc">HalChatMeet — чаты и люди по интересам</string>
+    <string name="meet_back">Назад</string>
+    <string name="meet_subtitle">Открытые чаты и люди по интересам</string>
+    <string name="meet_age_label">Дата рождения</string>
+    <string name="meet_editor_agree_desc">Согласие на публикацию</string>
+    <string name="meet_publish">Опубликовать</string>
+    <string name="meet_tab_feed">Лента</string>
+    <string name="meet_tab_inactive">Давно не заходили</string>
+    <string name="meet_tab_saved">Сохранённое</string>
+    <string name="meet_tab_mine">Мои публикации</string>
+    <string name="meet_search_hint">Поиск по названию и описанию</string>
+    <string name="meet_kind_all">Все</string>
+    <string name="meet_kind_chat">Чаты</string>
+    <string name="meet_kind_person">Люди</string>
+    <string-array name="meet_sort">
+        <item>Популярное</item>
+        <item>Новое</item>
+    </string-array>
+    <string name="meet_loading">Загрузка…</string>
+    <string name="meet_retry">Повторить</string>
+    <string name="meet_delete">Удалить</string>
+    <string name="meet_share">Поделиться</string>
+    <string name="meet_report">Пожаловаться</string>
+    <string name="meet_save">Сохранить</string>
+    <string name="meet_saved">В сохранённом</string>
+    <string name="meet_age_title">HalChatMeet только для взрослых</string>
+    <string name="meet_age_text">Укажите настоящую дату рождения. Указать её можно только один раз, изменить потом нельзя.</string>
+    <string name="meet_age_select">Выбрать дату рождения</string>
+    <string name="meet_age_confirm">Подтвердить</string>
+    <string name="meet_editor_new">Новая публикация</string>
+    <string name="meet_editor_edit">Изменить публикацию</string>
+    <string name="meet_editor_source">Что публикуем</string>
+    <string name="meet_editor_desc">Описание</string>
+    <string name="meet_editor_desc_hint">О чём этот чат или чем вы интересуетесь</string>
+    <string name="meet_editor_tags">Теги (от 1 до 5)</string>
+    <string name="meet_editor_agree"><![CDATA[Подтверждаю согласие на публикацию этой информации в открытом доступе и индексацию поисковиками, принимаю <a href="https://halwarsing.net/agreement">Пользовательское соглашение</a> и <a href="https://halchat.halwarsing.net/meet/public_terms">Правила публикации</a>.]]></string>
+    <string name="meet_editor_hint">Публикация появится в ленте после проверки. Результат придёт в уведомления.</string>
+    <string name="meet_editor_submit">Отправить на проверку</string>
+
+    <!--HalNetMarket-->
+    <string name="market_title" translatable="false">HalNetMarket</string>
+    <string name="market_open_desc">HalNetMarket — ИИ, плагины, пиксели и эмодзи</string>
+    <string name="market_subtitle">ИИ, плагины, пиксели и эмодзи</string>
+    <string name="market_dashboard">Панель</string>
+    <string name="market_search_hint">Поиск по названию или описанию…</string>
+    <string name="market_free_only">Только бесплатные</string>
+    <string name="market_cat_plugins">Плагины</string>
+    <string name="market_cat_emoji">Эмодзи</string>
+    <string name="market_cat_pixels">Пиксели</string>
+    <string name="market_cat_ai">ИИ</string>
+    <string name="market_cat_ai_person">ИИ персонаж</string>
+    <string-array name="market_sort">
+        <item>Популярные</item>
+        <item>Новые</item>
+        <item>Название А→Я</item>
+        <item>Название Я→А</item>
+        <item>Цена ↑</item>
+        <item>Цена ↓</item>
+    </string-array>
+    <string name="market_adult" translatable="false">18+</string>
+    <string name="market_age_title">Раздел 18+</string>
+    <string name="market_age_text">Здесь собраны ИИ-персонажи для взрослых. Укажите настоящую дату рождения. Указать её можно только один раз, изменить потом нельзя.</string>
+    <string name="market_age_cancel">Отмена</string>
+    <string name="market_demo">Попробовать демо</string>
+    <string name="market_specs">Характеристики</string>
+    <string name="market_buy_hint">Покупка за HBN проходит на сайте HalNetMarket</string>
+
+    <!--Чат с ИИ-->
+    <string name="ai_list_title">Чат с ИИ</string>
+    <string name="ai_list_subtitle">Выберите, с кем хотите поговорить</string>
+    <string name="ai_list_recommended">Рекомендуемые</string>
+    <string name="ai_list_mine">Ваши ИИ</string>
+    <string name="ai_list_more">Больше ИИ в HalNetMarket</string>
+
+    <!--HalDesign: общие элементы-->
+    <string name="hal_back">Назад</string>
+    <string name="hal_send">Отправить</string>
+    <string name="hal_tag_ai">ИИ</string>
+    <string name="hal_chat_muted">Без звука</string>
+    <string name="hal_you_prefix">Вы: %1$s</string>
+    <string name="hal_pinned">Закреплено</string>
+    <string name="hal_pinned_count">Закреплено · %1$d из %2$d</string>
+    <string name="hal_record_pause">Пауза</string>
+    <string name="hal_record_delete">Удалить запись</string>
+    <string name="hal_attach_title">Прикрепить</string>
+    <string name="hal_attach_files">Фото и файлы</string>
+    <string name="hal_attach_haldrive">HalDrive</string>
+    <string name="hal_attach_poll">Опрос</string>
+    <string name="hal_mute_chat">Без звука</string>
+    <string name="hal_unmute_chat">Включить звук</string>
+    <!--Новый чат, тексты как createChat.php на вебе-->
+    <string name="add_chat_title">Новый чат</string>
+    <string name="add_chat_name_hint">Название чата</string>
+    <string name="add_chat_avatar_desc">Выбрать фото чата</string>
+    <string name="add_chat_avatar_hint">Нажмите на квадрат, чтобы добавить фото</string>
+    <string name="add_chat_avatar_hint_change">Нажмите на квадрат, чтобы сменить фото</string>
+    <string name="add_chat_type_label">Что создаём?</string>
+    <string name="add_chat_type_group">Группа</string>
+    <string name="add_chat_type_group_desc">Писать могут все участники</string>
+    <string name="add_chat_type_channel">Канал</string>
+    <string name="add_chat_type_channel_desc">Пишете вы, остальные читают</string>
+    <string name="add_chat_visibility_label">Кто может войти?</string>
+    <string name="add_chat_public">Все по ссылке</string>
+    <string name="add_chat_public_desc">Любой, у кого есть ссылка</string>
+    <string name="add_chat_private">Только приглашённые</string>
+    <string name="add_chat_private_desc">Войти можно только с вашего разрешения</string>
+    <string name="add_chat_meet">Показать в HalChatMeet</string>
+    <string name="add_chat_meet_desc"><![CDATA[Чат смогут найти другие люди. Включая, вы принимаете <a href="https://halchat.halwarsing.net/meet/public_terms">правила публикации</a> и <a href="https://halwarsing.net/agreement">соглашение</a>]]></string>
+    <string name="add_chat_desc_label">Описание</string>
+    <string name="add_chat_optional">— необязательно</string>
+    <string name="add_chat_desc_hint">О чём этот чат?</string>
+    <string name="add_chat_desc_count">%1$d/400</string>
+    <string name="add_chat_create">Создать чат</string>
+    <string name="add_chat_creating">Создаём…</string>
+    <!--Новый личный чат, тексты как createPrivateChat.php на вебе-->
+    <string name="private_chat_question">Создать чат с ~%1$s?</string>
+    <string name="private_chat_auto_hint">Пароль для шифрования создастся автоматически</string>
+    <string name="private_chat_start">Начать чат</string>
+    <string name="private_chat_custom">Задать свой пароль</string>
+    <string name="private_chat_password_hint">Придумайте пароль</string>
+    <string name="private_chat_password_repeat">Повторите пароль</string>
+    <!--Панель «Свой пароль» (sheet_chat_password), как окно пароля на вебе createChat.php-->
+    <string name="chat_password_title">Пароль чата</string>
+    <string name="chat_password_text">Им шифруются все сообщения. Запишите его — без пароля переписку не восстановить.</string>
+    <string name="chat_password_min">Не меньше 8 символов</string>
+    <string name="chat_password_gen">Придумать за меня</string>
+    <string name="chat_password_back">Назад</string>
+    <!--Уведомления чата, по порядку HCChat.notifyMode 0-2-->
+    <string name="hal_notify_on">Включены</string>
+    <string name="hal_notify_silent">Без звука</string>
+    <string name="hal_notify_off">Выключены</string>
+    <string name="hal_notify_chat_title">Уведомления чата</string>
+    <!--Нижние вкладки, как на вебе-->
+    <string name="hal_tab_chats">Чаты</string>
+    <string name="hal_tab_meet">Обзор</string>
+    <string name="hal_tab_market">Магазин</string>
+    <string name="hal_tab_profile">Профиль</string>
+    <!--Список чатов-->
+    <string name="hal_search_chats">Поиск чатов и людей</string>
+    <string name="hal_search_people">Найти «%1$s» среди людей</string>
+    <string name="hal_filter_all">Все</string>
+    <string name="hal_filter_dm">Личные</string>
+    <string name="hal_filter_groups">Группы</string>
+    <string name="hal_filter_ai">ИИ</string>
+    <string name="hal_offline">Нет связи. Чаты с устройства, переподключаемся…</string>
+    <string name="hal_welcome_title">Начните общение</string>
+    <string name="hal_welcome_text">Чатов пока нет. Вот с чего можно начать:</string>
+    <!--«+» → «Новое», как меню «Новое» на вебе-->
+    <string name="hal_new_chat_desc">Новый чат</string>
+    <string name="hal_new_title">Новое</string>
+    <string name="hal_new_friend">Написать другу</string>
+    <string name="hal_new_friend_desc">Найти человека по нику</string>
+    <string name="hal_new_group">Создать группу</string>
+    <string name="hal_new_group_desc">Для класса, семьи, друзей</string>
+    <string name="hal_new_ai">Чат с ИИ</string>
+    <string name="hal_new_ai_desc">Программист, персонаж, помощник…</string>
+    <string name="hal_new_invite">Пригласить друзей</string>
+    <string name="hal_new_invite_desc">Ссылка на HalChat, QR-код</string>
+    <!--Текст системного «Поделиться». С sc-invite на вебе не сверен-->
+    <string name="hal_invite_text">Общаемся в HalChat, присоединяйся: https://halchat.halwarsing.net</string>
+    <!--Профиль-->
+    <string name="hal_profile_avatar">Сменить фото профиля</string>
+    <string name="hal_profile_id">ID %1$d · нажмите на фото, чтобы сменить</string>
+    <string name="hal_notifications">Уведомления</string>
+    <string name="hal_theme">Оформление</string>
+    <string name="hal_theme_system">Как в системе</string>
+    <string name="hal_theme_dark">Тёмная</string>
+    <string name="hal_theme_light">Светлая</string>
 </resources>

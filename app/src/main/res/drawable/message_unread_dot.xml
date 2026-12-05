@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--Кружок «доставлено, не прочитано» — фирменный статус HalChat-->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="oval">
-    <solid android:color="#B8C1CC" />
+    <solid android:color="@color/halDot"/>
 </shape>

@@ -64,6 +64,7 @@ public class PixelAdapter extends BaseAdapter {
         ImageView pixelImage = convertView.findViewById(R.id.pixel_image);
         hc.hd.getFileById(pixel.image).thenAccept(fileIcon->{
             new Handler(Looper.getMainLooper()).post(() -> {
+                if(!HalChatFunctionsLib.isAliveContext(context))return;
                 Glide.with(context)
                         .asDrawable()
                         .load(fileIcon)

@@ -10,10 +10,14 @@ import android.util.AttributeSet;
 import android.util.Log;
 import android.view.View;
 
+import androidx.core.content.ContextCompat;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+
+import halwarsing.net.halchatandroid.R;
 
 public class WaveformView extends View {
     private Paint paint;
@@ -23,8 +27,8 @@ public class WaveformView extends View {
     private static final String TAG="WV";
 
     private float progress = 0.0f;
-    private int playedColor = 0xFF4CAF50;   // Цвет для проигранной части
-    private int unplayedColor = 0xFFBDBDBD; // Цвет для оставшейся части
+    private final int playedColor;
+    private final int unplayedColor;
 
     public int maxWidth=0;
 
@@ -32,6 +36,8 @@ public class WaveformView extends View {
         super(context, attrs);
         paint = new Paint();
         paint.setStyle(Paint.Style.FILL);
+        playedColor=ContextCompat.getColor(context,R.color.accent2);
+        unplayedColor=ContextCompat.getColor(context,R.color.halMuted);
     }
 
     @Override

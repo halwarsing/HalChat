@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--status 1 - опубликовано (mt-status-1), текст meetOnline-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#243DDC97"/>
+    <corners android:radius="10dp"/>
+</shape>

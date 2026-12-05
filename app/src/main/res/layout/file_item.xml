@@ -41,6 +41,7 @@
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:layout_gravity="center"
+                android:tint="@color/white"
                 android:src="@drawable/ic_file_download"/>
         </FrameLayout>
     </FrameLayout>
@@ -49,7 +50,8 @@
         android:layout_width="88dp"
         android:layout_height="wrap_content"
         android:text="@string/service_name"
-        android:textSize="@dimen/standardText"
+        android:textColor="@color/white"
+        android:textSize="@dimen/halCaptionText"
         android:gravity="center"
         android:layout_marginStart="4dp"
         android:layout_marginTop="2dp"
@@ -63,6 +65,7 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="4dp"
         android:gravity="center"
+        android:textColor="@color/white"
         android:textSize="11sp"
         android:maxLines="1"
         android:ellipsize="end"

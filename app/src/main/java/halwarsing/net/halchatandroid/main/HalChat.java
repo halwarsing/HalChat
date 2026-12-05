@@ -11,6 +11,7 @@ import android.media.AudioAttributes;
 import android.media.SoundPool;
 import android.net.ConnectivityManager;
 import android.net.Network;
+import android.os.SystemClock;
 import android.util.Log;
 import android.webkit.CookieManager;
 import android.webkit.CookieSyncManager;
@@ -22,14 +23,16 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import javax.net.ssl.HttpsURLConnection;
 
@@ -39,6 +42,8 @@ import halwarsing.net.halchatandroid.type.HCAction;
 import halwarsing.net.halchatandroid.type.HCChat;
 import halwarsing.net.halchatandroid.type.HCMessage;
 import halwarsing.net.halchatandroid.type.HalChatI;
+import halwarsing.net.halchatandroid.type.HNUser;
+import okhttp3.Dispatcher;
 import okhttp3.OkHttpClient;
 
 //Main class for communicate with online and offline functions in automatic mode.
@@ -70,12 +75,18 @@ public class HalChat {
     public EmojiPixelSystem EPSystem;
 
     private final Map<String, List<WeakReference<HalChatEvent>>> events;
+    private final Set<Long> joinedChats=ConcurrentHashMap.newKeySet();
 
     private final HalChatEvent onReceivePasswordEvent=this::onReceivePassword;
     private final HalChatEvent onCheckPasswordEvent=this::onCheckPassword;
     private final HalChatEvent onAuthEvent=this::onAuth;
     private final HalChatEvent onNewActionEvent=this::onNewAction;
     private final HalChatEvent onNewMessageEvent=this::onNewMessage;
+
+    //Push
+    private static final long PUSH_LOAD_TIMEOUT_S=15;
+    //Идущая догрузка пропущенных сообщений (одна на пачку push)
+    private CompletableFuture<Void> missedSync;
 
     //REST API
     private final OkHttpClient sharedClient;
@@ -111,64 +122,66 @@ public class HalChat {
         hh=new HalHash();
         he=new HalEncryption();
 
+        Dispatcher dispatcher=new Dispatcher();
+        dispatcher.setMaxRequestsPerHost(16);
         sharedClient=new OkHttpClient.Builder()
+                .dispatcher(dispatcher)
                 .retryOnConnectionFailure(true)
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(30,TimeUnit.SECONDS)
                 .build();
 
         this.events=new HashMap<>();
-        this.events.put("onAuth",new ArrayList<>());
-        this.events.put("onNewAction",new ArrayList<>());
-        this.events.put("onNewMessage",new ArrayList<>());
-        this.events.put("onNewVoiceAction",new ArrayList<>());
-        this.events.put("onClose",new ArrayList<>());
-        this.events.put("onReceivePassword",new ArrayList<>());
-        this.events.put("onCheckPassword",new ArrayList<>());
-        this.events.put("onNewChat",new ArrayList<>());
+        this.events.put("onAuth",new CopyOnWriteArrayList<>());
+        this.events.put("onNewAction",new CopyOnWriteArrayList<>());
+        this.events.put("onNewMessage",new CopyOnWriteArrayList<>());
+        this.events.put("onNewVoiceAction",new CopyOnWriteArrayList<>());
+        this.events.put("onClose",new CopyOnWriteArrayList<>());
+        this.events.put("onReceivePassword",new CopyOnWriteArrayList<>());
+        this.events.put("onCheckPassword",new CopyOnWriteArrayList<>());
+        this.events.put("onNewChat",new CopyOnWriteArrayList<>());
 
         addEventListener("onNewAction",onNewActionEvent);
         addEventListener("onNewMessage",onNewMessageEvent);
     }
 
+    /**
+     * Подписывает на событие (по WeakReference). Повторная подписка того же слушателя ничего не добавляет
+     *
+     * @param name Название события
+     * @param event Слушатель
+     * @return void
+     */
     protected void addEventListener(String name, HalChatEvent event) {
-        if(events.containsKey(name)) {
-            events.get(name).add(new WeakReference<>(event));
-
-            if(name.equals("onAuth")&&chatWS!=null&&chatWS.isAuth) {
-                event.onEvent(new JSONObject());
+        List<WeakReference<HalChatEvent>> listEv=events.get(name);
+        if(listEv==null)return;
+        synchronized(listEv) {
+            for(WeakReference<HalChatEvent> ref:listEv) {
+                if(ref.get()==event)return;
             }
+            listEv.add(new WeakReference<>(event));
+        }
+
+        if(name.equals("onAuth")&&chatWS!=null&&chatWS.isAuth) {
+            event.onEvent(new JSONObject());
         }
     }
 
     public void removeEventListener(String name, HalChatEvent event) {
-        if (events.containsKey(name)) {
-            List<WeakReference<HalChatEvent>> listEv = events.get(name);
-            Iterator<WeakReference<HalChatEvent>> iterator = listEv.iterator();
-            while (iterator.hasNext()) {
-                WeakReference<HalChatEvent> ref = iterator.next();
-                HalChatEvent ev = ref.get();
-                if (ev == null || ev == event) {
-                    iterator.remove();
-                }
-            }
-        }
+        List<WeakReference<HalChatEvent>> listEv=events.get(name);
+        if(listEv==null)return;
+        listEv.removeIf(ref->ref.get()==null||ref.get()==event);
     }
 
     protected void runEvent(String name,Object... args) {
-        if(events.containsKey(name)) {
-            List<WeakReference<HalChatEvent>> listEv=events.get(name);
-
-            Iterator<WeakReference<HalChatEvent>> iterator=listEv.iterator();
-            while(iterator.hasNext()) {
-                WeakReference<HalChatEvent> ref=iterator.next();
-                HalChatEvent ev=ref.get();
-
-                if(ev!=null) {
-                    ev.onEvent(args);
-                } else {
-                    iterator.remove();
-                }
+        List<WeakReference<HalChatEvent>> listEv=events.get(name);
+        if(listEv==null)return;
+        for(WeakReference<HalChatEvent> ref:listEv) {
+            HalChatEvent ev=ref.get();
+            if(ev!=null) {
+                ev.onEvent(args);
+            } else {
+                listEv.remove(ref);
             }
         }
     }
@@ -208,9 +221,13 @@ public class HalChat {
 
                 //Internet connect status
                 ConnectivityManager.NetworkCallback networkCallback = new ConnectivityManager.NetworkCallback() {
+                    private Network lastNetwork;
+
                     @Override
                     public void onAvailable(@NonNull Network network) {
                         super.onAvailable(network);
+                        if(lastNetwork!=null&&!lastNetwork.equals(network))sharedClient.dispatcher().cancelAll();
+                        lastNetwork=network;
                         sharedClient.connectionPool().evictAll();
                         chatGroupChats.onNetworkAvailable();
                         chatGroupChats.checkChats();
@@ -259,6 +276,8 @@ public class HalChat {
                 sessionCur.close();
                 userCur.close();
 
+                HalPush.syncToken(this);
+
                 return true;
             } else {
                 Log.d(TAG,"Error find user");
@@ -274,21 +293,12 @@ public class HalChat {
     }
 
     private void onAuth(Object... data) {
-        TaskExecutorManager.getInstance().cancelTasks("checknrequestpasswords");
-
         //TODO FIX FRIZES
-        chatGroupChats.checkSendMessages();
+        chatGroupChats.onNetworkAvailable();
         chatGroupChats.checkChats();
         hcActions.syncActions();
 
-        TaskExecutorManager.getInstance().submitPasswordT("checknrequestpasswords",
-                ()->{
-                    passwordSync.checkAllAvailablePasswords();
-                    passwordSync.requestMissingPasswords();
-                    passwordSync.checkRequestsPasswords();
-                    return null;
-                }
-        );
+        passwordSync.runAll();
     }
 
     private void onReceivePassword(Object... data) {
@@ -301,31 +311,52 @@ public class HalChat {
 
     //Sound
 
+    /**
+     * Загружает звуки чата в SoundPool. Звук можно играть после его загрузки (SoundID.future)
+     *
+     * @return void
+     */
     private void preloadSounds() {
         AssetManager assetManager= context.getAssets();
 
-        for(String filename:soundFiles) {
-            try {
-                AssetFileDescriptor fd=assetManager.openFd(filename);
-                int soundId=soundPool.load(fd,1);
-                soundMap.put(filename, new SoundID(soundId));
-            } catch (IOException e) {
-                Log.e(TAG,"Error in preloadSounds",e);
-            }
-        }
-
+        //Слушатель ставится до load: событие о загрузке, пришедшее раньше слушателя, SoundPool не сохраняет
+        //init бывает и в фоновом потоке (вход), а слушатель - в главном: ждёт, пока soundMap заполнится
         soundPool.setOnLoadCompleteListener((pool,sampleId,status)->{
-            Collection<SoundID> soundIDS=soundMap.values();
-            for(SoundID soundID:soundIDS) {
-                if(soundID.id==sampleId) {
-                    soundID.future.complete(null);
+            if(status!=0)Log.e(TAG,"Звук "+sampleId+" не загрузился, status="+status);
+            synchronized(soundMap) {
+                Collection<SoundID> soundIDS=soundMap.values();
+                for(SoundID soundID:soundIDS) {
+                    if(soundID.id==sampleId&&status==0) {
+                        soundID.future.complete(null);
+                    }
                 }
             }
         });
+
+        synchronized(soundMap) {
+            for(String filename:soundFiles) {
+                try {
+                    AssetFileDescriptor fd=assetManager.openFd(filename);
+                    int soundId=soundPool.load(fd,1);
+                    soundMap.put(filename, new SoundID(soundId));
+                } catch (IOException e) {
+                    Log.e(TAG,"Error in preloadSounds",e);
+                }
+            }
+        }
     }
 
+    /**
+     * Играет звук чата, как только он загрузится
+     *
+     * @param filename Путь звука в assets (из soundFiles)
+     * @return void
+     */
     public void playSound(String filename) {
-        SoundID soundID=soundMap.get(filename);
+        SoundID soundID;
+        synchronized(soundMap) {
+            soundID=soundMap.get(filename);
+        }
         if(soundID!=null) {
             soundID.future.thenAccept(v->{
                 soundPool.play(soundID.id,1f,1f,1,0,1f);
@@ -356,6 +387,8 @@ public class HalChat {
 
     protected void exitAccount(Activity activity,Context c) {
         TaskExecutorManager.getInstance().submitSend("exit",()->{
+            HalPush.unregister(this);
+            HalShareShortcuts.removeAll(context);
             try {
                 HttpsURLConnection connection = HalChatFunctionsLib.getHTTPSRequest("https://halwarsing.net/api/api?req=exit", codeUser);
                 connection.connect();
@@ -373,6 +406,40 @@ public class HalChat {
                 CookieManager cookieManager = CookieManager.getInstance();
                 cookieManager.removeAllCookies(value -> exitAccountLocal());
             });
+            return null;
+        });
+    }
+
+    /**
+     * Вступает в чат (joinChat), когда пользователь сам его открыл. Сообщение «Присоединился новый участник» сервер шлёт только при первом входе (isJoin=0),
+     * повторные вызовы ничего не рассылают. Без пароля чата не вызывается: повторить после его получения
+     *
+     * @param chatId UID чата
+     * @return void
+     */
+    protected void joinChatOnOpen(long chatId) {
+        String password=chatId<=0?null:chatGroupChats.getPasswordChat(chatId);
+        if(password==null||!joinedChats.add(chatId))return;
+        TaskExecutorManager.getInstance().submitSend("joinChat:"+chatId,()->{
+            try {
+                JSONObject pdata=new JSONObject();
+                pdata.put("chatId",chatId);
+                pdata.put("password",hh.Str2Hash(password,100,10));
+                hcapi.apiReq("joinChat",pdata).whenComplete((d,error)->{
+                    if(error!=null) {
+                        joinedChats.remove(chatId);
+                        Log.e(TAG,"joinChatOnOpen",error);
+                    } else if(d.optInt("errorCode",-1)!=0) {
+                        joinedChats.remove(chatId);
+                        Log.e(TAG,"joinChat: "+d.optString("error")+";"+d.optInt("errorCode",-1));
+                    } else {
+                        chatGroupChats.checkChat(chatId);
+                    }
+                });
+            } catch (Exception e) {
+                joinedChats.remove(chatId);
+                Log.e(TAG,"joinChatOnOpen",e);
+            }
             return null;
         });
     }
@@ -395,10 +462,6 @@ public class HalChat {
             } else if((type==1||type==17)&&action.jdata.has("newmsg")) {
                 action.newmsg=chatGroupChats.editMessage(chatGroupChats.jsonMsgToHCMSG(action.jdata.getJSONObject("newmsg")));
             } else if(type==3) {
-                JSONObject pdata=new JSONObject();
-                pdata.put("chatId",action.fromChat);
-                hcapi.apiReq("joinChatById",pdata);
-
                 if(chatGroupChats.hasChatInDB(action.fromChat)) {
                     passwordSync.requestMissingPassword(action.fromChat);
                     runEvent("onNewChat",chatGroupChats.getChatInfo(action.fromChat));
@@ -406,11 +469,12 @@ public class HalChat {
                     chatGroupChats.addNewChat(action.fromChat).thenAccept(v->{
                         passwordSync.requestMissingPassword(action.fromChat);
                         runEvent("onNewChat",chatGroupChats.getChatInfo(action.fromChat));
+                        if(action.toId==idUser)notifNewChat(action.fromChat,action.fromId);
                     });
                 }
 
             }
-            hcActions.processAction(action);
+            hcActions.processAction(action,false);
             //if(chatInterface==null)return;
             //chatInterface.onNewAction(action);
         } catch (Exception e) {
@@ -419,9 +483,21 @@ public class HalChat {
     }
 
     protected void onNewMessage(Object... args) {
+        handleIncomingMessage((HCMessage)args[1]);
+    }
+
+    /**
+     * Новое сообщение из WS или push. Сохраняется и показывается один раз: если оно уже пришло другим путём,
+     * addMessageToChatIfAbsent вернёт false и второго уведомления не будет
+     *
+     * @param msg Сообщение от сервера
+     * @return void
+     */
+    private void handleIncomingMessage(HCMessage msg) {
         try {
-            //HCMessage msg=chatGroupChats.jsonMsgToHCMSG(data);
-            HCMessage msg=(HCMessage)args[1];
+            // Чата нет в БД: он удалён (последним после выхода приходит «Участник ушёл из чата») или ещё не загружен.
+            // Не сохраняем: новый чат придёт через приглашение или checkChats вместе с историей
+            if(!chatGroupChats.hasChatInDB(msg.chatId))return;
             if(!chatGroupChats.addMessageToChatIfAbsent(msg)) {
                 return;
             }
@@ -432,16 +508,106 @@ public class HalChat {
     }
 
     /**
+     * Догрузка пропущенных сообщений во всех чатах. Пачка push (после офлайна) не запускает её много раз:
+     * пока догрузка идёт, возвращается она же
+     *
+     * @return Future догрузки
+     */
+    protected synchronized CompletableFuture<Void> syncMissedMessages() {
+        if(missedSync!=null&&!missedSync.isDone())return missedSync;
+        missedSync=chatGroupChats.syncMissedMessages();
+        return missedSync;
+    }
+
+    /**
+     * Полная синхронизация по push без конкретного сообщения (t=act, или FCM удалил накопленные push): список чатов,
+     * действия (приглашения, удаления) и пропущенные сообщения. Ждёт догрузку сообщений не дольше PUSH_LOAD_TIMEOUT_S
+     *
+     * @return void
+     */
+    protected void onPushSync() {
+        chatGroupChats.checkChats();
+        hcActions.syncActions();
+        awaitPushWork(syncMissedMessages(),TimeUnit.SECONDS.toMillis(PUSH_LOAD_TIMEOUT_S),"onPushSync");
+    }
+
+    /**
+     * Push о новом сообщении: запускает догрузку пропущенного во всех чатах и параллельно загружает само сообщение
+     * по HTTP (getMessage), чтобы уведомление пришло сразу, даже если догрузка долгая. Блокирует поток
+     * (вызывается из HalPushService, не из UI), не дольше PUSH_LOAD_TIMEOUT_S
+     *
+     * @param chatId UID чата
+     * @param msgId ID сообщения
+     * @return void
+     */
+    protected void onPushMessage(long chatId,long msgId) {
+        if(!chatGroupChats.hasChatInDB(chatId))return;
+        long deadline=SystemClock.elapsedRealtime()+TimeUnit.SECONDS.toMillis(PUSH_LOAD_TIMEOUT_S);
+        //Догрузка запоминает последнее сохранённое сообщение каждого чата при запуске, поэтому push-сообщение, сохранённое раньше неё, не скроет пропущенные до него
+        CompletableFuture<Void> sync=syncMissedMessages();
+        if(!chatGroupChats.hasStoredMessageById(msgId)) {
+            try {
+                JSONObject postData=new JSONObject();
+                postData.put("chatId",chatId);
+                postData.put("msgId",msgId);
+                CompletableFuture<Void> load=hcapi.apiReq("getMessage",postData).thenAccept(res->{
+                    if(res.optInt("errorCode",-1)!=0) {
+                        Log.e(TAG,"onPushMessage getMessage: "+res.optString("error"));
+                        return;
+                    }
+                    try {
+                        handleIncomingMessage(chatGroupChats.jsonMsgToHCMSG(res.getJSONObject("msg")));
+                    } catch (Exception e) {
+                        Log.e(TAG,"onPushMessage msg",e);
+                    }
+                });
+                awaitPushWork(load,deadline-SystemClock.elapsedRealtime(),"onPushMessage getMessage");
+            } catch (Exception e) {
+                Log.e(TAG,"onPushMessage",e);
+            }
+        }
+        awaitPushWork(sync,deadline-SystemClock.elapsedRealtime(),"onPushMessage sync");
+    }
+
+    /**
+     * Ждёт работу по push не дольше timeoutMs. Не успела - не ошибка: работа продолжается в фоне,
+     * пока процесс жив, а не догруженное подхватит следующий push или открытие приложения
+     *
+     * @param work Работа
+     * @param timeoutMs Сколько ждать, мс (0 и меньше - не ждать)
+     * @param label Метка для лога
+     * @return void
+     */
+    private void awaitPushWork(CompletableFuture<?> work,long timeoutMs,String label) {
+        if(work.isDone())return;
+        if(timeoutMs<=0) {
+            Log.w(TAG,label+": нет времени, продолжается в фоне");
+            return;
+        }
+        try {
+            work.get(timeoutMs,TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            Log.w(TAG,label+": не успела за "+timeoutMs+" мс, продолжается в фоне");
+        } catch (Exception e) {
+            Log.e(TAG,label,e);
+        }
+    }
+
+    /**
      * Передаёт новое сообщение списку чатов, открытому чату, а если чат не открыт — в уведомления.
-     * Уведомление только если сообщение удалось расшифровать (пароль чата известен)
+     * Уведомление только если сообщение удалось расшифровать (пароль чата известен).
+     * Если чата нет в БД (удалён во время загрузки), ничего не делает
      *
      * @param msg Сообщение, уже сохранённое в БД
      * @param silent true - уведомление без звука
      * @return void
      */
     protected void dispatchNewMessage(HCMessage msg,boolean silent) {
+        HCChat chat=chatGroupChats.getChatInfo(msg.chatId);
+        // Чат не загружаем заново: getChat отдаёт и удалённые чаты, и удалённый чат вернулся бы в список
+        if(chat==null)return;
         msg=chatGroupChats.decryptMessage(msg,chatGroupChats.getPasswordChat(msg.chatId));
-        if(chatListI!=null)chatListI.onNewMessage(chatGroupChats.getChatInfo(msg.chatId),msg);
+        if(chatListI!=null)chatListI.onNewMessage(chat,msg);
 
         HalChatI ci=chatInterface;
         if(ci!=null&&ci.onNewMessage(msg))return;
@@ -450,7 +616,19 @@ public class HalChat {
     }
 
     /**
-     * Показывает уведомление о новом сообщении, если уведомления не выключены
+     * Путь к файлу HalDrive. Ошибка скачивания не пробрасывается: из-за иконки уведомление не должно теряться
+     *
+     * @param fileId ID файла (может быть null)
+     * @return Future с путём к файлу или null, если файла нет и скачать не вышло
+     */
+    private CompletableFuture<String> iconPathOrNull(String fileId) {
+        if(fileId==null)return CompletableFuture.completedFuture(null);
+        return hd.getFileById(fileId).handle((file,error)->file==null?null:file.getAbsolutePath());
+    }
+
+    /**
+     * Показывает уведомление о новом сообщении (или заменяет уже показанное), если уведомления не выключены
+     * во всём приложении или в этом чате (notifyMode 2). В чате без звука (notifyMode 1) - тихое
      *
      * @param msg Расшифрованное сообщение
      * @param silent true - без звука
@@ -462,23 +640,60 @@ public class HalChat {
         Log.e(TAG,"NotifNewMsg");
         try {
             HCChat chat=chatGroupChats.getChatInfo(msg.chatId);
+            if(chat==null||chat.notifyMode==2)return;
+            boolean isSilent=silent||chat.notifyMode==1;
             String text=EPSystem.replaceEmojisToText(msg.decryptedMessage);
             if(chat.chatType==2) {
-                hd.getFileById(chat.icon).thenAccept(file->{
-                    NotificationHelper.showChatNotification(context,msg,text,chat,file.getAbsolutePath(),silent);
-                });
+                iconPathOrNull(chat.icon).thenAccept(chatIcon->
+                        NotificationHelper.showChatNotification(context,msg,text,chat,chatIcon,isSilent));
             } else {
                 hnUsers.getUserByUserId(msg.fromId,true).thenAccept(fromUser->{
-                    hd.getFileById(fromUser.icon).thenAccept(file->{
-                        fromUser.loadIcon(BitmapFactory.decodeFile(file.getAbsolutePath()));
-                        hd.getFileById(chat.icon).thenAccept(file2->{
-                            NotificationHelper.showNotification(context,msg,text,chat,fromUser,file2.getAbsolutePath(),silent);
-                        });
-                    });
+                    HNUser user=fromUser!=null?fromUser:new HNUser(-1,msg.fromId,String.valueOf(msg.fromId),null,false,null);
+                    iconPathOrNull(user.icon).thenCompose(userIcon->{
+                        if(userIcon!=null)user.loadIcon(BitmapFactory.decodeFile(userIcon));
+                        return iconPathOrNull(chat.icon);
+                    }).thenAccept(chatIcon->
+                            NotificationHelper.showNotification(context,msg,text,chat,user,chatIcon,isSilent));
                 });
             }
         } catch (Exception e) {
             Log.e(TAG,"notifNewMessage",e);
+        }
+    }
+
+    /**
+     * Сообщение изменено: если его уведомление сейчас в шторке, оно тихо заменяется новым текстом
+     *
+     * @param msg Изменённое сообщение
+     * @return void
+     */
+    protected void updateMessageNotification(HCMessage msg) {
+        if(msg.fromId!=idUser&&msg.isDecrypted&&NotificationHelper.isMessageShown(context,msg.msgId))notifNewMessage(msg,true);
+    }
+
+    /**
+     * Показывает уведомление о приглашении в чат или о новом личном чате, если уведомления не выключены
+     *
+     * @param chatId UID чата, уже добавленного в БД
+     * @param fromId Кто пригласил или написал
+     * @return void
+     */
+    protected void notifNewChat(long chatId,long fromId) {
+        if(fromId==idUser||chatSettingsApp.getBoolean(HalChatSettingsApp.KEY_MUTE_NOTIFICATIONS))return;
+        HCChat chat=chatGroupChats.getChatInfo(chatId);
+        if(chat==null)return;
+        try {
+            hnUsers.getUserByUserId(fromId,true).thenAccept(fromUser->{
+                if(fromUser==null)return;
+                boolean isPrivate=chat.chatType==1||chat.chatType==3;
+                String title=isPrivate?fromUser.nickname:chat.name;
+                String text=isPrivate?"Новый личный чат":"Вас пригласил ~"+fromUser.nickname;
+                hd.getFileById(isPrivate?fromUser.icon:chat.icon).whenComplete((file,error)->{
+                    NotificationHelper.showNewChatNotification(context,chat,title,text,file==null?null:file.getAbsolutePath());
+                });
+            });
+        } catch (Exception e) {
+            Log.e(TAG,"notifNewChat",e);
         }
     }
 
@@ -496,8 +711,17 @@ public class HalChat {
         }
     }
 
+    /**
+     * Чат удалён из БД: убирает его уведомления, закрывает, если он открыт, и убирает из списка чатов
+     *
+     * @param chat Удалённый чат
+     * @return void
+     */
     protected void onDeleteChat(HCChat chat) {
         try {
+            NotificationHelper.clearChatNotifications(context,chat.chatUID);
+            HalChatI ci=chatInterface;
+            if(ci!=null)ci.onDeleteChat(chat.chatUID);
             if (chatListI == null) {return;}
             chatListI.onDeleteChat(chat);
         } catch (Exception e) {

@@ -18,6 +18,7 @@
         android:layout_margin="8dp"
         android:background="@drawable/file_action_background"
         android:contentDescription="@string/message_search_close"
+        android:tint="@color/white"
         android:src="@drawable/ic_close"/>
 
     <LinearLayout

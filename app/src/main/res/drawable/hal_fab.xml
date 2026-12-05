@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Кнопка «+»: сплошной градиент без обводки, тень даёт elevation по контуру формы-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33FFFFFF">
+    <item>
+        <shape>
+            <gradient
+                android:angle="315"
+                android:startColor="@color/accent1"
+                android:endColor="@color/accent2"/>
+            <corners android:radius="18dp"/>
+        </shape>
+    </item>
+</ripple>

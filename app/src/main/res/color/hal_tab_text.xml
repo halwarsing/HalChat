@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Подпись вкладки нижней панели: выбранная — основной цвет текста-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true" android:color="@color/halText"/>
+    <item android:color="@color/halMuted"/>
+</selector>

@@ -1,6 +1,5 @@
 package halwarsing.net.halchatandroid.main;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -67,10 +66,15 @@ public class JoinChatByLinkActivity extends AppCompatActivity {
         String psw=getIntent().getStringExtra("psw");
 
         hc.chatGroupChats.getInfoChatOnline(Long.parseLong(chatId)).thenAccept(c->{
+            if(c==null) {
+                runOnUiThread(()->Toast.makeText(this,"Не удалось загрузить информацию о чате",Toast.LENGTH_SHORT).show());
+                return;
+            }
             this.chat=c;
 
             hc.hd.getFileById(c.icon).thenAccept(fileIcon->{
                 new Handler(Looper.getMainLooper()).post(() -> {
+                    if(isFinishing()||isDestroyed())return;
                     Glide.with(this)
                             .asDrawable()
                             .load(fileIcon)
@@ -80,13 +84,16 @@ public class JoinChatByLinkActivity extends AppCompatActivity {
                 });
             });
 
-            nameChat.setText(c.name);
+            runOnUiThread(()->{
+                if(isFinishing()||isDestroyed())return;
+                nameChat.setText(c.name);
 
-            if(chat.description==null||chat.description.isEmpty()) {
-                chatInfoLL.removeView(descChat);
-            } else {
-                descChat.setText(chat.description);
-            }
+                if(c.description==null||c.description.isEmpty()) {
+                    chatInfoLL.removeView(descChat);
+                } else {
+                    descChat.setText(c.description);
+                }
+            });
         });
 
         //OnClick
@@ -95,11 +102,7 @@ public class JoinChatByLinkActivity extends AppCompatActivity {
                 runOnUiThread(()->joinChatBtn.setEnabled(false));
                 hc.chatGroupChats.enterNewChatWithoutThread(Long.parseLong(chatId), psw,hc.hh.Str2Hash(psw,100,10,100000)).thenAccept(a->{
                     if (a) {
-                        runOnUiThread(()->{
-                            Intent intent=new Intent(JoinChatByLinkActivity.this,ChatActivity.class);
-                            intent.putExtra("uid",Long.parseLong(chatId));
-                            startActivity(intent);
-                        });
+                        runOnUiThread(()->ChatActivity.openOverChatList(JoinChatByLinkActivity.this,Long.parseLong(chatId)));
                     } else {
                         runOnUiThread(()->{Toast.makeText(this, "Неправильный пароль", Toast.LENGTH_SHORT).show();joinChatBtn.setEnabled(true);});
                     }

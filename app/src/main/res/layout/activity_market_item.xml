@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Прототип на стилях HalChatMeet, оформление сделает android-designer-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    tools:context=".main.MarketItemActivity">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingEnd="@dimen/meetScreenPadding"
+        android:background="@color/backgroundToolbar">
+        <ImageButton
+            android:id="@+id/marketItemBack"
+            android:layout_width="@dimen/meetTouch"
+            android:layout_height="@dimen/meetTouch"
+            android:layout_marginStart="4dp"
+            android:padding="12dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/meet_back"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_back" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="10dp"
+            android:text="@string/market_title"
+            android:textColor="@color/meetText"
+            android:textSize="@dimen/meetTitleText"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ScrollView
+            android:id="@+id/marketItemContent"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="@dimen/meetAvatarBig"
+                        android:layout_height="@dimen/meetAvatarBig"
+                        app:cardCornerRadius="@dimen/meetRadius"
+                        app:cardElevation="0dp"
+                        app:cardBackgroundColor="@color/meetStroke">
+                        <ImageView
+                            android:id="@+id/marketItemIcon"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:scaleType="centerCrop"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_market" />
+                    </androidx.cardview.widget.CardView>
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="14dp"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/marketItemTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/meetText"
+                            android:textSize="@dimen/meetHeadText"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:id="@+id/marketItemCategory"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:textColor="@color/meetMuted"
+                            android:textSize="@dimen/meetCaptionText"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/marketItemMeta"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:lineSpacingMultiplier="1.2"
+                    android:textColor="@color/meetMuted"
+                    android:textSize="@dimen/meetCaptionText" />
+
+                <TextView
+                    android:id="@+id/marketItemPrice"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:textColor="@color/accent1"
+                    android:textSize="@dimen/meetTitleText"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/marketItemAction"
+                    style="@style/MeetButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/meetMainBtnHeight"
+                    android:layout_marginTop="12dp" />
+
+                <!--Только у платных ИИ 18+, у которых есть бесплатное демо-->
+                <Button
+                    android:id="@+id/marketItemDemo"
+                    style="@style/MeetButton.Secondary"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/meetControlHeight"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/market_demo"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/marketItemHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:text="@string/market_buy_hint"
+                    android:textColor="@color/meetMuted"
+                    android:textSize="@dimen/meetTinyText"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="vertical"
+                    android:padding="@dimen/meetCardPadding"
+                    android:background="@drawable/meet_panel">
+                    <TextView
+                        android:id="@+id/marketItemDescTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/meetText"
+                        android:textSize="@dimen/meetNameText"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/marketItemDesc"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:lineSpacingMultiplier="1.2"
+                        android:textColor="@color/meetText2"
+                        android:textSize="@dimen/meetBodyText"
+                        android:textIsSelectable="true" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical"
+                    android:padding="@dimen/meetCardPadding"
+                    android:background="@drawable/meet_panel">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/market_specs"
+                        android:textColor="@color/meetText"
+                        android:textSize="@dimen/meetNameText"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/marketItemSpecs"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:lineSpacingMultiplier="1.35"
+                        android:textColor="@color/meetText2"
+                        android:textSize="@dimen/meetSmallText" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/marketItemRelatedTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:textColor="@color/meetText"
+                    android:textSize="@dimen/meetTitleText"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+                <LinearLayout
+                    android:id="@+id/marketItemRelated"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </ScrollView>
+
+        <ProgressBar
+            android:id="@+id/marketItemProgress"
+            style="@style/Widget.AppCompat.ProgressBar"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="center"
+            android:indeterminateTint="@color/accent1"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/marketItemState"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:paddingStart="32dp"
+            android:paddingEnd="32dp"
+            android:visibility="gone">
+            <TextView
+                android:id="@+id/marketItemStateTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textColor="@color/meetText"
+                android:textSize="@dimen/meetTitleText"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/marketItemStateText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:textColor="@color/meetMuted"
+                android:textSize="@dimen/meetBodyText" />
+            <Button
+                android:id="@+id/marketItemRetry"
+                style="@style/MeetButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:minWidth="160dp"
+                android:text="@string/meet_retry" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

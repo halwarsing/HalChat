@@ -7,4 +7,5 @@ public interface HalChatI {
     void onEditMessage(HCMessage message);
     void onReadMessage(long chatId,long msgId);
     default void onPasswordAvailable(long chatId) {}
+    default void onDeleteChat(long chatId) {}
 }

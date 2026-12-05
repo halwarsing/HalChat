@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--«Придумать за меня», как dice.png на вебе: синий кубик-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M6,3H18A3,3 0,0 1,21 6V18A3,3 0,0 1,18 21H6A3,3 0,0 1,3 18V6A3,3 0,0 1,6 3Z"
+        android:fillColor="@color/accientBackground"/>
+    <path
+        android:pathData="M8,6.5A1.5,1.5 0,1 1,8 9.5A1.5,1.5 0,1 1,8 6.5ZM16,6.5A1.5,1.5 0,1 1,16 9.5A1.5,1.5 0,1 1,16 6.5ZM12,10.5A1.5,1.5 0,1 1,12 13.5A1.5,1.5 0,1 1,12 10.5ZM8,14.5A1.5,1.5 0,1 1,8 17.5A1.5,1.5 0,1 1,8 14.5ZM16,14.5A1.5,1.5 0,1 1,16 17.5A1.5,1.5 0,1 1,16 14.5Z"
+        android:fillColor="@color/white"/>
+</vector>

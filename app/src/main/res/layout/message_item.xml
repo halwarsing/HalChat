@@ -1,46 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--Содержимое пузыря. Варианты опроса MessageAdapter берёт по порядку (getChildAt), их 12-->
 <merge xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <TextView
-        android:text="@string/app_name"
+        android:id="@+id/nicknameMsg"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textSize="@dimen/tinyText"
-        android:id="@+id/nicknameMsg"/>
+        android:layout_marginBottom="2dp"
+        android:fontFamily="@font/manrope_extrabold"
+        android:textColor="@color/halNick0"
+        android:textSize="@dimen/halCaptionText"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:text="@string/app_name"/>
 
     <LinearLayout
         android:id="@+id/answerMsgDiv"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
-    </LinearLayout>
+        android:orientation="horizontal"/>
 
     <LinearLayout
         android:id="@+id/recordMicDiv"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:visibility="gone">
-
-    </LinearLayout>
+        android:visibility="gone"/>
 
     <ImageView
         android:id="@+id/pixelDiv"
         android:layout_width="150dp"
         android:layout_height="150dp"
+        android:importantForAccessibility="no"
         android:src="@color/white"
-        android:visibility="gone"
-        />
+        android:visibility="gone"/>
 
     <TextView
         android:id="@+id/message_text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textSize="@dimen/smallText"
+        android:textColor="@color/halText"
+        android:textSize="@dimen/halMsgText"
+        android:lineSpacingMultiplier="1.15"
         android:text="@string/service_name"
         android:linksClickable="true"
         android:autoLink="all"
+        android:textColorLink="@color/halLink"
         android:textIsSelectable="true"
         android:scrollHorizontally="false"
         android:breakStrategy="simple"/>
@@ -52,39 +58,38 @@
         app:flexWrap="wrap"
         app:justifyContent="flex_start"
         app:alignItems="flex_start"
-        android:orientation="horizontal">
-    </com.google.android.flexbox.FlexboxLayout>
+        android:orientation="horizontal"/>
 
+    <!--Время и статус своего сообщения: «…» отправляется, кружок — доставлено, не прочитано-->
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
-
         <TextView
             android:id="@+id/message_time"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="@dimen/verySmallText"
-            android:textColor="#888888"
+            android:textColor="@color/halMuted"
+            android:textSize="@dimen/halTimeText"
             android:text="00:00"/>
-
         <TextView
             android:id="@+id/message_pending_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
             android:contentDescription="@string/message_sending"
+            android:fontFamily="@font/manrope_extrabold"
             android:text="@string/status_msg_sending"
-            android:textColor="#888888"
-            android:textSize="@dimen/verySmallText"
+            android:textColor="@color/halMuted"
+            android:textSize="@dimen/halSmallText"
             android:visibility="gone"/>
-
         <View
             android:id="@+id/message_unread_dot"
-            android:layout_width="5dp"
-            android:layout_height="5dp"
-            android:layout_marginStart="4dp"
+            android:layout_width="7dp"
+            android:layout_height="7dp"
+            android:layout_marginStart="5dp"
             android:background="@drawable/message_unread_dot"
             android:contentDescription="@string/message_sent_unread"
             android:visibility="gone"/>
@@ -94,315 +99,68 @@
         android:id="@+id/pollVariantsDiv"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:minWidth="220dp"
+        android:layout_marginTop="6dp"
         android:orientation="vertical"
         android:visibility="gone">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/poll_variant"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:orientation="horizontal"
-            android:clickable="true"
-            android:focusable="true">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="5dp" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/zero_poll">
-            </TextView>
+        <LinearLayout style="@style/HalPollVariant">
+            <TextView style="@style/HalPollText"/>
+            <TextView style="@style/HalPollCount" android:text="@string/zero_poll"/>
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/poll_variant"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:orientation="horizontal"
-            android:clickable="true"
-            android:focusable="true"
-            android:layout_marginTop="5dp">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="5dp"  />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/zero_poll">
-            </TextView>
+        <LinearLayout style="@style/HalPollVariant" android:layout_marginTop="6dp">
+            <TextView style="@style/HalPollText"/>
+            <TextView style="@style/HalPollCount" android:text="@string/zero_poll"/>
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/poll_variant"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:orientation="horizontal"
-            android:clickable="true"
-            android:focusable="true"
-            android:layout_marginTop="5dp"
-            android:visibility="gone">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="5dp"  />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/zero_poll">
-            </TextView>
+        <LinearLayout style="@style/HalPollVariant" android:layout_marginTop="6dp" android:visibility="gone">
+            <TextView style="@style/HalPollText"/>
+            <TextView style="@style/HalPollCount" android:text="@string/zero_poll"/>
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/poll_variant"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:orientation="horizontal"
-            android:clickable="true"
-            android:focusable="true"
-            android:layout_marginTop="5dp"
-            android:visibility="gone">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="5dp"  />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/zero_poll">
-            </TextView>
+        <LinearLayout style="@style/HalPollVariant" android:layout_marginTop="6dp" android:visibility="gone">
+            <TextView style="@style/HalPollText"/>
+            <TextView style="@style/HalPollCount" android:text="@string/zero_poll"/>
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/poll_variant"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:orientation="horizontal"
-            android:clickable="true"
-            android:focusable="true"
-            android:layout_marginTop="5dp"
-            android:visibility="gone">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="5dp"  />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/zero_poll">
-            </TextView>
+        <LinearLayout style="@style/HalPollVariant" android:layout_marginTop="6dp" android:visibility="gone">
+            <TextView style="@style/HalPollText"/>
+            <TextView style="@style/HalPollCount" android:text="@string/zero_poll"/>
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/poll_variant"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:orientation="horizontal"
-            android:clickable="true"
-            android:focusable="true"
-            android:layout_marginTop="5dp"
-            android:visibility="gone">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="5dp"  />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/zero_poll">
-            </TextView>
+        <LinearLayout style="@style/HalPollVariant" android:layout_marginTop="6dp" android:visibility="gone">
+            <TextView style="@style/HalPollText"/>
+            <TextView style="@style/HalPollCount" android:text="@string/zero_poll"/>
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/poll_variant"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:orientation="horizontal"
-            android:clickable="true"
-            android:focusable="true"
-            android:layout_marginTop="5dp"
-            android:visibility="gone">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="5dp"  />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/zero_poll">
-            </TextView>
+        <LinearLayout style="@style/HalPollVariant" android:layout_marginTop="6dp" android:visibility="gone">
+            <TextView style="@style/HalPollText"/>
+            <TextView style="@style/HalPollCount" android:text="@string/zero_poll"/>
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/poll_variant"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:orientation="horizontal"
-            android:clickable="true"
-            android:focusable="true"
-            android:layout_marginTop="5dp"
-            android:visibility="gone">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="5dp"  />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/zero_poll">
-            </TextView>
+        <LinearLayout style="@style/HalPollVariant" android:layout_marginTop="6dp" android:visibility="gone">
+            <TextView style="@style/HalPollText"/>
+            <TextView style="@style/HalPollCount" android:text="@string/zero_poll"/>
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/poll_variant"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:orientation="horizontal"
-            android:clickable="true"
-            android:focusable="true"
-            android:layout_marginTop="5dp"
-            android:visibility="gone">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="5dp"  />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/zero_poll">
-            </TextView>
+        <LinearLayout style="@style/HalPollVariant" android:layout_marginTop="6dp" android:visibility="gone">
+            <TextView style="@style/HalPollText"/>
+            <TextView style="@style/HalPollCount" android:text="@string/zero_poll"/>
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/poll_variant"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:orientation="horizontal"
-            android:clickable="true"
-            android:focusable="true"
-            android:layout_marginTop="5dp"
-            android:visibility="gone">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="5dp"  />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/zero_poll">
-            </TextView>
+        <LinearLayout style="@style/HalPollVariant" android:layout_marginTop="6dp" android:visibility="gone">
+            <TextView style="@style/HalPollText"/>
+            <TextView style="@style/HalPollCount" android:text="@string/zero_poll"/>
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/poll_variant"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:orientation="horizontal"
-            android:clickable="true"
-            android:focusable="true"
-            android:layout_marginTop="5dp"
-            android:visibility="gone">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="5dp"  />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/zero_poll">
-            </TextView>
+        <LinearLayout style="@style/HalPollVariant" android:layout_marginTop="6dp" android:visibility="gone">
+            <TextView style="@style/HalPollText"/>
+            <TextView style="@style/HalPollCount" android:text="@string/zero_poll"/>
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/poll_variant"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:orientation="horizontal"
-            android:clickable="true"
-            android:focusable="true"
-            android:layout_marginTop="5dp"
-            android:visibility="gone">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="5dp"  />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/zero_poll">
-            </TextView>
+        <LinearLayout style="@style/HalPollVariant" android:layout_marginTop="6dp" android:visibility="gone">
+            <TextView style="@style/HalPollText"/>
+            <TextView style="@style/HalPollCount" android:text="@string/zero_poll"/>
         </LinearLayout>
     </LinearLayout>
 
-    <LinearLayout android:id="@+id/countCommentsDiv"
+    <LinearLayout
+        android:id="@+id/countCommentsDiv"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:gravity="center_horizontal"
         android:clickable="true"
-        android:focusable="true">
-    </LinearLayout>
+        android:focusable="true"/>
 
     <com.google.android.flexbox.FlexboxLayout
         android:id="@+id/messageReactionsDiv"
@@ -411,5 +169,5 @@
         android:visibility="gone"
         app:alignItems="flex_start"
         app:flexWrap="wrap"
-        app:justifyContent="flex_start" />
+        app:justifyContent="flex_start"/>
 </merge>

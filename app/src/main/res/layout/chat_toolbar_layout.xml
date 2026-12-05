@@ -1,21 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--Шапка чата 60: назад, аватар 40, имя и статус, поиск, меню. Стекло, как .menuChat на вебе-->
 <androidx.appcompat.widget.Toolbar xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/toolbar"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:background="@color/backgroundToolbar"
-    android:minHeight="?attr/actionBarSize"
-    android:theme="@style/ThemeOverlay.AppCompat.Dark"
-    app:popupTheme="@style/ThemeOverlay.AppCompat.Light"
+    android:layout_height="@dimen/halChatHeader"
+    android:background="@drawable/hal_header_bg"
+    app:popupTheme="@style/ThemeOverlay.AppCompat.DayNight"
     app:contentInsetStart="0dp"
     app:contentInsetLeft="0dp"
     app:contentInsetRight="0dp"
     app:contentInsetEnd="0dp"
-    android:paddingStart="0dp"
-    android:paddingLeft="0dp"
-    android:paddingEnd="0dp"
-    android:paddingRight="0dp">
+    android:paddingStart="4dp"
+    android:paddingEnd="4dp">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -23,92 +21,71 @@
         android:gravity="center_vertical">
         <ImageButton
             android:id="@+id/toolbar_back"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/menu_ic_desc"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_back"
-            android:layout_marginStart="12dp" />
+            style="@style/HalIconButton"
+            android:padding="13dp"
+            android:contentDescription="@string/hal_back"
+            android:src="@drawable/ic_back"/>
 
         <LinearLayout
+            android:id="@+id/toolbar_panel_chat"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
+            android:layout_height="@dimen/halTouch"
             android:layout_weight="1"
-            android:gravity="center"
-            android:paddingLeft="10dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:background="@drawable/hal_icon_btn"
             android:clickable="true"
-            android:focusable="true"
-            android:id="@+id/toolbar_panel_chat">
-            <androidx.cardview.widget.CardView
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginEnd="5dp"
-                app:cardCornerRadius="20dp">
-
-                <ImageView
-                    android:id='@+id/toolbar_chat_icon'
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/testicon" />
-            </androidx.cardview.widget.CardView>
+            android:focusable="true">
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/toolbar_chat_icon"
+                android:layout_width="@dimen/halAvatarHeader"
+                android:layout_height="@dimen/halAvatarHeader"
+                android:scaleType="centerCrop"
+                android:importantForAccessibility="no"
+                android:src="@drawable/testicon"
+                app:shapeAppearanceOverlay="@style/HalAvatarShape.Header"/>
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginStart="5dp"
-                android:layout_marginEnd="8dp"
-                android:gravity="center_vertical"
+                android:layout_marginStart="10dp"
                 android:orientation="vertical">
-
                 <TextView
                     android:id="@+id/toolbar_chat_name"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:ellipsize="end"
+                    android:fontFamily="@font/manrope_extrabold"
+                    android:textColor="@color/halText"
+                    android:textSize="@dimen/halNameText"
                     android:maxLines="1"
-                    android:text="@string/chat_name"
-                    android:textColor="@color/textColor"
-                    android:textSize="@dimen/prestandardText" />
-
+                    android:ellipsize="end"
+                    android:text="@string/chat_name"/>
                 <TextView
                     android:id="@+id/toolbar_user_status"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:ellipsize="end"
+                    android:textColor="@color/halMuted"
+                    android:textSize="@dimen/halSmallText"
                     android:maxLines="1"
+                    android:ellipsize="end"
                     android:text="@string/user_status_loading"
-                    android:textColor="@color/textHintColor"
-                    android:textSize="12sp"
-                    android:visibility="gone" />
+                    android:visibility="gone"
+                    tools:visibility="visible"/>
             </LinearLayout>
         </LinearLayout>
 
         <ImageButton
             android:id="@+id/toolbar_search"
-            android:layout_width="44dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            style="@style/HalIconButton"
             android:contentDescription="@string/message_search"
-            android:padding="10dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_search" />
+            android:src="@drawable/ic_search"/>
 
         <ImageButton
             android:id="@+id/toolbar_menu"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            style="@style/HalIconButton"
             android:contentDescription="@string/menu_ic_desc"
-            android:paddingLeft="0dp"
-            android:paddingTop="2dp"
-            android:paddingRight="0dp"
-            android:paddingBottom="2dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_menu"
-            android:layout_marginEnd="5dp" />
-
+            android:src="@drawable/ic_menu"/>
     </LinearLayout>
 </androidx.appcompat.widget.Toolbar>

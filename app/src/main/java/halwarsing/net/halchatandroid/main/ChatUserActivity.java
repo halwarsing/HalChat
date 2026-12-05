@@ -63,11 +63,10 @@ public class ChatUserActivity extends AppCompatActivity {
         chatUserNickname=findViewById(R.id.chat_user_nickname);
 
         hc.chatUsers.getChatUser(chatId,userId).thenAccept(hcuser-> runOnUiThread(() -> {
+            if(hcuser==null||hcuser.user==null||isFinishing()||isDestroyed())return;
             user=hcuser;
             chatUserNickname.setText(user.user.nickname);
-            hc.hd.getFileById(user.user.icon).thenAccept(file->{
-                chatUserIcon.setImageBitmap(BitmapFactory.decodeFile(file.getAbsolutePath()));
-            });
+            HalChatFunctionsLib.setImageFromHalDrive(this,hc.hd,user.user.icon,chatUserIcon);
         }));
 
         buttonBack.setOnClickListener((View v)->{

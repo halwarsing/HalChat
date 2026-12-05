@@ -75,7 +75,7 @@ public class ReactionEmojiAdapter extends BaseAdapter {
         hc.hd.getFileById(emoji.image).thenAccept(file->
                 new Handler(Looper.getMainLooper()).post(()->{
                     Object tag=image.getTag();
-                    if(tag instanceof Long && ((Long)tag)==emoji.emojiId) {
+                    if(tag instanceof Long && ((Long)tag)==emoji.emojiId && HalChatFunctionsLib.isAliveContext(context)) {
                         Glide.with(context)
                                 .load(file)
                                 .diskCacheStrategy(DiskCacheStrategy.ALL)

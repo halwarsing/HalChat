@@ -1,6 +1,8 @@
 package halwarsing.net.halchatandroid.main;
 
 import android.database.Cursor;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import org.bouncycastle.jcajce.provider.asymmetric.RSA;
@@ -8,21 +10,183 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.security.KeyFactory;
+import java.security.KeyPair;
 import java.security.PublicKey;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 import halwarsing.net.halchatandroid.encryption.RSACipher;
 import halwarsing.net.halchatandroid.type.HCChat;
 
+//Автопередача паролей чатов между устройствами и участниками
 public class PasswordSync {
     private static final String TAG="PSWSync";
+    private static final String TASK_TAG="checknrequestpasswords";
+    //Сколько чатов обрабатывать одновременно
+    private static final int BATCH=5;
+    //15 - секунд на ответ API, когда ждём его в потоке передачи паролей
+    private static final int API_TIMEOUT=15;
+    //31000 - сервер принимает повторный запрос пароля чата не раньше чем через 30 секунд
+    private static final long RETRY_DELAY=31000;
+    //900000 - 15 минут между полными прогонами: WebSocket может жить часами без переподключения
+    private static final long FULL_RUN_INTERVAL=900000;
+    //60000 - первая проверка ждущих ответов, дальше интервал удваивается до FULL_RUN_INTERVAL
+    private static final long CHECK_DELAY=60000;
+
     protected HalChat hc;
+    //Чаты, по которым запрос пароля уже идёт: приглашение, загрузка чата и общий прогон могут совпасть
+    private final Set<Long> requesting=ConcurrentHashMap.newKeySet();
+    //Время отправки requestPasswordAuto по чату: проверка, ушедшая параллельно, может опередить сам запрос на сервере
+    private final ConcurrentHashMap<Long,Long> requestedAt=new ConcurrentHashMap<>();
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private volatile boolean retryPlanned=false;
+    private volatile long checkDelay=CHECK_DELAY;
+    private final Runnable fullRunTask=this::runAll;
+    private final Runnable checkPendingTask=this::checkPending;
 
     public PasswordSync(HalChat hc) {
         this.hc=hc;
+    }
+
+    /**
+     * Полный прогон: ответить другим, запросить недостающие пароли, забрать ответы. Новый вызов прерывает текущий.
+     * Следующий прогон через FULL_RUN_INTERVAL, если раньше не придёт переподключение WebSocket
+     */
+    public void runAll() {
+        handler.removeCallbacks(fullRunTask);
+        handler.removeCallbacks(checkPendingTask);
+        handler.postDelayed(fullRunTask,FULL_RUN_INTERVAL);
+
+        TaskExecutorManager.getInstance().cancelTasks(TASK_TAG);
+        TaskExecutorManager.getInstance().submitPasswordT(TASK_TAG,
+                ()->{
+                    checkAllAvailablePasswords();
+                    if(Thread.currentThread().isInterrupted())return null;
+                    requestMissingPasswords();
+                    if(Thread.currentThread().isInterrupted())return null;
+                    if(checkRequestsPasswords()>0&&!Thread.currentThread().isInterrupted())planCheckPending(true);
+                    return null;
+                }
+        );
+    }
+
+    /**
+     * Планирует проверку ждущих ответов (ответ по WebSocket мог не прийти)
+     *
+     * @param reset true - с первого интервала, false - удвоить интервал
+     */
+    private void planCheckPending(boolean reset) {
+        checkDelay=reset?CHECK_DELAY:Math.min(checkDelay*2,FULL_RUN_INTERVAL);
+        handler.removeCallbacks(checkPendingTask);
+        handler.postDelayed(checkPendingTask,checkDelay);
+    }
+
+    /**
+     * Проверяет ждущие ответы и планирует следующую проверку, пока они есть
+     */
+    private void checkPending() {
+        TaskExecutorManager.getInstance().submitPasswordT("checkpendingpasswords",
+                ()->{
+                    if(checkRequestsPasswords()>0)planCheckPending(false);
+                    return null;
+                }
+        );
+    }
+
+    /**
+     * Запрашивает или проверяет пароль чата, который пользователь открыл без пароля
+     *
+     * @param chatUID UID чата
+     */
+    public void requestOnOpenChat(long chatUID) {
+        TaskExecutorManager.getInstance().submitPasswordT("openchat:"+chatUID,
+                ()->{
+                    requestMissingPassword(chatUID).get(API_TIMEOUT,TimeUnit.SECONDS);
+                    return null;
+                }
+        );
+    }
+
+    /**
+     * Повторяет прогон, когда сервер попросил подождать (errorCode 7)
+     */
+    private void planRetry() {
+        if(retryPlanned)return;
+        retryPlanned=true;
+        handler.postDelayed(()->{
+            retryPlanned=false;
+            runAll();
+        },RETRY_DELAY);
+    }
+
+    /**
+     * Выполняет запросы по чатам, не больше BATCH одновременно, и ждёт их
+     *
+     * @param chats UID чатов
+     * @param func Запрос по чату
+     * @return false, если прогон прерван
+     */
+    private boolean runBatch(List<Long> chats,Function<Long,CompletableFuture<Void>> func) {
+        for(int i=0;i<chats.size();i+=BATCH) {
+            List<CompletableFuture<Void>> futures=new ArrayList<>();
+            for(long chatUID:chats.subList(i,Math.min(i+BATCH,chats.size())))futures.add(func.apply(chatUID));
+            try {
+                CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            } catch (Exception e) {
+                Log.e(TAG,"Error in runBatch",e);
+            }
+        }
+        return true;
+    }
+
+    /**
+     * UID чатов из локальной базы
+     *
+     * @param hasPassword true - с паролем, false - без пароля
+     * @return UID чатов, сначала с последними сообщениями
+     */
+    private List<Long> getChatsUIDs(boolean hasPassword) {
+        List<Long> chats=new ArrayList<>();
+        Cursor chatCur=hc.db.rawQuery("SELECT `chatUID` FROM `groupChats` WHERE `isDelete`=0 AND `password`"+(hasPassword?"!=":"=")+"'-1' ORDER BY `lastMsgId` DESC, `created` DESC",null);
+        if(chatCur.moveToFirst()) {
+            do {
+                chats.add(chatCur.getLong(0));
+            } while (chatCur.moveToNext());
+        }
+        chatCur.close();
+        return chats;
+    }
+
+    /**
+     * Удаляет закрытый ключ запроса пароля чата
+     *
+     * @param chatUID UID чата
+     */
+    private void deleteRequestKey(long chatUID) {
+        try {
+            RSACipher.deletePrivateKeyRSA(hc.context,chatUID);
+        } catch (Exception e) {
+            Log.e(TAG,"Error delete request key chatUID:"+chatUID,e);
+        }
+    }
+
+    /**
+     * Открытый ключ запроса из hex (spki)
+     *
+     * @param hex Ключ в hex
+     * @return Открытый ключ
+     */
+    private static PublicKey getPublicKeyFromHex(String hex) throws Exception {
+        return KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(hexToBytes(hex)));
     }
 
     //Send availables passwords
@@ -83,10 +247,7 @@ public class PasswordSync {
 
                             for(int i=0;i<requests.length();i++) {
                                 req=requests.getJSONObject(i);
-                                X509EncodedKeySpec spec = new X509EncodedKeySpec(hexToBytes(req.getString("publicKey")));
-                                KeyFactory kf = KeyFactory.getInstance("RSA");
-                                PublicKey publicKey=kf.generatePublic(spec);
-                                CompletableFuture<Void> f=sendPasswordChat(chatUID,req.getLong("uid"),publicKey);
+                                CompletableFuture<Void> f=sendPasswordChat(chatUID,req.getLong("uid"),getPublicKeyFromHex(req.getString("publicKey")));
                                 futures.add(f);
                             }
                             return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
@@ -106,96 +267,183 @@ public class PasswordSync {
         return CompletableFuture.completedFuture(null);
     }
 
-    //Check all available password on this device (selected account)
+    /**
+     * Отвечает на все ждущие запросы паролей по чатам, пароли от которых есть на этом устройстве
+     */
     public void checkAllAvailablePasswords() {
-        Cursor chatCur=hc.db.rawQuery("SELECT * FROM `groupChats` WHERE `isDelete`=0 AND `password`!='-1'",null);
-        if (chatCur.moveToFirst()) {
-            do {
-                try {
-                    HCChat chat=HalChatGroupChats.getChatFromCursor(chatCur);
-                    checkToSendRequestsPassword(chat.chatUID).get();
-                } catch (Exception e) {
-                    Log.e(TAG,"Error in checkAllAvailablePasswords",e);
-                }
-            } while (chatCur.moveToNext());
+        JSONObject data;
+        try {
+            data=hc.hcapi.apiReq("getRequestsPasswordChats",new JSONObject()).get(API_TIMEOUT,TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
+        } catch (Exception e) {
+            Log.e(TAG,"Error in checkAllAvailablePasswords",e);
+            return;
         }
-        chatCur.close();
+
+        try {
+            if(data.getInt("errorCode")!=0) {
+                // старый сервер без пакетного метода
+                Log.e(TAG,"Error getRequestsPasswordChats: "+data.getString("error")+";"+data.getInt("errorCode"));
+                runBatch(getChatsUIDs(true),this::checkToSendRequestsPassword);
+                return;
+            }
+
+            JSONArray requests=data.getJSONArray("requests");
+            List<CompletableFuture<Void>> futures=new ArrayList<>();
+            for(int i=0;i<requests.length();i++) {
+                try {
+                    JSONObject req=requests.getJSONObject(i);
+                    long chatUID=req.getLong("chatId");
+                    if(!hc.chatGroupChats.hasPasswordChat(chatUID))continue;
+                    futures.add(sendPasswordChat(chatUID,req.getLong("uid"),getPublicKeyFromHex(req.getString("publicKey"))));
+                } catch (Exception e) {
+                    Log.e(TAG,"Error in checkAllAvailablePasswords request",e);
+                }
+            }
+            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            Log.e(TAG,"Error in checkAllAvailablePasswords",e);
+        }
     }
 
     //Detect and request missing passwords for downloaded chats
 
     //request missing password by chatUID
     public CompletableFuture<Void> requestMissingPassword(long chatUID) {
-        if(chatUID>0&&!hc.chatGroupChats.hasPasswordChat(chatUID)) {
-            try {
-                if(RSACipher.hasPrivateKeyRSA(hc.context,chatUID)) {
-                    return checkRequestPassword(chatUID);
-                }
-                CompletableFuture<Void> future=new CompletableFuture<>();
-
-                RSACipher rsa=new RSACipher(hc.context,chatUID);
-                String publicKeyHex=bytesToHex(rsa.getPublicKey().getEncoded());
-
-                JSONObject postData=new JSONObject();
-                postData.put("chatId",chatUID);
-                postData.put("publicKey",publicKeyHex);
-
-                hc.hcapi.apiReq("requestPasswordAuto",postData).whenComplete((data,error)->{
-                    try {
-                        if(error!=null) {
-                            Log.e(TAG,"Unable to request password for chatUID:"+chatUID,error);
-                        } else if(data.getInt("errorCode")==0) {
-                            Log.e(TAG,"Successfully request missing password chatUID:"+chatUID);
-                        } else {
-                            Log.e(TAG,"Error requestPasswordAuto: "+data.getString("error")+";"+data.getInt("errorCode"));
-                            RSACipher.deletePrivateKeyRSA(hc.context,chatUID);
-                        }
-                    } catch (Exception e) {
-                        Log.e(TAG,"Error in requestPasswordAuto",e);
-                    }
-                    future.complete(null);
-                });
-
-                return future;
-            } catch (Exception e) {
-                Log.e(TAG, "Error in requestMissingPassword", e);
-            }
-        }
-        return CompletableFuture.completedFuture(null);
+        return requestMissingPassword(chatUID,null);
     }
 
-    //request missing passwords from downloaded chats
-    public void requestMissingPasswords() {
-        Cursor chatCur=hc.db.rawQuery("SELECT * FROM `groupChats` WHERE `isDelete`=0 AND `password`='-1'",null);
-        if (chatCur.moveToFirst()) {
-            do {
+    /**
+     * Запрашивает пароль чата у других устройств и участников
+     *
+     * @param chatUID UID чата
+     * @param keys Общая пара ключей прогона, null - создать свою
+     * @return Future, завершается после ответа сервера
+     */
+    public CompletableFuture<Void> requestMissingPassword(long chatUID,KeyPair keys) {
+        if(chatUID<=0||hc.chatGroupChats.hasPasswordChat(chatUID))return CompletableFuture.completedFuture(null);
+        try {
+            if(RSACipher.hasPrivateKeyRSA(hc.context,chatUID))return checkRequestPassword(chatUID);
+        } catch (Exception e) {
+            Log.e(TAG, "Error in requestMissingPassword", e);
+            return CompletableFuture.completedFuture(null);
+        }
+        if(!requesting.add(chatUID))return CompletableFuture.completedFuture(null);
+
+        CompletableFuture<Void> future=new CompletableFuture<>();
+        try {
+            String publicKeyHex;
+            if(keys==null) {
+                publicKeyHex=bytesToHex(new RSACipher(hc.context,chatUID).getPublicKey().getEncoded());
+            } else {
+                RSACipher.putPrivateKeyRSA(hc.context,chatUID,keys.getPrivate());
+                publicKeyHex=bytesToHex(keys.getPublic().getEncoded());
+            }
+
+            JSONObject postData=new JSONObject();
+            postData.put("chatId",chatUID);
+            postData.put("publicKey",publicKeyHex);
+
+            requestedAt.put(chatUID,System.currentTimeMillis());
+            hc.hcapi.apiReq("requestPasswordAuto",postData).whenComplete((data,error)->{
                 try {
-                    HCChat chat=HalChatGroupChats.getChatFromCursor(chatCur);
-                    if(!RSACipher.hasPrivateKeyRSA(hc.context,chat.chatUID)) {
-                        requestMissingPassword(chat.chatUID).get();
+                    if(error!=null) {
+                        // запрос мог дойти: ключ оставляем, проверка ответа разберётся
+                        Log.e(TAG,"Unable to request password for chatUID:"+chatUID,error);
+                    } else if(data.getInt("errorCode")==0) {
+                        Log.e(TAG,"Successfully request missing password chatUID:"+chatUID);
+                        planCheckPending(true);
+                    } else {
+                        Log.e(TAG,"Error requestPasswordAuto: "+data.getString("error")+";"+data.getInt("errorCode"));
+                        deleteRequestKey(chatUID);
+                        if(data.getInt("errorCode")==7)planRetry();
                     }
                 } catch (Exception e) {
-                    Log.e(TAG,"Error in requestMissingPasswords",e);
+                    Log.e(TAG,"Error in requestPasswordAuto",e);
                 }
-            } while (chatCur.moveToNext());
+                requesting.remove(chatUID);
+                future.complete(null);
+            });
+        } catch (Exception e) {
+            Log.e(TAG, "Error in requestMissingPassword", e);
+            requesting.remove(chatUID);
+            future.complete(null);
         }
-        chatCur.close();
+        return future;
+    }
+
+    /**
+     * Запрашивает пароли всех чатов без пароля, сначала чаты с последними сообщениями
+     */
+    public void requestMissingPasswords() {
+        try {
+            List<Long> chats=new ArrayList<>();
+            for(long chatUID:getChatsUIDs(false)) {
+                if(!RSACipher.hasPrivateKeyRSA(hc.context,chatUID))chats.add(chatUID);
+            }
+            if(chats.isEmpty())return;
+
+            // одна пара ключей на весь прогон: генерация RSA-2048 медленная
+            KeyPair keys=RSACipher.generateKeyPairRSA();
+            runBatch(chats,chatUID->requestMissingPassword(chatUID,keys));
+        } catch (Exception e) {
+            Log.e(TAG,"Error in requestMissingPasswords",e);
+        }
     }
 
     //Check sent requests
 
-    //decrypt received password
-    public Boolean decryptRequestPassword(long chatUID,String psw) {
+    /**
+     * Расшифровывает пароль, присланный по запросу, проверяет его на сервере и сохраняет
+     *
+     * @param chatUID UID чата
+     * @param psw Пароль, зашифрованный открытым ключом запроса (base64)
+     * @return Future с true, если пароль совпал с паролем чата и сохранён
+     */
+    public CompletableFuture<Boolean> decryptRequestPassword(long chatUID,String psw) {
+        final String decryptedPassword;
         try {
-            if (chatUID > 0 && !hc.chatGroupChats.hasPasswordChat(chatUID) && RSACipher.hasPrivateKeyRSA(hc.context,chatUID)) {
+            if(chatUID<=0||hc.chatGroupChats.hasPasswordChat(chatUID)||!RSACipher.hasPrivateKeyRSA(hc.context,chatUID))return CompletableFuture.completedFuture(false);
+            decryptedPassword=new RSACipher(hc.context,chatUID).decrypt(psw);
+        } catch (Exception e) {
+            // ответ зашифрован другим ключом: без ключа запрос создастся заново при следующем прогоне
+            Log.e(TAG, "Error in decryptRequestPassword", e);
+            deleteRequestKey(chatUID);
+            return CompletableFuture.completedFuture(false);
+        }
 
-                // Параметры OAEP с SHA-256
-                RSACipher rsa=new RSACipher(hc.context,chatUID);
-                String decryptedPassword=rsa.decrypt(psw);
+        JSONObject postData=new JSONObject();
+        try {
+            postData.put("chatId",chatUID);
+            postData.put("password",hc.hh.Str2Hash(decryptedPassword,100,10));
+        } catch (Exception e) {
+            Log.e(TAG, "Error in decryptRequestPassword", e);
+            return CompletableFuture.completedFuture(false);
+        }
+
+        // ответить первым может любой участник: сохраняем только пароль, совпавший с хешем чата
+        return hc.hcapi.apiReq("checkPasswordChat",postData).handle((data,error)->{
+            try {
+                if(error!=null) {
+                    Log.e(TAG,"Unable to check password for chatUID:"+chatUID,error);
+                    return false;
+                } else if(data.getInt("errorCode")==4) {
+                    Log.e(TAG,"Received wrong password chatUID:"+chatUID);
+                    deleteRequestKey(chatUID);
+                    return false;
+                } else if(data.getInt("errorCode")!=0) {
+                    // сбой сервера: ключ оставляем, ответ заберём при следующей проверке
+                    Log.e(TAG,"Error checkPasswordChat: "+data.getString("error")+";"+data.getInt("errorCode"));
+                    return false;
+                }
 
                 Log.e(TAG,"Successfully decrypted received password chatUID:"+chatUID);
                 hc.db.execSQL("UPDATE `groupChats` SET `password`=? WHERE `chatUID`=?", new String[]{decryptedPassword, String.valueOf(chatUID)});
-                RSACipher.deletePrivateKeyRSA(hc.context,chatUID);
+                deleteRequestKey(chatUID);
 
                 if(hc.chatInterface!=null) {
                     hc.chatInterface.onPasswordAvailable(chatUID);
@@ -208,70 +456,88 @@ public class PasswordSync {
                 if(hc.chatListI!=null) {
                     hc.chatListI.onEnterChat(hc.chatGroupChats.getChatInfo(chatUID));
                 }
-
                 return true;
+            } catch (Exception e) {
+                Log.e(TAG, "Error in decryptRequestPassword", e);
+                return false;
             }
-        } catch (Exception e) {
-            Log.e(TAG, "Error in decryptRequestPassword", e);
-        }
-        return false;
+        });
     }
 
-    //check request password in chat by chatUID
+    /**
+     * Проверяет, пришёл ли ответ на запрос пароля чата
+     *
+     * @param chatUID UID чата
+     * @return Future, завершается после проверки (и сохранения пароля, если пришёл)
+     */
     public CompletableFuture<Void> checkRequestPassword(long chatUID) {
-        if(chatUID>0&&!hc.chatGroupChats.hasPasswordChat(chatUID)) {
-            try {
-                CompletableFuture<Void> future=new CompletableFuture<>();
+        if(chatUID<=0||hc.chatGroupChats.hasPasswordChat(chatUID))return CompletableFuture.completedFuture(null);
+        try {
+            JSONObject postData=new JSONObject();
+            postData.put("chatId",chatUID);
 
-                JSONObject postData=new JSONObject();
-                postData.put("chatId",chatUID);
-
-                hc.hcapi.apiReq("getRequestPasswordAuto",postData).whenComplete((data,error)->{
-                    try {
-                        if(error!=null) {
-                            Log.e(TAG,"Unable to check password for chatUID:"+chatUID,error);
-                        } else if (data.getInt("errorCode") == 0) {
-                            Log.e(TAG, "Successfully received password chatUID:" + chatUID);
-                            decryptRequestPassword(chatUID,data.getString("psw"));
-                        } else if(data.getInt("errorCode")==5) {
-                            //Log.e(TAG,"Password didn't receive chatUID:"+chatUID);
-                        } else if(data.getInt("errorCode")==4) {
-                            Log.e(TAG,data.getString("error")+" chatUID:"+chatUID);
-                            RSACipher.deletePrivateKeyRSA(hc.context, chatUID);
-                            requestMissingPassword(chatUID);
-                        } else {
-                            Log.e(TAG,"Error getRequestPasswordAuto: "+data.getString("error")+";"+data.getInt("errorCode"));
-                        }
-                    } catch (Exception e) {
-                        Log.e(TAG,"Error in getRequestPasswordAuto",e);
-                    }
-                    future.complete(null);
-                });
-
-                return future;
-            } catch (Exception e) {
-                Log.e(TAG, "Error in checkRequestPassword", e);
-            }
+            return hc.hcapi.apiReq("getRequestPasswordAuto",postData)
+                    .handle((data,error)->onCheckRequestPassword(chatUID,data,error))
+                    .thenCompose(f->f);
+        } catch (Exception e) {
+            Log.e(TAG, "Error in checkRequestPassword", e);
         }
         return CompletableFuture.completedFuture(null);
     }
 
-    //check all requests from this device (session)
-    public void checkRequestsPasswords() {
-        Cursor chatCur=hc.db.rawQuery("SELECT * FROM `groupChats` WHERE `isDelete`=0 AND `password`='-1'",null);
-        if (chatCur.moveToFirst()) {
-            do {
-                try {
-                    HCChat chat=HalChatGroupChats.getChatFromCursor(chatCur);
-                    if(RSACipher.hasPrivateKeyRSA(hc.context,chat.chatUID)) {
-                        checkRequestPassword(chat.chatUID).get();
-                    }
-                } catch (Exception e) {
-                    Log.e(TAG,"Error in checkRequestsPasswords",e);
+    /**
+     * Разбирает ответ getRequestPasswordAuto
+     *
+     * @param chatUID UID чата
+     * @param data Ответ сервера
+     * @param error Ошибка сети, null - ответ есть
+     * @return Future, завершается после обработки ответа
+     */
+    private CompletableFuture<Void> onCheckRequestPassword(long chatUID,JSONObject data,Throwable error) {
+        try {
+            if(error!=null) {
+                Log.e(TAG,"Unable to check password for chatUID:"+chatUID,error);
+            } else if(data.getInt("errorCode")==0) {
+                Log.e(TAG, "Successfully received password chatUID:" + chatUID);
+                return decryptRequestPassword(chatUID,data.getString("psw")).thenApply(v->null);
+            } else if(data.getInt("errorCode")==4) {
+                Long sent=requestedAt.get(chatUID);
+                if(sent!=null&&System.currentTimeMillis()-sent<RETRY_DELAY) {
+                    // запрос только что ушёл и мог ещё не записаться на сервере: ключ нужен для ответа
+                    Log.e(TAG,"getRequestPasswordAuto опередил запрос, ключ оставляем chatUID:"+chatUID);
+                    return CompletableFuture.completedFuture(null);
                 }
-            } while (chatCur.moveToNext());
+                Log.e(TAG,data.getString("error")+" chatUID:"+chatUID);
+                deleteRequestKey(chatUID);
+                return requestMissingPassword(chatUID);
+            } else if(data.getInt("errorCode")==3||data.getInt("errorCode")==6) {
+                // чата нет или вышли из него: запрос больше не проверяем
+                deleteRequestKey(chatUID);
+            } else if(data.getInt("errorCode")!=5) {
+                Log.e(TAG,"Error getRequestPasswordAuto: "+data.getString("error")+";"+data.getInt("errorCode"));
+            }
+        } catch (Exception e) {
+            Log.e(TAG,"Error in getRequestPasswordAuto",e);
         }
-        chatCur.close();
+        return CompletableFuture.completedFuture(null);
+    }
+
+    /**
+     * Проверяет все запросы паролей этого устройства (сессии)
+     *
+     * @return Сколько запросов было в ожидании
+     */
+    public int checkRequestsPasswords() {
+        List<Long> chats=new ArrayList<>();
+        try {
+            for(long chatUID:getChatsUIDs(false)) {
+                if(RSACipher.hasPrivateKeyRSA(hc.context,chatUID))chats.add(chatUID);
+            }
+        } catch (Exception e) {
+            Log.e(TAG,"Error in checkRequestsPasswords",e);
+        }
+        runBatch(chats,this::checkRequestPassword);
+        return chats.size();
     }
 
     //Event on receive password in ws
@@ -280,7 +546,7 @@ public class PasswordSync {
         try {
             TaskExecutorManager.getInstance().submitPasswordT("receivepassword:chatId"+data.getLong("chatId")+":"+data.getLong("reqId"),
                     ()->{
-                        if(decryptRequestPassword(data.getLong("chatId"), data.getString("psw"))) {
+                        if(decryptRequestPassword(data.getLong("chatId"), data.getString("psw")).get(API_TIMEOUT,TimeUnit.SECONDS)) {
                             JSONObject postData=new JSONObject();
                             postData.put("chatId",data.getLong("chatId"));
 
@@ -301,9 +567,7 @@ public class PasswordSync {
         try {
             TaskExecutorManager.getInstance().submitPasswordT("checkpassword:chatId"+data.getLong("chatId")+":"+data.getLong("reqId"),
                     ()->{
-                        X509EncodedKeySpec spec = new X509EncodedKeySpec(hexToBytes(data.getString("publicKey")));
-                        KeyFactory kf = KeyFactory.getInstance("RSA");
-                        sendPasswordChat(data.getLong("chatId"),data.getLong("reqId"),kf.generatePublic(spec)).get();
+                        sendPasswordChat(data.getLong("chatId"),data.getLong("reqId"),getPublicKeyFromHex(data.getString("publicKey"))).get();
                         return null;
                     }
             );

@@ -2,11 +2,10 @@ package halwarsing.net.halchatandroid.main;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
-import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -14,14 +13,9 @@ import android.os.Environment;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Log;
-import android.view.Gravity;
-import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.ImageButton;
-import android.widget.LinearLayout;
-import android.widget.PopupWindow;
 
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
@@ -29,12 +23,13 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.recyclerview.widget.DividerItemDecoration;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import org.json.JSONException;
 
@@ -192,8 +187,7 @@ public class MainActivity extends AppCompatActivity {
         checkPermissions();
         checkBatteryOptimization();
 
-        Intent serviceIntent = new Intent(this, WebSocketService.class);
-        startService(serviceIntent);
+        WebSocketService.start(this);
 
         //Intent serviceIntent=new Intent(this,HalLPService.class);
         //startService(serviceIntent);
@@ -285,6 +279,18 @@ public class MainActivity extends AppCompatActivity {
         );
     }
 
+    /**
+     * Intent списка чатов: уже открытый список поднимается, а экраны над ним закрываются (второй список не создаётся)
+     *
+     * @param context Откуда открывается список
+     * @return Intent на MainActivity
+     */
+    protected static Intent getChatListIntent(Context context) {
+        Intent intent=new Intent(context,MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return intent;
+    }
+
     protected void openChat(long uid,String name) {
         Intent intent;
         if (hc.chatGroupChats.hasPasswordChat(uid)) {
@@ -324,76 +330,79 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_main);
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            int topPadding = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top;
-            v.setPadding(v.getPaddingLeft(), topPadding, v.getPaddingRight(), v.getPaddingBottom());
+            Insets systemBars=insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(v.getPaddingLeft(),systemBars.top,v.getPaddingRight(),systemBars.bottom);
             return insets;
         });
 
         //Shortcut
-        ShortcutManager shortcutManager = getSystemService(ShortcutManager.class);
-        ShortcutInfo shortcut = new ShortcutInfo.Builder(this, "share_to_halchat")
-                .setShortLabel("Отправить в HalChat")
-                .setLongLabel("Отправить в HalChat")
-                .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
-                .setIntent(new Intent(Intent.ACTION_SEND)
-                        .setType("text/plain")
-                        .setClass(this, ShareReceiverActivity.class))
-                .build();
-        shortcutManager.setDynamicShortcuts(Collections.singletonList(shortcut));
+        getSystemService(ShortcutManager.class).removeDynamicShortcuts(Collections.singletonList("share_to_halchat"));
 
         //Initialize variables
-        ImageButton addChatImgBtn=findViewById(R.id.addChatImgBtn);
-        ImageButton addAIChatImgBtn=findViewById(R.id.addAIChatImgBtn);
-        ImageButton buttonMenu=findViewById(R.id.toolbar_menu);
         Toolbar toolbar=findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
         getSupportActionBar().setDisplayShowTitleEnabled(false);
 
         //Set event on click buttons
-        addChatImgBtn.setOnClickListener(v -> {
-            startActivity(new Intent(MainActivity.this, AddChatActivity.class));
-        });
-
-        addAIChatImgBtn.setOnClickListener(v->{
-            startActivity(new Intent(MainActivity.this,AIListActivity.class));
-        });
-
-        buttonMenu.setOnClickListener((View v0)->{
-            View popupView = LayoutInflater.from(this).inflate(R.layout.main_menu, null);
-
-            PopupWindow popupWindow = new PopupWindow(popupView,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    true);
-
-            LinearLayout menuSettings = popupView.findViewById(R.id.menuSettings);
-            LinearLayout menuSearch=popupView.findViewById(R.id.menuSearch);
-
-            menuSettings.setOnClickListener(v -> {
-                Intent intent=new Intent(MainActivity.this,SettingsAppActivity.class);
-                startActivity(intent);
-                overridePendingTransition(android.R.anim.slide_in_left,android.R.anim.slide_out_right);
-                popupWindow.dismiss();
-            });
-
-            menuSearch.setOnClickListener(v->{
-                Intent intent=new Intent(MainActivity.this,SearchPeopleActivity.class);
-                startActivity(intent);
-                overridePendingTransition(android.R.anim.slide_in_left,android.R.anim.slide_out_right);
-                popupWindow.dismiss();
-            });
-
-            popupWindow.showAsDropDown(buttonMenu, -buttonMenu.getWidth(), 20, Gravity.END);
-        });
+        findViewById(R.id.addChatImgBtn).setOnClickListener((View v)->showNewChatSheet());
+        HalTabs.setup(this,HalTabs.TAB_CHATS);
 
         chatRecyclerView=findViewById(R.id.chatRecyclerView);
         chatRecyclerView.setLayoutManager(new LinearLayoutManager(this));
-        DividerItemDecoration dividerItemDecoration=new DividerItemDecoration(chatRecyclerView.getContext(), LinearLayout.VERTICAL);
-        chatRecyclerView.addItemDecoration(dividerItemDecoration);
-        Log.e(TAG,"START LOAD CHATS");
 
         chatListAdapter=new ChatListAdapter(hc.chatGroupChats.getChatInfoList(),this,hc);
         chatRecyclerView.setAdapter(chatListAdapter);
+        chatListAdapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+            @Override
+            public void onChanged() {
+                HalTabs.updateChatsBadge(MainActivity.this);
+            }
+
+            @Override
+            public void onItemRangeChanged(int positionStart,int itemCount) {
+                onChanged();
+            }
+
+            @Override
+            public void onItemRangeInserted(int positionStart,int itemCount) {
+                onChanged();
+            }
+
+            @Override
+            public void onItemRangeRemoved(int positionStart,int itemCount) {
+                onChanged();
+            }
+        });
+    }
+
+    /**
+     * Нижняя панель «Новое» по кнопке «+»: написать другу, группа, чат с ИИ, приглашение
+     *
+     * @return void
+     */
+    private void showNewChatSheet() {
+        BottomSheetDialog sheet=new BottomSheetDialog(this);
+        sheet.setContentView(R.layout.sheet_new_chat);
+        sheet.findViewById(R.id.newChatFriend).setOnClickListener((View v)->{
+            sheet.dismiss();
+            startActivity(new Intent(this,SearchPeopleActivity.class));
+        });
+        sheet.findViewById(R.id.newChatGroup).setOnClickListener((View v)->{
+            sheet.dismiss();
+            startActivity(new Intent(this,AddChatActivity.class));
+        });
+        sheet.findViewById(R.id.newChatAI).setOnClickListener((View v)->{
+            sheet.dismiss();
+            startActivity(new Intent(this,AIListActivity.class));
+        });
+        sheet.findViewById(R.id.newChatInvite).setOnClickListener((View v)->{
+            sheet.dismiss();
+            Intent send=new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT,getString(R.string.hal_invite_text));
+            startActivity(Intent.createChooser(send,getString(R.string.hal_new_invite)));
+        });
+        sheet.show();
     }
 
     @Override
@@ -515,27 +524,52 @@ public class MainActivity extends AppCompatActivity {
         } else if (intent.hasExtra("shared_text")) {
             String text = intent.getStringExtra("shared_text");
             // Отправь в чат
-            shareData=new ShareDataText(text);
+            if(text!=null)shareData=new ShareDataText(text);
         } else if (intent.hasExtra("shared_uri")) {
             Uri uri = Uri.parse(intent.getStringExtra("shared_uri"));
             // Загрузка файла или предпросмотр
 
             if(uri!=null) {
-                ArrayList<File> files = new ArrayList<>();
-                files.add(saveTempFileFromUri(uri));
-                shareData = new ShareDataFiles(files);
+                ArrayList<Uri> uris=new ArrayList<>();
+                uris.add(uri);
+                setShareFiles(uris);
             }
         } else if (intent.hasExtra("shared_uris")) {
-            ArrayList<Uri> uris = intent.getParcelableArrayListExtra("shared_uris");
-            if(uris!=null) {
-                // Загрузка нескольких файлов
-                ArrayList<File> files = new ArrayList<>();
-                for (int i = 0; i < uris.size(); i++) {
-                    Uri uri = uris.get(i);
-                    files.add(saveTempFileFromUri(uri));
-                }
-                shareData=new ShareDataFiles(files);
-            }
+            setShareFiles(intent.getParcelableArrayListExtra("shared_uris"));
         }
+        openSharedChat(intent.getLongExtra("shared_chat",-1));
+    }
+
+    /**
+     * Копирует присланные файлы во временные и запоминает их для отправки. Файлы, которые не удалось прочитать, пропускаются
+     *
+     * @param uris Файлы (может быть null)
+     * @return void
+     */
+    private void setShareFiles(ArrayList<Uri> uris) {
+        if(uris==null)return;
+        ArrayList<File> files=new ArrayList<>();
+        for(Uri uri:uris) {
+            File file=uri==null?null:saveTempFileFromUri(uri);
+            if(file!=null)files.add(file);
+        }
+        if(!files.isEmpty())shareData=new ShareDataFiles(files);
+    }
+
+    /**
+     * Чат выбран прямо в меню «Поделиться» (HalShareShortcuts): сразу открывает его с присланным.
+     * Чата нет (удалён) - остаётся список чатов, присланное отправится в выбранный там чат
+     *
+     * @param chatId UID чата или -1
+     * @return void
+     */
+    private void openSharedChat(long chatId) {
+        if(chatId<0||shareData==null)return;
+        HCChat chat=hc.chatGroupChats.getChatInfo(chatId);
+        if(chat==null) {
+            HalShareShortcuts.removeChat(this,chatId);
+            return;
+        }
+        openChat(chatId,chat.name);
     }
 }

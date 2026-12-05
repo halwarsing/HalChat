@@ -1,3 +1,50 @@
 <resources>
     <dimen name="fab_margin">16dp</dimen>
+
+    <!--HalDesign-->
+    <dimen name="halTouch">48dp</dimen>
+    <dimen name="halEdge">12dp</dimen>
+    <dimen name="halEdgeWide">16dp</dimen>
+    <dimen name="halRadius">16dp</dimen>
+    <dimen name="halRadiusControl">12dp</dimen>
+    <dimen name="halRadiusTile">14dp</dimen>
+    <dimen name="halRadiusBubble">18dp</dimen>
+    <dimen name="halRadiusTail">6dp</dimen>
+    <dimen name="halRadiusSheet">24dp</dimen>
+    <dimen name="halHeader">56dp</dimen>
+    <dimen name="halChatHeader">60dp</dimen>
+    <dimen name="halChatRow">72dp</dimen>
+    <dimen name="halAvatar">52dp</dimen>
+    <dimen name="halAvatarHeader">40dp</dimen>
+    <dimen name="halAvatarMsg">32dp</dimen>
+    <dimen name="halAvatarProfile">88dp</dimen>
+    <dimen name="halFab">56dp</dimen>
+    <dimen name="halTab">58dp</dimen>
+    <dimen name="halBubbleMax">280dp</dimen>
+    <!--Под «+»: 56 + 16 отступ + 16 запас-->
+    <dimen name="halListBottom">88dp</dimen>
+
+    <!--HalChatMeet-->
+    <dimen name="meetScreenPadding">12dp</dimen>
+    <dimen name="meetCardPadding">14dp</dimen>
+    <dimen name="meetCardGap">10dp</dimen>
+    <dimen name="meetRadius">16dp</dimen>
+    <dimen name="meetRadiusControl">12dp</dimen>
+    <dimen name="meetTouch">48dp</dimen>
+    <dimen name="meetControlHeight">48dp</dimen>
+    <dimen name="meetMainBtnHeight">52dp</dimen>
+    <dimen name="meetAvatar">52dp</dimen>
+    <dimen name="meetAvatarRadius">26dp</dimen>
+    <dimen name="meetAvatarBig">72dp</dimen>
+    <dimen name="meetAvatarBigRadius">36dp</dimen>
+    <!--Под кнопкой «Опубликовать»: 52 + 16 отступ + 20 запас-->
+    <dimen name="meetListBottom">88dp</dimen>
+
+    <dimen name="meetTitleText">18sp</dimen>
+    <dimen name="meetHeadText">21sp</dimen>
+    <dimen name="meetNameText">17sp</dimen>
+    <dimen name="meetBodyText">15sp</dimen>
+    <dimen name="meetSmallText">14sp</dimen>
+    <dimen name="meetCaptionText">13sp</dimen>
+    <dimen name="meetTinyText">12sp</dimen>
 </resources>

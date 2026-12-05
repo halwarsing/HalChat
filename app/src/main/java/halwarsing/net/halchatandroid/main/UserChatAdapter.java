@@ -104,7 +104,8 @@ public class UserChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         hc.hd.getFileById(user.user.icon).thenAccept(file->
                 activity.runOnUiThread(()->{
                     int adapterPosition=holder.getAdapterPosition();
-                    if(adapterPosition==RecyclerView.NO_POSITION
+                    if(!HalChatFunctionsLib.isAliveContext(activity)
+                            || adapterPosition==RecyclerView.NO_POSITION
                             || adapterPosition>=usersList.size()
                             || usersList.get(adapterPosition).toId!=user.toId) {
                         return;

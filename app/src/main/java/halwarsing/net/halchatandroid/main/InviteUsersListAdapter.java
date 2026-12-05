@@ -45,6 +45,7 @@ public class InviteUsersListAdapter extends RecyclerView.Adapter<InviteUsersList
 
         hc.hd.getFileById(user.user.icon).thenAccept(fileIcon->{
             new Handler(Looper.getMainLooper()).post(() -> {
+                if(!HalChatFunctionsLib.isAliveContext(invChatActivity))return;
                 Glide.with(invChatActivity)
                         .load(fileIcon)
                         .override(150, 150)

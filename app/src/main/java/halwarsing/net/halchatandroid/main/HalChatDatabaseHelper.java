@@ -9,7 +9,7 @@ import android.util.Log;
 //Инициализация sql баз данных, создание новых и обновление старых
 public class HalChatDatabaseHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "halchat.db";
-    private static final int DATABASE_VERSION = 20;
+    private static final int DATABASE_VERSION = 21;
     private static final String TAG = "HCDBC";
     SQLiteDatabase db;
     String[] UIDNames=new String[]{"msg","chats","chatUsers","chatActions","actions"};
@@ -134,6 +134,9 @@ public class HalChatDatabaseHelper extends SQLiteOpenHelper {
 
             //HD File Size Update
             addSizeHD(db);
+
+            //Chat list: unread, AI
+            addChatListData(db);
 
             Log.d(TAG,"Database tables created");
         } catch (Exception e) {
@@ -337,6 +340,20 @@ public class HalChatDatabaseHelper extends SQLiteOpenHelper {
         rdb.execSQL("ALTER TABLE `files` ADD COLUMN `size` BIGINT(21) NOT NULL DEFAULT -1;");
     }
 
+    /* Список чатов: lastSeen - msgId последнего показанного сообщения (счётчик непрочитанных), isAI - чат с ИИ (из getListChats)
+    notifyMode - уведомления чата
+    0 - обычные
+    1 - без звука
+    2 - выключены
+    */
+    private void addChatListData(SQLiteDatabase rdb) {
+        rdb.execSQL("ALTER TABLE `groupChats` ADD COLUMN `lastSeen` BIGINT(21) NOT NULL DEFAULT 0;");
+        rdb.execSQL("ALTER TABLE `groupChats` ADD COLUMN `isAI` TINYINT(1) NOT NULL DEFAULT 0;");
+        rdb.execSQL("ALTER TABLE `groupChats` ADD COLUMN `notifyMode` TINYINT NOT NULL DEFAULT 0;");
+        //Уже скачанное считаем прочитанным, иначе после обновления у старых чатов огромные счётчики
+        rdb.execSQL("UPDATE `groupChats` SET `lastSeen`=(SELECT IFNULL(MAX(`msgId`),0) FROM `groupChatsMessages` WHERE `chatId`=`groupChats`.`chatUID`);");
+    }
+
     private void updateMimeData(SQLiteDatabase rdb) {
         rdb.execSQL("ALTER TABLE `files` RENAME COLUMN `imageData` TO `mimeData`;");
     }
@@ -480,6 +497,9 @@ public class HalChatDatabaseHelper extends SQLiteOpenHelper {
             }
             if(oldVersion<20) {
                 addSizeHD(db);
+            }
+            if(oldVersion<21) {
+                addChatListData(db);
             }
         } catch (Exception e) {
             Log.e(TAG,"Error upgrading",e);

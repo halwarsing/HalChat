@@ -1,10 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="verybigText">28sp</dimen>
-    <dimen name="bigText">24sp</dimen>
-    <dimen name="standardText">20sp</dimen>
-    <dimen name="prestandardText">18sp</dimen>
-    <dimen name="smallText">16sp</dimen>
-    <dimen name="tinyText">14sp</dimen>
-    <dimen name="verySmallText">10sp</dimen>
+    <!--Manrope шире Roboto Condensed, поэтому размеры меньше прежних-->
+    <dimen name="verybigText">26sp</dimen>
+    <dimen name="bigText">22sp</dimen>
+    <dimen name="standardText">16sp</dimen>
+    <dimen name="prestandardText">17sp</dimen>
+    <dimen name="smallText">15sp</dimen>
+    <dimen name="tinyText">13sp</dimen>
+    <dimen name="verySmallText">11sp</dimen>
+
+    <!--HalDesign-->
+    <dimen name="halTitleText">22sp</dimen>
+    <dimen name="halNameText">16sp</dimen>
+    <dimen name="halMsgText">15sp</dimen>
+    <dimen name="halBodyText">15sp</dimen>
+    <dimen name="halSecondaryText">14sp</dimen>
+    <dimen name="halCaptionText">13sp</dimen>
+    <dimen name="halSmallText">12sp</dimen>
+    <dimen name="halTimeText">11sp</dimen>
 </resources>

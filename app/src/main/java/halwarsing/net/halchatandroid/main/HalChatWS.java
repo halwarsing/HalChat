@@ -5,7 +5,6 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -26,6 +25,10 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import javax.crypto.Cipher;
 
@@ -46,6 +49,10 @@ public class HalChatWS extends WebSocketListener {
     private Map<String, CompletableFuture<JSONObject>> pendingRequests = new ConcurrentHashMap<>();
     protected volatile boolean isAuth;
     private volatile boolean manuallyClosed;
+
+    //Timeout 10с
+    private static final long API_TIMEOUT_MS=10000;
+    private static final ScheduledExecutorService timeoutExecutor=Executors.newSingleThreadScheduledExecutor();
 
     public HalChatWS(HalChatWSI func,String token,HalChat hc) {
         this.func=func;
@@ -92,6 +99,13 @@ public class HalChatWS extends WebSocketListener {
         return isAuth&&ws!=null&&!manuallyClosed;
     }
 
+    /**
+     * Запрос к API HalChat через WebSocket
+     *
+     * @param req Название действия API (req)
+     * @param postData Параметры запроса
+     * @return Future с JSON-ответом сервера. Без ответа за API_TIMEOUT_MS завершается TimeoutException
+     */
     protected CompletableFuture<JSONObject> apiReq(String req,JSONObject postData) {
         CompletableFuture<JSONObject> future=new CompletableFuture<>();
         WebSocket currentSocket=ws;
@@ -121,6 +135,7 @@ public class HalChatWS extends WebSocketListener {
             }
 
             Log.e(TAG,"Req: "+req+";"+requestId);
+            timeoutExecutor.schedule(()->onApiTimeout(requestId),API_TIMEOUT_MS,TimeUnit.MILLISECONDS);
         } catch (Exception e) {
             pendingRequests.remove(requestId);
             future.completeExceptionally(e);
@@ -129,33 +144,24 @@ public class HalChatWS extends WebSocketListener {
         return future;
     }
 
+    /**
+     * Запрос остался без ответа: завершает его ошибкой. Соединение не рвётся: медленный ответ сервера не значит, что сокет мёртв,
+     * обрыв сети OkHttp находит сам по ping (pingInterval в WebSocketService)
+     *
+     * @param requestId reqId запроса
+     * @return void
+     */
+    private void onApiTimeout(String requestId) {
+        CompletableFuture<JSONObject> future=pendingRequests.remove(requestId);
+        if(future!=null)future.completeExceptionally(new TimeoutException("WebSocket request timeout: "+requestId));
+    }
+
     @Override
     public void onOpen(@NonNull WebSocket webSocket, @NonNull Response response) {
         Log.d(TAG, "Соединение установлено");
         this.ws=webSocket;
         this.manuallyClosed=false;
         sendAuth(webSocket);
-
-        apiReq("getListChats",new JSONObject()).thenAccept(res->{
-            Log.d(TAG, "Ответ получен: " + res.toString());
-            if(res.optInt("errorCode")==0&&res.has("chats")) {
-                JSONArray chats=res.optJSONArray("chats");
-                TaskExecutorManager.getInstance().submitDecrypt("chats", () -> {
-                    for (int i = 0; i < chats.length(); i++) {
-                        JSONObject c = chats.optJSONObject(i);
-                        String psw = hc.chatGroupChats.getPasswordChat(c.optLong("uid"));
-                        if (psw == null) {
-                            //NAF: need update system
-                            //requestPasswordChat(c.optLong("uid")).get();
-                        }
-                    }
-                    return null;
-                });
-            }
-        }).exceptionally(error -> {
-            Log.e(TAG, "Ошибка запроса", error);
-            return null;
-        });
     }
 
     @Override

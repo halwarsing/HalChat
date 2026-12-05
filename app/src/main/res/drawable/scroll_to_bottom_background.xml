@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="oval">
-    <solid android:color="@color/backgroundHint" />
-    <stroke
-        android:width="1dp"
-        android:color="@color/hcStroke" />
-</shape>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/halStroke2">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/halPanelSolid"/>
+            <stroke android:width="1dp" android:color="@color/halStroke2"/>
+        </shape>
+    </item>
+</ripple>

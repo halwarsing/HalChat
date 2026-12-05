@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "625214050767",
+    "project_id": "halchatandroid",
+    "storage_bucket": "halchatandroid.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:625214050767:android:4e358e76a4d88fb8c102ba",
+        "android_client_info": {
+          "package_name": "halwarsing.net.halchatandroid"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDsTgaAnsuSCoXkKQVuQ8VzyzbJjue3_tM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

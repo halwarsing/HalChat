@@ -1,55 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--Меню «≡» на главной. После вкладки «Профиль» не нужно (HANDOFF 2026-12-04 (3))-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
+    android:minWidth="220dp"
     android:orientation="vertical"
+    android:padding="6dp"
     android:background="@drawable/menu_background">
 
     <LinearLayout
         android:id="@+id/menuSettings"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="8dp"
-        android:gravity="center_vertical"
-        android:clickable="true"
-        android:focusable="true">
-
+        style="@style/HalMenuRow">
         <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:src="@drawable/ic_settings"
-            android:contentDescription="@string/desc_settings_app" />
-
+            style="@style/HalMenuIcon"
+            android:src="@drawable/ic_settings"/>
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/main_menu_settings"
-            android:layout_marginStart="2dp"
-            android:textSize="16sp" />
+            style="@style/HalMenuText"
+            android:text="@string/main_menu_settings"/>
     </LinearLayout>
 
     <LinearLayout
         android:id="@+id/menuSearch"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="8dp"
-        android:gravity="center_vertical"
-        android:clickable="true"
-        android:focusable="true">
-
+        style="@style/HalMenuRow">
         <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:src="@drawable/ic_search"
-            android:contentDescription="@string/desc_search" />
-
+            style="@style/HalMenuIcon"
+            android:src="@drawable/ic_search"/>
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/main_menu_search"
-            android:layout_marginStart="2dp"
-            android:textSize="16sp" />
+            style="@style/HalMenuText"
+            android:text="@string/main_menu_search"/>
     </LinearLayout>
 </LinearLayout>

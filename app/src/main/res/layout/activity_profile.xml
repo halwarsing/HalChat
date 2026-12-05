@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Вкладка «Профиль»: аватар, ник, поиск людей, оформление, настройки из SettingsAppActivity, выход.
+Экран подключает android-developer (HANDOFF 2026-12-04 (3), п.3-4)-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="16dp">
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/profileAvatar"
+                    android:layout_width="@dimen/halAvatarProfile"
+                    android:layout_height="@dimen/halAvatarProfile"
+                    android:scaleType="centerCrop"
+                    android:contentDescription="@string/hal_profile_avatar"
+                    android:src="@drawable/ic_add_people"
+                    app:shapeAppearanceOverlay="@style/HalAvatarShape.Round"/>
+                <TextView
+                    android:id="@+id/profileNickname"
+                    style="@style/HalTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    tools:text="~halwarsing"/>
+                <TextView
+                    android:id="@+id/profileId"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:textColor="@color/halMuted"
+                    android:textSize="@dimen/halSecondaryText"
+                    tools:text="ID 1 · нажмите на фото, чтобы сменить"/>
+            </LinearLayout>
+
+            <LinearLayout style="@style/HalGroup">
+                <LinearLayout
+                    android:id="@+id/profileSearch"
+                    style="@style/HalMenuRow"
+                    android:minHeight="56dp">
+                    <ImageView style="@style/HalMenuIcon" android:src="@drawable/ic_search"/>
+                    <TextView style="@style/HalMenuText" android:text="@string/main_menu_search"/>
+                    <TextView style="@style/HalChevron"/>
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/profileTheme"
+                    style="@style/HalMenuRow"
+                    android:minHeight="56dp">
+                    <ImageView style="@style/HalMenuIcon" android:src="@drawable/ic_settings"/>
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="14dp"
+                        android:orientation="vertical">
+                        <TextView style="@style/HalSheetItemTitle" android:text="@string/hal_theme"/>
+                        <TextView
+                            android:id="@+id/profileThemeValue"
+                            style="@style/HalSheetItemDesc"
+                            android:text="@string/hal_theme_system"/>
+                    </LinearLayout>
+                    <TextView style="@style/HalChevron"/>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout style="@style/HalGroup">
+                <LinearLayout style="@style/HalMenuRow" android:minHeight="56dp">
+                    <ImageView style="@style/HalMenuIcon" android:src="@drawable/ic_notification"/>
+                    <TextView
+                        style="@style/HalMenuText"
+                        android:labelFor="@id/profileNotifySwitch"
+                        android:text="@string/hal_notifications"/>
+                    <Switch
+                        android:id="@+id/profileNotifySwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/halTouch"/>
+                </LinearLayout>
+                <LinearLayout style="@style/HalMenuRow" android:minHeight="56dp">
+                    <ImageView style="@style/HalMenuIcon" android:src="@drawable/ic_lock"/>
+                    <TextView
+                        style="@style/HalMenuText"
+                        android:labelFor="@id/profileAutoPswSwitch"
+                        android:text="@string/settings_app_auto_psw"/>
+                    <Switch
+                        android:id="@+id/profileAutoPswSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/halTouch"/>
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/profileLocalAi"
+                    style="@style/HalMenuRow"
+                    android:minHeight="56dp">
+                    <ImageView style="@style/HalMenuIcon" android:src="@drawable/ic_robot"/>
+                    <TextView style="@style/HalMenuText" android:text="@string/local_ai_open_test"/>
+                    <TextView style="@style/HalChevron"/>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout style="@style/HalGroup">
+                <TextView
+                    android:id="@+id/profileAgreement"
+                    style="@style/HalMenuTextRow"
+                    android:textStyle="normal"
+                    android:text="@string/settings_app_user_agreement"/>
+                <TextView
+                    android:id="@+id/profilePrivacy"
+                    style="@style/HalMenuTextRow"
+                    android:textStyle="normal"
+                    android:text="@string/settings_app_privacy"/>
+                <TextView
+                    android:id="@+id/profileExit"
+                    style="@style/HalMenuTextRow"
+                    android:textColor="@color/halDanger"
+                    android:text="@string/settings_app_exit_account"/>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <include layout="@layout/hal_tabbar"/>
+</LinearLayout>

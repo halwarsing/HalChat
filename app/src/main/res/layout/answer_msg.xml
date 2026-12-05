@@ -1,29 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--Цитата ответа в пузыре: полоска-градиент, ник, текст. Нажатие ведёт к сообщению-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/answerMsg"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:background="@drawable/round_second_background"
-    android:padding="5dp"
-    android:id="@+id/answerMsg"
+    android:layout_marginTop="2dp"
+    android:layout_marginBottom="6dp"
+    android:orientation="horizontal"
+    android:paddingStart="8dp"
+    android:paddingEnd="10dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp"
+    android:background="@drawable/hal_quote"
     android:clickable="true"
     android:focusable="true">
-    <TextView
+    <View
+        android:layout_width="3dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/hal_accent_line"/>
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textSize="@dimen/tinyText"
-        android:text="@string/app_name"
-        android:id="@+id/answerNickname"
-        android:clickable="false"
-        android:focusable="false"/>
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:textSize="@dimen/smallText"
-        android:text="@string/app_name"
-        android:id="@+id/answerText"
-        android:clickable="false"
-        android:focusable="false"/>
-
+        android:layout_marginStart="8dp"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/answerNickname"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/manrope_extrabold"
+            android:textColor="@color/accent1"
+            android:textSize="@dimen/halSmallText"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/app_name"
+            android:clickable="false"
+            android:focusable="false"/>
+        <TextView
+            android:id="@+id/answerText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/halText2"
+            android:textSize="@dimen/halCaptionText"
+            android:maxWidth="220dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/app_name"
+            android:clickable="false"
+            android:focusable="false"/>
+    </LinearLayout>
 </LinearLayout>

@@ -3,535 +3,506 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/mainFrame"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    tools:context=".main.ChatActivity"
     android:fitsSystemWindows="true"
-    android:id="@+id/mainFrame">
+    tools:context=".main.ChatActivity">
     <LinearLayout
         android:id="@+id/main"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:background="@drawable/gradient_background_selector">
-            <include
-                android:id="@+id/toolbar"
-                layout="@layout/chat_toolbar_layout"/>
+        <include
+            android:id="@+id/toolbar"
+            layout="@layout/chat_toolbar_layout"/>
+
+        <!--Поиск по чату-->
+        <LinearLayout
+            android:id="@+id/messageSearchPanel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="60dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="8dp"
+            android:paddingEnd="4dp"
+            android:background="@drawable/hal_header_bg"
+            android:visibility="gone">
+            <EditText
+                android:id="@+id/messageSearchInput"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:minHeight="44dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="0dp"
+                android:background="@drawable/round_input"
+                android:hint="@string/message_search_hint"
+                android:imeOptions="actionSearch"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:textSize="@dimen/halBodyText"/>
+            <TextView
+                android:id="@+id/messageSearchCounter"
+                android:layout_width="52dp"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="@string/message_search_empty"
+                android:textColor="@color/halMuted"
+                android:textSize="@dimen/halSmallText"/>
+            <ImageButton
+                android:id="@+id/messageSearchPrevious"
+                style="@style/HalIconButton"
+                android:layout_width="40dp"
+                android:padding="14dp"
+                android:contentDescription="@string/message_search_previous"
+                android:src="@drawable/up"/>
+            <ImageButton
+                android:id="@+id/messageSearchNext"
+                style="@style/HalIconButton"
+                android:layout_width="40dp"
+                android:padding="14dp"
+                android:contentDescription="@string/message_search_next"
+                android:src="@drawable/down"/>
+            <ImageButton
+                android:id="@+id/messageSearchClose"
+                style="@style/HalIconButton"
+                android:padding="15dp"
+                android:contentDescription="@string/message_search_close"
+                android:src="@drawable/ic_close"/>
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/messages_recycler_view"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:clipToPadding="false"/>
+
+            <ImageButton
+                android:id="@+id/scrollToBottomButton"
+                android:layout_width="@dimen/halTouch"
+                android:layout_height="@dimen/halTouch"
+                android:layout_gravity="bottom|end"
+                android:layout_marginEnd="14dp"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/scroll_to_bottom_background"
+                android:contentDescription="@string/down"
+                android:elevation="4dp"
+                android:padding="16dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/down"
+                android:visibility="gone"/>
+
+            <!--Закреплённое сообщение: одна строка 48 под шапкой. Нажатие ведёт к сообщению и переключает на следующее-->
+            <LinearLayout
+                android:id="@+id/pinnedMsgDiv"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/halTouch"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="@drawable/hal_header_bg">
+                <LinearLayout
+                    android:id="@+id/pinnedMsg"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingStart="12dp"
+                    android:background="@drawable/hal_icon_btn"
+                    android:clickable="true"
+                    android:focusable="true">
+                    <View
+                        android:layout_width="3dp"
+                        android:layout_height="32dp"
+                        android:background="@drawable/hal_accent_line"/>
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="10dp"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/pinnedMsgNickname"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/manrope_extrabold"
+                            android:textColor="@color/accent1"
+                            android:textSize="@dimen/halSmallText"
+                            android:maxLines="1"
+                            android:ellipsize="end"
+                            android:text="@string/hal_pinned"/>
+                        <TextView
+                            android:id="@+id/pinnedMsgText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/halText2"
+                            android:textSize="@dimen/halSecondaryText"
+                            android:maxLines="1"
+                            android:ellipsize="end"
+                            android:text="@string/chat_name"/>
+                    </LinearLayout>
+                </LinearLayout>
+                <ImageButton
+                    android:id="@+id/pinnedMsgBtn"
+                    style="@style/HalIconButton"
+                    android:padding="13dp"
+                    android:contentDescription="@string/pin_btn_desc"
+                    android:src="@drawable/pin"/>
+            </LinearLayout>
+        </FrameLayout>
+
+        <!--Нижняя часть: ответ, запись, ввод, вложения, эмодзи, опрос-->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:focusable="true"
+            android:focusableInTouchMode="true"
+            android:clickable="true">
 
             <LinearLayout
-                android:id="@+id/messageSearchPanel"
+                android:id="@+id/answerDiv"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:background="@color/thirdBackground"
-                android:gravity="center_vertical"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
+                android:layout_marginTop="6dp"
+                android:minHeight="@dimen/halTouch"
                 android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingEnd="4dp"
+                android:gravity="center_vertical"
+                android:paddingStart="12dp"
+                android:background="@drawable/round_background"
                 android:visibility="gone">
-
-                <EditText
-                    android:id="@+id/messageSearchInput"
+                <View
+                    android:layout_width="3dp"
+                    android:layout_height="32dp"
+                    android:background="@drawable/hal_accent_line"/>
+                <LinearLayout
                     android:layout_width="0dp"
-                    android:layout_height="40dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/round_input"
-                    android:hint="@string/message_search_hint"
-                    android:imeOptions="actionSearch"
-                    android:importantForAutofill="no"
-                    android:inputType="text"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:singleLine="true" />
-
-                <TextView
-                    android:id="@+id/messageSearchCounter"
-                    android:layout_width="56dp"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="@string/message_search_empty"
-                    android:textColor="@color/textColor"
-                    android:textSize="@dimen/tinyText" />
-
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:orientation="vertical"
+                    android:focusable="false"
+                    android:clickable="false">
+                    <TextView
+                        android:id="@+id/answerDivNickname"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/manrope_extrabold"
+                        android:textColor="@color/accent1"
+                        android:textSize="@dimen/halCaptionText"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:text="@string/app_name"/>
+                    <TextView
+                        android:id="@+id/answerDivText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/halText2"
+                        android:textSize="@dimen/halCaptionText"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:text="@string/app_name"/>
+                </LinearLayout>
                 <ImageButton
-                    android:id="@+id/messageSearchPrevious"
-                    android:layout_width="36dp"
-                    android:layout_height="44dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/message_search_previous"
-                    android:padding="12dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/up" />
-
-                <ImageButton
-                    android:id="@+id/messageSearchNext"
-                    android:layout_width="36dp"
-                    android:layout_height="44dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/message_search_next"
-                    android:padding="12dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/down" />
-
-                <ImageButton
-                    android:id="@+id/messageSearchClose"
-                    android:layout_width="40dp"
-                    android:layout_height="44dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:id="@+id/closeAnswerDiv"
+                    style="@style/HalIconButton"
+                    android:padding="16dp"
                     android:contentDescription="@string/message_search_close"
-                    android:padding="11dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_close" />
+                    android:src="@drawable/ic_close"/>
             </LinearLayout>
 
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1">
-
-                <!-- Messages -->
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/messages_recycler_view"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:paddingStart ="5dp"
-                    android:paddingEnd="5dp"/>
-
-                <ImageButton
-                    android:id="@+id/scrollToBottomButton"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginEnd="16dp"
-                    android:layout_marginBottom="12dp"
-                    android:background="@drawable/scroll_to_bottom_background"
-                    android:contentDescription="@string/down"
-                    android:elevation="8dp"
-                    android:padding="15dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/down"
-                    android:visibility="gone" />
-
-                <!-- Pinned Messages -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:gravity="center"
-                    android:orientation="vertical"
-                    android:id="@+id/pinnedMsgDiv"
-                    android:layout_marginStart="10dp"
-                    android:layout_marginEnd="10dp">
-                    <LinearLayout
-                        android:id="@+id/pinnedMsg"
-                        android:layout_width="wrap_content"
-                        android:layout_height="50dp"
-                        android:background="@drawable/background_hint"
-                        android:baselineAligned="false"
-                        android:orientation="horizontal">
-                        <LinearLayout
-                            android:layout_width="30dp"
-                            android:layout_height="50dp"
-                            android:orientation="horizontal"
-                            android:background="@drawable/background_hint_left"
-                            android:gravity="center">
-                            <ImageButton
-                                android:layout_width="25dp"
-                                android:layout_height="25dp"
-                                android:id="@+id/pinnedMsgBtn"
-                                android:contentDescription="@string/pin_btn_desc"
-                                android:src="@drawable/pin"
-                                android:background="@color/transparent"
-                                android:scaleType="fitCenter"/>
-                        </LinearLayout>
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="50dp"
-                            android:layout_marginStart="5dp"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:orientation="horizontal">
-
-                            <LinearLayout
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:orientation="horizontal">
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/desc_exit_chat"
-                                    android:id="@+id/pinnedMsgNickname"
-                                    android:textSize="@dimen/standardText"
-                                    android:maxLines="1"
-                                    android:scrollHorizontally="true"
-                                    android:ellipsize="end"/>
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/chat_name"
-                                    android:id="@+id/pinnedMsgText"
-                                    android:layout_marginStart="5dp"
-                                    android:maxLines="1"
-                                    android:scrollHorizontally="true"
-                                    android:textSize="@dimen/standardText"
-                                    android:ellipsize="end"/>
-                            </LinearLayout>
-                        </LinearLayout>
-                        <LinearLayout
-                            android:layout_width="20dp"
-                            android:layout_height="50dp"
-                            android:orientation="vertical"
-                            android:layout_marginStart="5dp"
-                            android:background="@drawable/background_hint_right"
-                            android:gravity="center">
-                            <ImageButton
-                                android:layout_width="15dp"
-                                android:layout_height="20dp"
-                                android:id="@+id/btnPinnedUp"
-                                android:background="@color/transparent"
-                                android:contentDescription="@string/up_desc"
-                                android:src='@drawable/up'
-                                android:scaleType="fitCenter"/>
-                            <ImageButton
-                                android:layout_width="15dp"
-                                android:layout_height="20dp"
-                                android:id="@+id/btnPinnedDown"
-                                android:background="@color/transparent"
-                                android:contentDescription="@string/down"
-                                android:src='@drawable/down'
-                                android:scaleType="fitCenter" />
-                        </LinearLayout>
-
-                    </LinearLayout>
-
-                </LinearLayout>
-            </FrameLayout>
-
-            <!-- Поле ввода и кнопка отправки -->
+            <!--Запись голосового-->
             <LinearLayout
+                android:id="@+id/recording_layout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:padding="8dp"
+                android:visibility="gone">
+                <TextView
+                    android:id="@+id/timer_text"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:fontFamily="@font/manrope_extrabold"
+                    android:text="@string/zeroTime"
+                    android:textColor="@color/halText"
+                    android:textSize="18sp"/>
+                <ImageButton
+                    android:id="@+id/pause_button"
+                    style="@style/HalIconButton"
+                    android:contentDescription="@string/hal_record_pause"
+                    android:src="@drawable/ic_pause"/>
+                <ImageButton
+                    android:id="@+id/delete_button"
+                    style="@style/HalIconButton"
+                    android:contentDescription="@string/hal_record_delete"
+                    android:src="@drawable/ic_delete"/>
+                <ImageButton
+                    android:id="@+id/send_record_button"
+                    style="@style/HalTileButton"
+                    android:layout_marginStart="4dp"
+                    android:contentDescription="@string/hal_send"
+                    android:src="@drawable/ic_send"/>
+            </LinearLayout>
+
+            <!--Ввод: «+» (вложения, эмодзи, опрос), поле, микрофон / отправить-->
+            <LinearLayout
+                android:id="@+id/message_input_div"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="bottom"
+                android:padding="8dp"
+                android:focusable="true"
+                android:focusableInTouchMode="true">
+                <ImageButton
+                    android:id="@+id/menu_button"
+                    style="@style/HalTileButton"
+                    android:padding="13dp"
+                    android:contentDescription="@string/hal_attach_title"
+                    android:src="@drawable/ic_plus"/>
+                <EditText
+                    android:id="@+id/message_input"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:layout_marginEnd="6dp"
+                    android:minHeight="@dimen/halTouch"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
+                    android:background="@drawable/hal_field"
+                    android:hint="@string/type_message"
+                    android:importantForAutofill="no"
+                    android:inputType="textMultiLine|textCapSentences"
+                    android:gravity="center_vertical|start"
+                    android:textSize="@dimen/halBodyText"
+                    android:scrollbars="vertical"
+                    android:overScrollMode="always"
+                    android:minLines="1"
+                    android:maxLines="5"
+                    android:scrollHorizontally="false"/>
+                <ImageButton
+                    android:id="@+id/send_button"
+                    style="@style/HalTileButton"
+                    android:contentDescription="@string/hal_send"
+                    android:src="@drawable/ic_microphone"/>
+            </LinearLayout>
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:clipToPadding="false"
+                android:scrollbars="none">
+                <LinearLayout
+                    android:id="@+id/attachmentsSend"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"/>
+            </HorizontalScrollView>
+
+            <!--Эмодзи и пиксели: панель на месте клавиатуры-->
+            <LinearLayout
+                android:id="@+id/emoji_menu"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:clickable="true"
-                android:background="@color/thirdBackground">
+                android:paddingTop="8dp"
+                android:background="@drawable/hal_tabbar_bg"
+                android:visibility="gone">
                 <LinearLayout
-                    android:id="@+id/answerDiv"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="12dp"
                     android:orientation="horizontal"
-                    android:background="@color/fourthBackground"
-                    android:visibility="gone">
-                    <ImageView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:src="@drawable/ic_pluschat"
-                        android:background="@drawable/zero"
-                        android:scaleType="fitCenter"
-                        android:padding="5dp"/>
-                    <LinearLayout
-                        android:layout_weight="1"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:focusable="false"
-                        android:clickable="false">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:id="@+id/answerDivNickname"
-                            android:text="@string/app_name"
-                            android:textSize="@dimen/tinyText"
-                            android:clickable="false"
-                            android:focusable="false"/>
-                        <TextView
-                            android:id="@+id/answerDivText"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/app_name"
-                            android:textSize="@dimen/standardText"
-                            android:clickable="false"
-                            android:focusable="false"/>
-                    </LinearLayout>
-                    <ImageButton
-                        android:id="@+id/closeAnswerDiv"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:scaleType="fitCenter"
-                        android:padding="10dp"
-                        android:src="@drawable/ic_close"
-                        android:background="@drawable/zero"
-                        android:layout_gravity="center_vertical"/>
+                    android:padding="4dp"
+                    android:background="@drawable/meet_segment">
+                    <Button
+                        android:id="@+id/emojisSelectBtn"
+                        style="@style/HalSegmentButton"
+                        android:text="@string/emojis"/>
+                    <Button
+                        android:id="@+id/pixelsSelectBtn"
+                        style="@style/HalSegmentButton"
+                        android:layout_marginStart="4dp"
+                        android:text="@string/pixels"/>
                 </LinearLayout>
+                <GridView
+                    android:id="@+id/emoji_grid"
+                    android:layout_width="match_parent"
+                    android:layout_height="300dp"
+                    android:numColumns="7"
+                    android:verticalSpacing="4dp"
+                    android:horizontalSpacing="4dp"
+                    android:padding="8dp"
+                    android:scrollbars="vertical"
+                    android:visibility="visible"/>
+                <GridView
+                    android:id="@+id/pixel_grid"
+                    android:layout_width="match_parent"
+                    android:layout_height="300dp"
+                    android:numColumns="3"
+                    android:verticalSpacing="4dp"
+                    android:horizontalSpacing="4dp"
+                    android:padding="8dp"
+                    android:scrollbars="vertical"
+                    android:visibility="gone"/>
+            </LinearLayout>
 
+            <!--Создание опроса-->
+            <LinearLayout
+                android:id="@+id/poll_menu"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingTop="10dp"
+                android:background="@drawable/hal_tabbar_bg"
+                android:visibility="gone">
                 <LinearLayout
-                    android:id="@+id/recording_layout"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:gravity="center"
-                    android:visibility="gone"
-                    android:padding="8dp">
-
-                    <TextView
-                        android:id="@+id/timer_text"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp">
+                    <Button
+                        android:id="@+id/btn_poll_menu_add"
+                        style="@style/MeetButton.Secondary"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="@string/zeroTime"
-                        android:textSize="18sp"
-                        android:gravity="center"
-                        android:textColor="@android:color/white"/>
-
-                    <ImageButton
-                        android:id="@+id/pause_button"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:scaleType="fitCenter"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:src="@drawable/ic_pause"/>
-
-                    <ImageButton
-                        android:id="@+id/delete_button"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:scaleType="fitCenter"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:layout_marginEnd="3dp"
-                        android:src="@drawable/ic_delete"/>
-
-                    <ImageButton
-                        android:id="@+id/send_record_button"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:scaleType="fitCenter"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:src="@drawable/ic_send"/>
+                        android:text="@string/poll_menu_add"/>
+                    <Button
+                        android:id="@+id/btn_poll_menu_remove"
+                        style="@style/MeetButton.Secondary"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="8dp"
+                        android:text="@string/poll_menu_remove"/>
                 </LinearLayout>
                 <LinearLayout
+                    android:id="@+id/poll_menu_variants"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="8dp"
-                    android:paddingEnd="5dp"
-                    android:paddingStart="8dp"
-                    android:gravity="start"
-                    android:focusable="true"
-                    android:focusableInTouchMode="true"
-                    android:visibility="visible"
-                    android:id="@+id/message_input_div">
+                    android:orientation="vertical"
+                    android:padding="12dp">
                     <EditText
-                        android:id="@+id/message_input"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:hint="@string/type_message"
-                        android:inputType="textMultiLine"
-                        android:background="@drawable/round_input"
-                        android:padding="8dp"
-                        android:gravity="top|start"
-                        android:scrollbars="vertical"
-                        android:overScrollMode="always"
-                        android:minLines="1"
-                        android:maxLines="5"
-                        android:scrollHorizontally="false"
-                        />
-
-                    <ImageButton
-                        android:id="@+id/menu_button"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:scaleType="fitCenter"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:src="@drawable/ic_more_send"
-                        android:layout_marginStart="3dp"/>
-
-                    <ImageButton
-                        android:id="@+id/send_button"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:scaleType="fitCenter"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:layout_marginStart="1dp"
-                        android:src="@drawable/ic_microphone"/>
-                </LinearLayout>
-                <HorizontalScrollView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:id="@+id/attachmentsSend">
-                    </LinearLayout>
-                </HorizontalScrollView>
-                <!-- Меню эмодзи (изначально скрыто) -->
-                <LinearLayout
-                    android:id="@+id/emoji_menu"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:background="@color/background"
-                    android:elevation="10dp"
-                    android:visibility="gone">
-                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center">
-                        <Button
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:id="@+id/emojisSelectBtn"
-                            android:text="@string/emojis"/>
-                        <Button
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp"
-                            android:id="@+id/pixelsSelectBtn"
-                            android:text="@string/pixels"/>
-                    </LinearLayout>
-
-                    <!-- Категории эмодзи -->
-                    <!-- <HorizontalScrollView
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:hint="@string/poll_menu_variant_1"/>
+                    <EditText
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="@color/secondBackground"
-                        android:padding="8dp">
-
-                        <LinearLayout
-                            android:id="@+id/emoji_categories"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal" />
-                    </HorizontalScrollView> -->
-
-                    <!-- Сетка с эмодзи -->
-                    <GridView
-                        android:id="@+id/emoji_grid"
-                        android:layout_width="match_parent"
-                        android:layout_height="300dp"
-                        android:numColumns="6"
-                        android:verticalSpacing="8dp"
-                        android:horizontalSpacing="8dp"
-                        android:padding="8dp"
-                        android:scrollbars="vertical"
-                        android:visibility="visible"/>
-                    <GridView
-                        android:id="@+id/pixel_grid"
-                        android:layout_width="match_parent"
-                        android:layout_height="300dp"
-                        android:numColumns="3"
-                        android:verticalSpacing="1dp"
-                        android:horizontalSpacing="1dp"
-                        android:padding="8dp"
-                        android:scrollbars="vertical"
-                        android:visibility="gone"/>
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/poll_menu"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:background="@color/background"
-                    android:elevation="10dp"
-                    android:visibility="gone">
-                    <LinearLayout
+                        android:layout_marginTop="8dp"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:hint="@string/poll_menu_variant_2"/>
+                    <EditText
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center">
-                        <Button
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:id="@+id/btn_poll_menu_add"
-                            android:text="@string/poll_menu_add"/>
-                        <Button
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp"
-                            android:id="@+id/btn_poll_menu_remove"
-                            android:text="@string/poll_menu_remove"/>
-                    </LinearLayout>
-                    <LinearLayout
-                        android:id="@+id/poll_menu_variants"
+                        android:layout_marginTop="8dp"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:visibility="gone"
+                        android:hint="@string/poll_menu_variant_3"/>
+                    <EditText
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="10dp">
-                        <EditText
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:hint="@string/poll_menu_variant_1"/>
-                        <EditText
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:hint="@string/poll_menu_variant_2"/>
-                        <EditText
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:visibility="gone"
-                            android:hint="@string/poll_menu_variant_3"/>
-                        <EditText
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:visibility="gone"
-                            android:hint="@string/poll_menu_variant_4"/>
-                        <EditText
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:visibility="gone"
-                            android:hint="@string/poll_menu_variant_5"/>
-                        <EditText
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:visibility="gone"
-                            android:hint="@string/poll_menu_variant_6"/>
-                        <EditText
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:visibility="gone"
-                            android:hint="@string/poll_menu_variant_7"/>
-                        <EditText
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:visibility="gone"
-                            android:hint="@string/poll_menu_variant_8"/>
-                        <EditText
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:visibility="gone"
-                            android:hint="@string/poll_menu_variant_9"/>
-                        <EditText
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:visibility="gone"
-                            android:hint="@string/poll_menu_variant_10"/>
-                        <EditText
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:visibility="gone"
-                            android:hint="@string/poll_menu_variant_11"/>
-                        <EditText
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:visibility="gone"
-                            android:hint="@string/poll_menu_variant_12"/>
-                    </LinearLayout>
+                        android:layout_marginTop="8dp"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:visibility="gone"
+                        android:hint="@string/poll_menu_variant_4"/>
+                    <EditText
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:visibility="gone"
+                        android:hint="@string/poll_menu_variant_5"/>
+                    <EditText
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:visibility="gone"
+                        android:hint="@string/poll_menu_variant_6"/>
+                    <EditText
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:visibility="gone"
+                        android:hint="@string/poll_menu_variant_7"/>
+                    <EditText
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:visibility="gone"
+                        android:hint="@string/poll_menu_variant_8"/>
+                    <EditText
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:visibility="gone"
+                        android:hint="@string/poll_menu_variant_9"/>
+                    <EditText
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:visibility="gone"
+                        android:hint="@string/poll_menu_variant_10"/>
+                    <EditText
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:visibility="gone"
+                        android:hint="@string/poll_menu_variant_11"/>
+                    <EditText
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:visibility="gone"
+                        android:hint="@string/poll_menu_variant_12"/>
                 </LinearLayout>
             </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>
