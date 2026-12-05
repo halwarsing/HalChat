@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--Тёмные значки в строке состояния и навигации: только в светлой теме-->
+    <bool name="halLightBars">false</bool>
+</resources>

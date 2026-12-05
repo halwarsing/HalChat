@@ -1,30 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--Реакция под сообщением. Фон (обычный / своя реакция) ставит MessageAdapter-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
-    android:layout_height="32dp"
-    android:layout_marginEnd="6dp"
-    android:layout_marginTop="5dp"
+    android:layout_height="30dp"
+    android:layout_marginEnd="4dp"
+    android:layout_marginTop="6dp"
+    android:minWidth="44dp"
+    android:orientation="horizontal"
+    android:gravity="center"
+    android:paddingStart="8dp"
+    android:paddingEnd="9dp"
     android:background="@drawable/message_reaction_background"
     android:clickable="true"
-    android:focusable="true"
-    android:gravity="center_vertical"
-    android:minWidth="48dp"
-    android:orientation="horizontal"
-    android:paddingStart="6dp"
-    android:paddingEnd="6dp">
-
+    android:focusable="true">
     <ImageView
         android:id="@+id/reaction_emoji"
-        android:layout_width="20dp"
-        android:layout_height="20dp"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
         android:contentDescription="@string/emojis"
-        android:scaleType="centerInside" />
-
+        android:scaleType="centerInside"/>
     <TextView
         android:id="@+id/reaction_count"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="5dp"
-        android:textColor="@color/textColor"
-        android:textSize="@dimen/verySmallText" />
+        android:layout_marginStart="4dp"
+        android:fontFamily="@font/manrope_bold"
+        android:textColor="@color/halText"
+        android:textSize="@dimen/halSmallText"/>
 </LinearLayout>

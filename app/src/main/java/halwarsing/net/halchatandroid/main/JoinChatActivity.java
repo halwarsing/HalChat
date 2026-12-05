@@ -1,6 +1,5 @@
 package halwarsing.net.halchatandroid.main;
 
-import android.content.Intent;
 import android.database.sqlite.SQLiteDatabase;
 import android.os.Bundle;
 import android.util.Log;
@@ -59,6 +58,7 @@ public class JoinChatActivity extends AppCompatActivity {
         if (chatUid==-1) {
             Log.e(TAG,"No uid chat");
             finishAndRemoveTask();
+            return;
         }
 
         chat=hc.chatGroupChats.getChatInfo(chatUid);
@@ -66,6 +66,7 @@ public class JoinChatActivity extends AppCompatActivity {
         if(chat==null) {
             Log.e(TAG,"No uid chat");
             finishAndRemoveTask();
+            return;
         }
 
         //Variables
@@ -84,13 +85,14 @@ public class JoinChatActivity extends AppCompatActivity {
         } else {
             descChat.setText(chat.description);
         }
-        hc.hd.getFileById(chat.icon).thenAccept(file->{
+        hc.hd.getFileById(chat.icon).thenAccept(file->runOnUiThread(()->{
+            if(isFinishing()||isDestroyed())return;
             Glide.with(this)
                     .load(file)
                     .override(150, 150)
                     .placeholder(R.drawable.ic_add_people)
                     .into(iconChat);
-        });
+        }));
 
         //Events
         enterButton.setOnClickListener(v->{
@@ -104,9 +106,7 @@ public class JoinChatActivity extends AppCompatActivity {
                         if (a) {
                             runOnUiThread(()->{
                                 Toast.makeText(this, "Пароль подошёл", Toast.LENGTH_SHORT).show();
-                                Intent intent=new Intent(this,ChatActivity.class);
-                                intent.putExtra("uid",chatUid);
-                                startActivity(intent);
+                                ChatActivity.openOverChatList(this,chatUid);
                             });
                         } else {
                             runOnUiThread(()->Toast.makeText(this, "Неправильный пароль", Toast.LENGTH_SHORT).show());
@@ -119,10 +119,7 @@ public class JoinChatActivity extends AppCompatActivity {
 
         exitChatButton.setOnClickListener((View v) ->{
             hc.chatGroupChats.exitChat(chatUid).thenAccept(d->{
-                if(d) {
-                    Intent intent=new Intent(JoinChatActivity.this,MainActivity.class);
-                    startActivity(intent);
-                }
+                if(d)runOnUiThread(()->startActivity(MainActivity.getChatListIntent(JoinChatActivity.this)));
             });
         });
     }

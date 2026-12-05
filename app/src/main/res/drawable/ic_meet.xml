@@ -1,0 +1,27 @@
+<!--Иконка HalChatMeet: два человека, по образцу /resources/icons/meet.png на вебе-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="60dp"
+    android:height="49dp"
+    android:viewportWidth="60"
+    android:viewportHeight="49">
+    <!--Второй человек (сзади справа)-->
+    <path
+        android:pathData="M29,15a9,9 0,1 1,18 0l0,6l-18,0z"
+        android:fillColor="#B9532A"/>
+    <path
+        android:pathData="M24,46C24,34.5 30,28 38,28C46,28 52,34.5 52,46C52,47.1 51.1,48 50,48L26,48C24.9,48 24,47.1 24,46Z"
+        android:fillColor="#F08A3A"/>
+    <path
+        android:pathData="M31.5,16a6.5,6.5 0,1 1,13 0a6.5,6.5 0,1 1,-13 0z"
+        android:fillColor="#FFC796"/>
+    <!--Первый человек (спереди слева)-->
+    <path
+        android:pathData="M6,46C6,36 12.5,30 21,30C29.5,30 36,36 36,46C36,47.1 35.1,48 34,48L8,48C6.9,48 6,47.1 6,46Z"
+        android:fillColor="#3E8EDE"/>
+    <path
+        android:pathData="M13.5,18a7.5,7.5 0,1 1,15 0a7.5,7.5 0,1 1,-15 0z"
+        android:fillColor="#FFC796"/>
+    <path
+        android:pathData="M13.6,17C13.6,12.5 17,9.5 21,9.5C25,9.5 28.4,12.5 28.4,17C26,14.8 23,14 21,14C18.5,14 16,15 13.6,17Z"
+        android:fillColor="#8A4A22"/>
+</vector>

@@ -1,8 +1,11 @@
 package halwarsing.net.halchatandroid.main;
 
+import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.database.Cursor;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -15,13 +18,20 @@ import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.style.ImageSpan;
 import android.util.Log;
+import android.view.View;
 import android.webkit.MimeTypeMap;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.bumptech.glide.Glide;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.bumptech.glide.request.target.CustomTarget;
 import com.bumptech.glide.request.transition.Transition;
 
@@ -45,16 +55,122 @@ import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import javax.net.ssl.HttpsURLConnection;
 
 import halwarsing.net.halchatandroid.R;
+import halwarsing.net.halchatandroid.encryption.PasswordGenerator;
 import halwarsing.net.halchatandroid.type.Emoji;
 
 //Библиотека всех основных независимых функций для оптимизации часто используемых функций
 public class HalChatFunctionsLib {
+    /**
+     * Ставит картинку из HalDrive в ImageView. Если файла нет на устройстве, он скачивается, и future завершается
+     * в фоновом потоке, поэтому View меняется только в UI-потоке и только пока экран жив
+     *
+     * @param activity Экран с ImageView
+     * @param hd HalDrive
+     * @param fileId ID файла (может быть null - тогда ничего не делает)
+     * @param view ImageView
+     * @return void
+     */
+    public static void setImageFromHalDrive(Activity activity,HalDrive hd,String fileId,ImageView view) {
+        if(fileId==null)return;
+        hd.getFileById(fileId).thenAccept(file->activity.runOnUiThread(()->{
+            if(file==null||!isAliveContext(activity))return;
+            view.setImageBitmap(BitmapFactory.decodeFile(file.getAbsolutePath()));
+        })).exceptionally(error->{
+            Log.e("HCFL","Unable to load image "+fileId,error);
+            return null;
+        });
+    }
+
+    //Chat password
+    //32 - длина авто-пароля чата, как generatePassword на вебе
+    private static final int AUTO_PASSWORD_LENGTH=32;
+    //8 и 100 - границы своего пароля чата, как на вебе
+    private static final int MIN_PASSWORD_LENGTH=8;
+    private static final int MAX_PASSWORD_LENGTH=100;
+
+    /**
+     * Пароль нового чата, который создаётся сам («Создать чат» / «Начать чат» без своего пароля)
+     *
+     * @return Случайный пароль из 32 символов
+     */
+    public static String generateChatPassword() {
+        char[] chars=PasswordGenerator.generatePassword(AUTO_PASSWORD_LENGTH);
+        String password=new String(chars);
+        PasswordGenerator.clearPassword(chars);
+        return password;
+    }
+
+    /**
+     * Нижняя панель «Пароль чата» (layout/sheet_chat_password): пароль и повтор от 8 до 100 символов,
+     * «Придумать за меня» заполняет оба поля и показывает пароль. При ошибке панель не закрывается
+     *
+     * @param activity Экран
+     * @param confirmText Подпись кнопки подтверждения: «Создать чат» у группы, «Начать чат» у личного чата
+     * @param onPassword Получает пароль после подтверждения
+     * @return void
+     */
+    public static void showChatPasswordDialog(Activity activity,int confirmText,Consumer<String> onPassword) {
+        BottomSheetDialog sheet=new BottomSheetDialog(activity);
+        sheet.setContentView(R.layout.sheet_chat_password);
+        // Сразу полностью: в свёрнутой панели клавиатура закрывает кнопки
+        sheet.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+        sheet.getBehavior().setSkipCollapsed(true);
+        EditText passwordInput=sheet.findViewById(R.id.chatPassword);
+        EditText repeatInput=sheet.findViewById(R.id.chatPasswordRepeat);
+        Button confirmBtn=sheet.findViewById(R.id.chatPasswordConfirm);
+        confirmBtn.setText(confirmText);
+
+        sheet.findViewById(R.id.chatPasswordGen).setOnClickListener((View v)->{
+            String password=generateChatPassword();
+            passwordInput.setText(password);
+            repeatInput.setText(password);
+            // Без маски, как setPasswordVisible(true) на вебе; «глаз» TextInputLayout дальше переключает как обычно
+            passwordInput.setTransformationMethod(null);
+            repeatInput.setTransformationMethod(null);
+        });
+        sheet.findViewById(R.id.chatPasswordCancel).setOnClickListener((View v)->sheet.dismiss());
+        confirmBtn.setOnClickListener((View v)->{
+            String password=passwordInput.getText().toString();
+            if(password.length()<MIN_PASSWORD_LENGTH) {
+                Toast.makeText(activity,"Пароль должен быть не короче 8 символов",Toast.LENGTH_SHORT).show();
+            } else if(password.length()>MAX_PASSWORD_LENGTH) {
+                Toast.makeText(activity,"Пароль должен быть не длиннее 100 символов",Toast.LENGTH_SHORT).show();
+            } else if(!password.equals(repeatInput.getText().toString())) {
+                Toast.makeText(activity,"Пароли не совпадают",Toast.LENGTH_SHORT).show();
+            } else {
+                sheet.dismiss();
+                onPassword.accept(password);
+            }
+        });
+        sheet.show();
+    }
+
+    /**
+     * Жив ли экран контекста. Нужна перед отложенной загрузкой (файл докачался, экран уже закрыт): Glide.with(уничтоженный экран)
+     * бросает IllegalArgumentException и роняет приложение
+     *
+     * @param context Контекст (Activity, View.getContext() или контекст приложения)
+     * @return false - экран уничтожен или закрывается, true - жив или это не экран
+     */
+    public static boolean isAliveContext(Context context) {
+        Context c=context;
+        while(c instanceof ContextWrapper) {
+            if(c instanceof Activity) {
+                Activity activity=(Activity)c;
+                return !activity.isFinishing()&&!activity.isDestroyed();
+            }
+            c=((ContextWrapper)c).getBaseContext();
+        }
+        return true;
+    }
+
     private static final String[] titles_seconds=new String[]{"секунду","секунды","секунд"};
     private static final String[] titles_minutes=new String[]{"минуту","минуты","минут"};
     private static final String[] titles_hours=new String[]{"час","часа","часов"};
@@ -318,7 +434,7 @@ public class HalChatFunctionsLib {
 
                 hc.hd.getFileById(emoji.image).thenAccept(fileIcon->{
                     new Handler(Looper.getMainLooper()).post(() -> {
-                        if(!text.equals(textView.getTag()))return;
+                        if(!text.equals(textView.getTag())||!isAliveContext(context))return;
                         Glide.with(context)
                                 .asDrawable()
                                 .load(fileIcon)

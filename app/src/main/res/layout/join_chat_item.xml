@@ -1,44 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--Системная строка «Присоединился ~ник» по центру-->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical">
     <LinearLayout
+        android:id="@+id/dateBlock"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:id="@+id/dateBlock"
         android:layout_gravity="center"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="6dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
+        android:background="@drawable/hal_pill"
         android:visibility="gone">
         <TextView
+            android:id="@+id/dateText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:id="@+id/dateText"
-            android:textSize="@dimen/standardText"
-            android:text="01.01.1001">
-        </TextView>
+            android:fontFamily="@font/manrope_bold"
+            android:textColor="@color/halText2"
+            android:textSize="@dimen/halSmallText"
+            android:text="01.01.1001"/>
     </LinearLayout>
     <LinearLayout
-        android:layout_width="match_parent"
+        android:id="@+id/messageLL"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center"
-        android:padding="8dp">
-
-        <LinearLayout
+        android:layout_gravity="center"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/joinChatMsg"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/round_message_background"
-            android:padding="8sp"
-            android:gravity="start"
-            android:id="@+id/messageLL">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:id="@+id/joinChatMsg"
-                android:text="~ Присоединился"/>
-        </LinearLayout>
+            android:gravity="center"
+            android:textColor="@color/halMuted"
+            android:textSize="@dimen/halCaptionText"
+            android:text="~ Присоединился"/>
     </LinearLayout>
 </LinearLayout>

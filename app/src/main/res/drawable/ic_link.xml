@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--«Все по ссылке», как link-url.png на вебе: синие звенья цепи-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M10.6,13.4A4,4 0,0 0,16.3 13.4L19.1,10.6A4,4 0,0 0,13.4 4.9L12,6.3"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="@color/accientBackground"/>
+    <path
+        android:pathData="M13.4,10.6A4,4 0,0 0,7.7 10.6L4.9,13.4A4,4 0,0 0,10.6 19.1L12,17.7"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="@color/accientBackground"/>
+</vector>

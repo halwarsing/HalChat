@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Полоска слева у закреплённого, ответа и цитаты-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:startColor="@color/accent1"
+        android:endColor="@color/accent2"/>
+    <corners android:radius="2dp"/>
+</shape>

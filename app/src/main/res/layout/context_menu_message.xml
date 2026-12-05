@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--Действия с сообщением: реакции сверху, пункты по 52, «Удалить» красным и последним-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="280dp"
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:background="@drawable/menu_background"
     android:elevation="8dp"
-    android:padding="8dp" >
+    android:padding="6dp">
     <GridView
         android:id="@+id/reaction_emoji_grid"
         android:layout_width="match_parent"
@@ -15,60 +16,57 @@
         android:overScrollMode="ifContentScrolls"
         android:scrollbars="vertical"
         android:stretchMode="columnWidth"
-        android:verticalSpacing="4dp" />
+        android:verticalSpacing="4dp"/>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp"
+        android:background="@color/halStroke2"/>
 
     <TextView
         android:id="@+id/answer_message"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:padding="8dp"
-        android:text="@string/answer_msg"
-        android:textSize="16sp"
-        android:textColor="@color/white"/>
+        style="@style/HalMenuTextRow"
+        android:drawableStart="@drawable/ic_reply"
+        android:text="@string/answer_msg"/>
 
     <TextView
         android:id="@+id/copy_message"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:padding="8dp"
-        android:text="@string/copy_message"
-        android:textColor="@color/white"
-        android:textSize="16sp" />
+        style="@style/HalMenuTextRow"
+        android:drawableStart="@drawable/ic_copy"
+        android:text="@string/copy_message"/>
 
     <TextView
         android:id="@+id/save_files_message"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:padding="8dp"
+        style="@style/HalMenuTextRow"
+        android:drawableStart="@drawable/ic_download"
         android:text="@string/save_to_downloads"
-        android:textColor="@color/white"
-        android:textSize="16sp"
-        android:visibility="gone" />
+        android:visibility="gone"/>
 
     <TextView
         android:id="@+id/pin_message"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:padding="8dp"
-        android:text="@string/pin_message"
-        android:textColor="@color/white"
-        android:textSize="16sp" />
+        style="@style/HalMenuTextRow"
+        android:drawableStart="@drawable/ic_pin_menu"
+        android:text="@string/pin_message"/>
 
     <TextView
         android:id="@+id/edit_message"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:padding="8dp"
-        android:text="@string/edit_msg"
-        android:textSize="16sp"
-        android:textColor="@color/white" />
+        style="@style/HalMenuTextRow"
+        android:drawableStart="@drawable/ic_edit"
+        android:text="@string/edit_msg"/>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp"
+        android:background="@color/halStroke2"/>
 
     <TextView
         android:id="@+id/delete_message"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:padding="8dp"
-        android:text="@string/delete_msg"
-        android:textSize="16sp"
-        android:textColor="@color/white" />
+        style="@style/HalMenuTextRow"
+        android:drawableStart="@drawable/ic_delete_menu"
+        android:textColor="@color/halDanger"
+        android:text="@string/delete_msg"/>
 </LinearLayout>

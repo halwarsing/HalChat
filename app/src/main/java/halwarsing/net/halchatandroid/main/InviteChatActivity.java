@@ -100,7 +100,7 @@ public class InviteChatActivity extends AppCompatActivity {
             try {
                 postData.put("chatId", chat.chatUID);
                 postData.put("psw", chat.password);
-                hc.chatWS.apiReq("createShortLink", postData).thenAccept(res -> {
+                hc.hcapi.apiReq("createShortLink", postData).thenAccept(res -> {
                     try {
                         if (res.getLong("errorCode") == 0) {
                             Log.d(TAG, "Successful createShortLink");
@@ -111,7 +111,8 @@ public class InviteChatActivity extends AppCompatActivity {
                             startActivity(Intent.createChooser(sendIntent, "Пригласить в HalChat"));
                         } else {
                             Log.e(TAG, "CreateShortLink Error: " + res.getLong("errorCode") + ";" + res.getString("error"));
-                            Toast.makeText(this, res.getString("error"), Toast.LENGTH_SHORT).show();
+                            String error=res.getString("error");
+                            runOnUiThread(()->Toast.makeText(this,error,Toast.LENGTH_SHORT).show());
                         }
                     } catch (JSONException e) {
                         Log.e(TAG, "createShortLink", e);

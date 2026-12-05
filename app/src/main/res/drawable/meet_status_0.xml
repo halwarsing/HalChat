@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--status 0 - на проверке (mt-status-0), текст meetWarn-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#24FFC266"/>
+    <corners android:radius="10dp"/>
+</shape>

@@ -1,6 +1,7 @@
 package halwarsing.net.halchatandroid.main;
 
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -14,7 +15,6 @@ import java.util.Arrays;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
-import halwarsing.net.halchatandroid.type.HalChatWSI;
 import okhttp3.*;
 
 public class WebSocketService extends Service {
@@ -33,15 +33,59 @@ public class WebSocketService extends Service {
     private static final String TAG="WSS";
     private HalChat hc;
 
+    /**
+     * Запускает (или будит уже запущенный) сервис WebSocket. Обычный сервис: Android 8+ запрещает запуск из фона
+     * (IllegalStateException), поэтому ошибка только пишется в лог. В фоне сообщения будет доставлять FCM
+     *
+     * @param context Контекст
+     * @return void
+     */
+    protected static void start(Context context) {
+        try {
+            context.startService(new Intent(context,WebSocketService.class));
+        } catch(Exception e) {
+            Log.e(TAG,"Не удалось запустить сервис WebSocket",e);
+        }
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
         HalChatApp app=(HalChatApp)getApplicationContext();
         hc=app.getHalChat();
+        //Без входа в аккаунт подключаться не с чем (sticky-перезапуск после выхода из аккаунта)
+        if(!hc.isLogIn) {
+            destroyed=true;
+            stopSelf();
+            return;
+        }
         acquireWakeLock();
         connectivityManager=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
         registerNetworkCallback();
         switchNetwork(connectivityManager.getActiveNetwork());
+    }
+
+    @Override
+    public int onStartCommand(Intent intent,int flags,int startId) {
+        if(destroyed)return START_NOT_STICKY;
+        checkConnection();
+        return START_STICKY;
+    }
+
+    /**
+     * Повторный запуск (открыли приложение): если сеть сменилась без колбэка или соединения нет и переподключение
+     * не запланировано, подключается заново
+     *
+     * @return void
+     */
+    private void checkConnection() {
+        if(destroyed||connectivityManager==null)return;
+        Network activeNetwork=connectivityManager.getActiveNetwork();
+        if(!Objects.equals(currentNetwork,activeNetwork)) {
+            switchNetwork(activeNetwork);
+        } else if(hc.chatWS==null&&scheduledReconnect==null&&activeNetwork!=null) {
+            connectWebSocket();
+        }
     }
 
     private OkHttpClient buildClient(Network network) {

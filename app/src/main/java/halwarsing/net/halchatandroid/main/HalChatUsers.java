@@ -43,7 +43,7 @@ public class HalChatUsers {
             JSONObject postData=new JSONObject();
             postData.put("chatId",chatId);
             postData.put("userId",userId);
-            hc.chatWS.apiReq("getChatUser",postData).thenAccept(res->{
+            hc.hcapi.apiReq("getChatUser",postData).thenAccept(res->{
                 try {
                     if(res.getInt("errorCode")==0) {
                         HNUser hnuser=hc.hnUsers.getUserByUserId(userId).get();
@@ -79,7 +79,7 @@ public class HalChatUsers {
             postData.put("chatId",chatId);
             postData.put("count",1000);
             postData.put("lastId",-1);
-            return hc.chatWS.apiReq("getChatUsers",postData).thenCompose(res->{
+            return hc.hcapi.apiReq("getChatUsers",postData).thenCompose(res->{
                 try {
                     if(res.getInt("errorCode")==0) {
                         JSONArray usersArr=res.getJSONArray("users");

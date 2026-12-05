@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Главная кнопка Meet: градиент accent1→accent2 (mt-btn-primary)-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <shape>
+            <gradient
+                android:angle="315"
+                android:startColor="#80FF2FB9"
+                android:endColor="#806A5CFF"/>
+            <corners android:radius="@dimen/meetRadiusControl"/>
+        </shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape>
+            <gradient
+                android:angle="315"
+                android:startColor="#FF5CCB"
+                android:endColor="#8A7FFF"/>
+            <corners android:radius="@dimen/meetRadiusControl"/>
+        </shape>
+    </item>
+    <item android:state_focused="true">
+        <shape>
+            <gradient
+                android:angle="315"
+                android:startColor="@color/accent1"
+                android:endColor="@color/accent2"/>
+            <stroke android:width="2dp" android:color="@color/white"/>
+            <corners android:radius="@dimen/meetRadiusControl"/>
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <gradient
+                android:angle="315"
+                android:startColor="@color/accent1"
+                android:endColor="@color/accent2"/>
+            <corners android:radius="@dimen/meetRadiusControl"/>
+        </shape>
+    </item>
+</selector>

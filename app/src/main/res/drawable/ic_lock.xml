@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Пароли чатов, как protect.png на вебе: синий замок-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M7.5,10.5V8A4.5,4.5 0,0 1,16.5 8V10.5"
+        android:strokeWidth="2.2"
+        android:strokeColor="@color/accientBackground"/>
+    <path
+        android:pathData="M6,10H18A2,2 0,0 1,20 12V19A2,2 0,0 1,18 21H6A2,2 0,0 1,4 19V12A2,2 0,0 1,6 10Z"
+        android:fillColor="@color/accientBackground"/>
+    <path
+        android:pathData="M12,13.5A1.6,1.6 0,1 1,12 16.7A1.6,1.6 0,1 1,12 13.5ZM11.2,16H12.8V18.2H11.2Z"
+        android:fillColor="@color/white"/>
+</vector>

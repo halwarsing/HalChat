@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Вкладка «Чаты», как message.png на вебе: синее облачко с двумя строками-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="26dp"
+    android:height="26dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4,3H20A2,2 0,0 1,22 5V15A2,2 0,0 1,20 17H7L2,22V5A2,2 0,0 1,4 3Z"
+        android:fillColor="@color/accientBackground"/>
+    <path
+        android:pathData="M7,8H17V9.8H7ZM7,11.6H13.5V13.4H7Z"
+        android:fillColor="@color/white"/>
+</vector>

@@ -1,14 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--angle 315 — как 135deg на вебе: accent1 сверху слева-->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <gradient
         android:type="linear"
-        android:angle="135"
+        android:angle="315"
         android:startColor="@color/accent1"
         android:endColor="@color/accent2"/>
-    <corners
-        android:topRightRadius="15dp"
-        android:topLeftRadius="15dp"
-        android:bottomLeftRadius="15dp"
-        android:bottomRightRadius="15dp"
-        />
+    <corners android:radius="@dimen/halRadiusControl"/>
 </shape>

@@ -8,13 +8,15 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
+import com.google.android.material.imageview.ShapeableImageView;
+import com.google.android.material.shape.RelativeCornerSize;
+import com.google.android.material.shape.ShapeAppearanceModel;
 
 import java.util.Collections;
 import java.util.Comparator;
@@ -30,6 +32,7 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
     private MainActivity mainActivity;
     private HalChat hc;
     private static final String TAG = "CLA";
+    protected static final ShapeAppearanceModel ROUND_SHAPE=ShapeAppearanceModel.builder().setAllCornerSizes(new RelativeCornerSize(0.5f)).build();
 
     public ChatListAdapter(List<ChatInfoList> chatList,MainActivity mainActivity, HalChat hc) {
         this.chatList=chatList;
@@ -51,8 +54,14 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
         ChatInfoList chat=chatList.get(position);
         holder.chatName.setText(chat.getName());
         holder.iconChat.setImageResource(R.drawable.ic_add_people);
+        holder.iconChat.setShapeAppearanceModel(chat.isPrivate()?ROUND_SHAPE:holder.chatShape);
         HalChatGroupChats.HCEncryptedMessage lmsg=chat.getLastMessage();
-
+        bindMyStatus(holder,lmsg.msg);
+        holder.aiTag.setVisibility(chat.isAI()?View.VISIBLE:View.GONE);
+        holder.unreadCount.setVisibility(chat.getUnread()>0?View.VISIBLE:View.GONE);
+        holder.unreadCount.setText(formatCounter(chat.getUnread()));
+        holder.unreadCount.setBackgroundResource(chat.isMuted()?R.drawable.hal_counter_mute:R.drawable.hal_counter);
+        holder.muteIcon.setVisibility(chat.isMuted()?View.VISIBLE:View.GONE);
 
         if(lmsg.msg!=null&&lmsg.msg.type==2) {
             hc.hnUsers.getUserByUserId(lmsg.msg.fromId).thenAccept(fromUser-> {
@@ -72,14 +81,16 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
                 });
             });
         } else {
-            holder.lastMessage.setText(HalChatFunctionsLib.replaceEmojis(mainActivity.getApplicationContext(),holder.lastMessage,hc, lmsg.getMessage(hc)),TextView.BufferType.SPANNABLE);
+            String text=lmsg.getMessage(hc);
+            if(lmsg.msg!=null&&lmsg.msg.isFrom)text=mainActivity.getString(R.string.hal_you_prefix,text);
+            holder.lastMessage.setText(HalChatFunctionsLib.replaceEmojis(mainActivity.getApplicationContext(),holder.lastMessage,hc,text),TextView.BufferType.SPANNABLE);
         }
 
         holder.timeChat.setText(chat.getTime());
 
         hc.hd.getFileById(chat.getIcon()).thenAccept(fileIcon->{
             new Handler(Looper.getMainLooper()).post(() -> {
-                if(isHolderBoundTo(holder,chat.getUid())) {
+                if(isHolderBoundTo(holder,chat.getUid())&&HalChatFunctionsLib.isAliveContext(mainActivity)) {
                     Glide.with(mainActivity)
                             .load(fileIcon)
                             .override(150, 150)
@@ -109,11 +120,61 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
                 && chatList.get(position).getUid()==chatId;
     }
 
+    /**
+     * Статус моего последнего сообщения, как в чате: «…» - отправляется, кружок - не прочитано, ничего - прочитано
+     *
+     * @param holder Строка чата
+     * @param msg Последнее сообщение (может быть null)
+     * @return void
+     */
+    private void bindMyStatus(ChatListViewHolder holder,HCMessage msg) {
+        boolean mine=msg!=null&&msg.isFrom&&msg.type!=2&&msg.type!=3;
+        holder.status.setVisibility(mine&&!msg.isSended?View.VISIBLE:View.GONE);
+        holder.unreadDot.setVisibility(mine&&msg.isSended&&!msg.isReceived?View.VISIBLE:View.GONE);
+    }
+
+    /**
+     * Текст счётчика непрочитанных: больше 99 - «99+»
+     *
+     * @param count Количество
+     * @return Текст для счётчика
+     */
+    protected static String formatCounter(int count) {
+        return count>99?"99+":String.valueOf(count);
+    }
+
+    /**
+     * Строка списка. Без пароля чата последнее сообщение не передаётся (null): вместо него текст «Введите пароль»
+     *
+     * @param chat Чат
+     * @param lastMsg Последнее сообщение или null
+     * @param time Сколько секунд назад
+     * @return Строка для chatList
+     */
+    private ChatInfoList newChatInfo(HCChat chat,HCMessage lastMsg,int time) {
+        String msg="Новый чат";
+        if(!hc.chatGroupChats.hasPasswordChat(chat.chatUID)) {
+            msg="Введите пароль";
+            lastMsg=null;
+        } else if(lastMsg!=null) {
+            msg=lastMsg.decryptedMessage;
+        }
+        return new ChatInfoList(chat.chatUID,chat.name,new HalChatGroupChats.HCEncryptedMessage(msg,false,lastMsg),chat.icon,getTimeFromSeconds(time),time,
+                chat.chatType,chat.isAI,hc.chatGroupChats.getUnreadCount(chat.chatUID),chat.notifyMode);
+    }
+
     public static class ChatListViewHolder extends RecyclerView.ViewHolder {
         TextView chatName;
         TextView lastMessage;
         TextView timeChat;
-        ImageView iconChat;
+        ShapeableImageView iconChat;
+        //Форма аватара группы из разметки, у личных чатов - круг
+        ShapeAppearanceModel chatShape;
+        TextView status;
+        View unreadDot;
+        TextView aiTag;
+        TextView unreadCount;
+        View muteIcon;
 
         public ChatListViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -121,6 +182,12 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
             lastMessage=itemView.findViewById(R.id.chatLastMsg);
             timeChat=itemView.findViewById(R.id.chatLastMsgTime);
             iconChat=itemView.findViewById(R.id.chatIcon);
+            chatShape=iconChat.getShapeAppearanceModel();
+            status=itemView.findViewById(R.id.chatStatus);
+            unreadDot=itemView.findViewById(R.id.chatUnreadDot);
+            aiTag=itemView.findViewById(R.id.chatAiTag);
+            unreadCount=itemView.findViewById(R.id.chatUnreadCount);
+            muteIcon=itemView.findViewById(R.id.chatMuteIcon);
         }
 
     }
@@ -143,14 +210,7 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
         time=System.currentTimeMillis()-time*1000;
         time/=1000;
 
-        String msg="Новый чат";
-
-        if(lastMsg!=null) {
-            msg=lastMsg.decryptedMessage;
-        } else if(!mainActivity.hc.chatGroupChats.hasPasswordChat(chat.chatUID)) {
-            msg="Введите пароль";
-        }
-        chatList.add(new ChatInfoList(chat.chatUID,chat.name,new HalChatGroupChats.HCEncryptedMessage(msg,false,lastMsg),chat.icon, getTimeFromSeconds((int)time),(int)time));
+        chatList.add(newChatInfo(chat,lastMsg,(int)time));
         notifyItemInserted(chatList.size()-1);
         // Сортировка по времени (сначала самые новые)
         Collections.sort(chatList, new Comparator<ChatInfoList>() {
@@ -178,15 +238,7 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
         time=System.currentTimeMillis()-time*1000;
         time/=1000;
 
-        String msg="Новый чат";
-
-        if(lastMsg!=null && hc.chatGroupChats.hasPasswordChat(chat.chatUID)) {
-            msg=lastMsg.decryptedMessage;
-        } else if(!mainActivity.hc.chatGroupChats.hasPasswordChat(chat.chatUID)) {
-            msg="Введите пароль";
-        }
-
-        chatList.set(z,new ChatInfoList(chat.chatUID,chat.name,new HalChatGroupChats.HCEncryptedMessage(msg,false,lastMsg),chat.icon, getTimeFromSeconds((int)time),(int)time));
+        chatList.set(z,newChatInfo(chat,lastMsg,(int)time));
         //notifyItemInserted(z);
         // Сортировка по времени (сначала самые новые)
         Collections.sort(chatList, new Comparator<ChatInfoList>() {
@@ -217,16 +269,7 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
             ChatInfoList chatInfoList=chatList.get(i);
             if(chatInfoList.getUid()==chat.chatUID) {
                 int time=Math.max((int)((System.currentTimeMillis()-message.time*1000)/1000),0);
-
-                String msg=message.decryptedMessage;
-                if(!mainActivity.hc.chatGroupChats.hasPasswordChat(chat.chatUID)) {
-                    msg="Введите пароль";
-                }
-
-                ChatInfoList updatedChat=new ChatInfoList(chat.chatUID,chat.name,new HalChatGroupChats.HCEncryptedMessage(msg,false,message),chat.icon,getTimeFromSeconds(
-                        time
-                ),time);
-                chatList.set(i,updatedChat);
+                chatList.set(i,newChatInfo(chat,message,time));
 
                 notifyItemChanged(i);
 

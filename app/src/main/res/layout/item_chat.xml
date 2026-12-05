@@ -1,60 +1,135 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--Строка чата, как sc-row на вебе. chatAiTag, chatMuteIcon, chatStatus, chatUnreadCount заполняет ChatListAdapter-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:orientation="horizontal"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingTop="5dp"
-    android:paddingBottom="5dp"
-    android:paddingLeft="5dp"
-    android:paddingRight="5dp"
-    android:background="@color/secondBackground">
-    <androidx.cardview.widget.CardView
-        android:layout_width="50dp"
-        android:layout_height="50dp"
-        app:cardCornerRadius="25dp"
-        android:layout_marginRight="10dp">
-        <ImageView
-            android:id="@+id/chatIcon"
-            android:layout_width="50dp"
-            android:layout_height="50dp"
-            android:scaleType="centerCrop"
-            android:src="@drawable/ic_launcher_background"/>
-    </androidx.cardview.widget.CardView>
+    android:layout_marginStart="6dp"
+    android:layout_marginEnd="6dp"
+    android:minHeight="@dimen/halChatRow"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:padding="10dp"
+    android:background="@drawable/hal_row">
+
+    <com.google.android.material.imageview.ShapeableImageView
+        android:id="@+id/chatIcon"
+        android:layout_width="@dimen/halAvatar"
+        android:layout_height="@dimen/halAvatar"
+        android:scaleType="centerCrop"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_add_people"
+        app:shapeAppearanceOverlay="@style/HalAvatarShape"/>
+
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:layout_gravity="center_vertical"
+        android:layout_marginStart="12dp"
         android:orientation="vertical">
-        <TextView
-            android:id="@+id/chatName"
-            android:layout_width="wrap_content"
+
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Тестовый чат"
-            android:textColor="@color/textColor"
-            android:textSize="@dimen/smallText"
-            android:textStyle="bold"
-            android:maxLines="1"
-            android:ellipsize="end"/>
-        <TextView
-            android:id="@+id/chatLastMsg"
-            android:text="Тестовое сообщение"
-            android:layout_width="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <TextView
+                android:id="@+id/chatName"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/manrope_extrabold"
+                android:textColor="@color/halText"
+                android:textSize="@dimen/halNameText"
+                android:maxLines="1"
+                android:ellipsize="end"
+                tools:text="HalChat Official"/>
+            <TextView
+                android:id="@+id/chatAiTag"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp"
+                android:paddingTop="1dp"
+                android:paddingBottom="1dp"
+                android:background="@drawable/hal_tag_ai"
+                android:fontFamily="@font/manrope_extrabold"
+                android:text="@string/hal_tag_ai"
+                android:textColor="@color/halLink"
+                android:textSize="11sp"
+                android:visibility="gone"/>
+            <ImageView
+                android:id="@+id/chatMuteIcon"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_marginStart="6dp"
+                android:src="@drawable/ic_mute"
+                android:contentDescription="@string/hal_chat_muted"
+                android:visibility="gone"/>
+            <TextView
+                android:id="@+id/chatLastMsgTime"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textColor="@color/halMuted"
+                android:textSize="@dimen/halSmallText"
+                tools:text="12:24"/>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@color/textColor"
-            android:textSize="@dimen/smallText"
-            android:maxLines="1"
-            android:ellipsize="end"/>
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <TextView
+                android:id="@+id/chatLastMsg"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="@color/halMuted"
+                android:textSize="@dimen/halSecondaryText"
+                android:maxLines="1"
+                android:ellipsize="end"
+                tools:text="Вышло обновление 2.0 для Android"/>
+            <!--Статус моего последнего сообщения: «…» отправляется, кружок — не прочитано-->
+            <TextView
+                android:id="@+id/chatStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:fontFamily="@font/manrope_extrabold"
+                android:text="@string/status_msg_sending"
+                android:textColor="@color/halMuted"
+                android:textSize="@dimen/halSecondaryText"
+                android:contentDescription="@string/message_sending"
+                android:visibility="gone"/>
+            <View
+                android:id="@+id/chatUnreadDot"
+                android:layout_width="7dp"
+                android:layout_height="7dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/message_unread_dot"
+                android:contentDescription="@string/message_sent_unread"
+                android:visibility="gone"/>
+            <TextView
+                android:id="@+id/chatUnreadCount"
+                android:layout_width="wrap_content"
+                android:layout_height="22dp"
+                android:layout_marginStart="8dp"
+                android:minWidth="22dp"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp"
+                android:gravity="center"
+                android:background="@drawable/hal_counter"
+                android:fontFamily="@font/manrope_extrabold"
+                android:textColor="@color/white"
+                android:textSize="@dimen/halSmallText"
+                android:visibility="gone"
+                tools:text="3"
+                tools:visibility="visible"/>
+        </LinearLayout>
     </LinearLayout>
-    <TextView
-        android:id="@+id/chatLastMsgTime"
-        android:text="Вчера"
-        android:layout_marginLeft="5dp"
-        android:layout_gravity="top"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:textColor="@color/textColor"
-        android:textSize="@dimen/verySmallText"
-        />
 </LinearLayout>

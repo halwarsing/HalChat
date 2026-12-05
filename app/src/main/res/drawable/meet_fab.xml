@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Кнопка «Опубликовать» внизу справа: градиентная «таблетка»-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape>
+            <gradient
+                android:angle="315"
+                android:startColor="#FF5CCB"
+                android:endColor="#8A7FFF"/>
+            <corners android:radius="26dp"/>
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <gradient
+                android:angle="315"
+                android:startColor="@color/accent1"
+                android:endColor="@color/accent2"/>
+            <corners android:radius="26dp"/>
+        </shape>
+    </item>
+</selector>

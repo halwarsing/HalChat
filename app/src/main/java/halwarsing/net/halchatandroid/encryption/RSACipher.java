@@ -83,6 +83,30 @@ public class RSACipher {
     }
 
     /**
+     * Создаёт пару ключей RSA-2048 без сохранения
+     *
+     * @return Пара ключей
+     */
+    public static KeyPair generateKeyPairRSA() throws Exception {
+        KeyPairGenerator kpg=KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA);
+        kpg.initialize(new RSAKeyGenParameterSpec(2048,RSAKeyGenParameterSpec.F4));
+        return kpg.generateKeyPair();
+    }
+
+    /**
+     * Сохраняет готовый закрытый ключ для запроса пароля чата
+     *
+     * @param context Контекст приложения
+     * @param chatUID UID чата
+     * @param privateKey Закрытый ключ
+     */
+    public static void putPrivateKeyRSA(Context context,long chatUID,PrivateKey privateKey) {
+        SharedPreferences.Editor edit=context.getSharedPreferences(sharedname,MODE_PRIVATE).edit();
+        edit.putString(String.valueOf(chatUID),Base64.encodeToString(privateKey.getEncoded(),Base64.NO_WRAP));
+        edit.apply();
+    }
+
+    /**
      * Конструктор: генерирует ключи и загружает их.
      */
     public RSACipher(Context context,long chatUID) throws Exception {

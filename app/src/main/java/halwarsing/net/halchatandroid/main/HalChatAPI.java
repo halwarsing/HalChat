@@ -92,6 +92,32 @@ public class HalChatAPI {
         return future;
     }
 
+    /**
+     * POST-запрос к API HalChat с JSON-телом, как hcapi в вебе. Нужен, когда параметр - массив (теги HalChatMeet)
+     *
+     * @param reqAction Название действия API (req)
+     * @param params Параметры запроса, может быть null
+     * @return Future с JSON-ответом сервера
+     */
+    public CompletableFuture<JSONObject> apiReqJson(String reqAction, JSONObject params) {
+        CompletableFuture<JSONObject> future=new CompletableFuture<>();
+
+        HttpUrl url=HttpUrl.parse(API_URL).newBuilder()
+                .addQueryParameter("req",reqAction)
+                .build();
+
+        RequestBody body=RequestBody.create((params==null?new JSONObject():params).toString(),MediaType.get("application/json; charset=utf-8"));
+
+        Request request=new Request.Builder()
+                .url(url)
+                .addHeader("Cookie","uid="+codeUser)
+                .post(body)
+                .build();
+
+        executeRequest(request,future);
+        return future;
+    }
+
     private void executeRequest(Request request, CompletableFuture<JSONObject> future) {
         client.newCall(request).enqueue(new Callback() {
             @Override

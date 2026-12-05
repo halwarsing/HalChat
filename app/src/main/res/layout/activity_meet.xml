@@ -1,0 +1,331 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    tools:context=".main.MeetActivity">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingEnd="@dimen/meetScreenPadding"
+        android:background="@color/backgroundToolbar">
+        <ImageButton
+            android:id="@+id/meetBack"
+            android:layout_width="@dimen/meetTouch"
+            android:layout_height="@dimen/meetTouch"
+            android:layout_marginStart="4dp"
+            android:padding="12dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/meet_back"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_back" />
+        <ImageView
+            android:layout_width="37dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="4dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_meet" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="10dp"
+            android:orientation="vertical">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/meet_title"
+                android:textColor="@color/meetText"
+                android:textSize="@dimen/meetTitleText"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/meet_subtitle"
+                android:textColor="@color/meetMuted"
+                android:textSize="@dimen/meetTinyText"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/meetTabs"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/meetTouch"
+        android:background="@color/transparent"
+        app:tabMode="scrollable"
+        app:tabGravity="start"
+        app:tabContentStart="6dp"
+        app:tabMinWidth="0dp"
+        app:tabPaddingStart="14dp"
+        app:tabPaddingEnd="14dp"
+        app:tabIndicator="@drawable/meet_tab_indicator"
+        app:tabIndicatorColor="@color/meetStroke2"
+        app:tabIndicatorGravity="stretch"
+        app:tabIndicatorFullWidth="true"
+        app:tabRippleColor="@color/meetStroke"
+        app:tabTextAppearance="@style/MeetTabText"
+        app:tabTextColor="@color/meetMuted"
+        app:tabSelectedTextColor="@color/meetText" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.coordinatorlayout.widget.CoordinatorLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <!--Фильтры уезжают вверх при прокрутке ленты и возвращаются при прокрутке назад-->
+            <com.google.android.material.appbar.AppBarLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/transparent"
+                android:stateListAnimator="@null"
+                app:elevation="0dp">
+                <LinearLayout
+                    android:id="@+id/meetFilters"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/meetScreenPadding"
+                    android:layout_marginEnd="@dimen/meetScreenPadding"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="4dp"
+                    android:orientation="vertical"
+                    android:padding="10dp"
+                    android:background="@drawable/meet_panel"
+                    app:layout_scrollFlags="scroll|enterAlways|snap">
+                    <EditText
+                        android:id="@+id/meetSearch"
+                        style="@style/MeetInput"
+                        android:layout_width="match_parent"
+                        android:layout_height="@dimen/meetControlHeight"
+                        android:paddingTop="0dp"
+                        android:paddingBottom="0dp"
+                        android:drawableStart="@drawable/ic_meet_search"
+                        android:drawablePadding="10dp"
+                        android:hint="@string/meet_search_hint"
+                        android:inputType="text"
+                        android:imeOptions="actionSearch"
+                        android:maxLength="90"
+                        android:maxLines="1"
+                        android:importantForAutofill="no" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/meetKind"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:paddingStart="3dp"
+                            android:paddingEnd="3dp"
+                            android:background="@drawable/meet_segment"
+                            app:chipSpacingHorizontal="2dp"
+                            app:singleLine="true"
+                            app:singleSelection="true"
+                            app:selectionRequired="true"
+                            app:checkedChip="@+id/meetKindAll">
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/meetKindAll"
+                                style="@style/MeetSegmentChip"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/meet_kind_all" />
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/meetKindChat"
+                                style="@style/MeetSegmentChip"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/meet_kind_chat" />
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/meetKindPerson"
+                                style="@style/MeetSegmentChip"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/meet_kind_person" />
+                        </com.google.android.material.chip.ChipGroup>
+                        <Spinner
+                            android:id="@+id/meetSort"
+                            style="@style/MeetSpinner"
+                            android:layout_width="0dp"
+                            android:layout_height="@dimen/meetControlHeight"
+                            android:layout_weight="1"
+                            android:layout_marginStart="8dp"
+                            android:entries="@array/meet_sort" />
+                    </LinearLayout>
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:scrollbars="none"
+                        android:overScrollMode="never">
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/meetFilterTags"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:chipSpacingHorizontal="6dp"
+                            app:singleLine="true" />
+                    </HorizontalScrollView>
+                </LinearLayout>
+            </com.google.android.material.appbar.AppBarLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:layout_behavior="@string/appbar_scrolling_view_behavior">
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/meetList"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="@dimen/meetListBottom" />
+
+                <ProgressBar
+                    android:id="@+id/meetProgress"
+                    style="@style/Widget.AppCompat.ProgressBar"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_gravity="center"
+                    android:indeterminateTint="@color/accent1"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/meetState"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:orientation="vertical"
+                    android:gravity="center_horizontal"
+                    android:paddingStart="32dp"
+                    android:paddingEnd="32dp"
+                    android:paddingTop="24dp"
+                    android:paddingBottom="24dp"
+                    android:visibility="gone">
+                    <TextView
+                        android:id="@+id/meetStateTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:textColor="@color/meetText"
+                        android:textSize="@dimen/meetTitleText"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/meetStateText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center"
+                        android:lineSpacingMultiplier="1.2"
+                        android:textColor="@color/meetMuted"
+                        android:textSize="@dimen/meetBodyText" />
+                    <Button
+                        android:id="@+id/meetStateBtn"
+                        style="@style/MeetButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="18dp"
+                        android:minWidth="160dp"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </FrameLayout>
+        </androidx.coordinatorlayout.widget.CoordinatorLayout>
+
+        <ScrollView
+            android:id="@+id/meetAge"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:visibility="gone">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="16dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="24dp"
+                    android:background="@drawable/meet_panel_solid">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/meet_age_title"
+                        android:textColor="@color/meetText"
+                        android:textSize="@dimen/meetHeadText"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/meetAgeText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:lineSpacingMultiplier="1.25"
+                        android:text="@string/meet_age_text"
+                        android:textColor="@color/meetText2"
+                        android:textSize="@dimen/meetBodyText" />
+                    <TextView
+                        style="@style/MeetLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="18dp"
+                        android:labelFor="@id/meetAgeDate"
+                        android:text="@string/meet_age_label" />
+                    <Button
+                        android:id="@+id/meetAgeDate"
+                        style="@style/MeetButton.Secondary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="start|center_vertical"
+                        android:paddingStart="14dp"
+                        android:textStyle="normal"
+                        android:text="@string/meet_age_select" />
+                    <TextView
+                        android:id="@+id/meetAgeError"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:textColor="@color/meetError"
+                        android:textSize="@dimen/meetSmallText"
+                        android:accessibilityLiveRegion="polite"
+                        android:visibility="gone" />
+                    <Button
+                        android:id="@+id/meetAgeConfirm"
+                        style="@style/MeetButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="@dimen/meetMainBtnHeight"
+                        android:layout_marginTop="18dp"
+                        android:text="@string/meet_age_confirm" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <!--Показывает экран после hcmeet.config, только взрослым-->
+        <Button
+            android:id="@+id/meetPublishBtn"
+            style="@style/MeetButton.Fab"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/meetMainBtnHeight"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="16dp"
+            android:text="@string/meet_publish"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <include layout="@layout/hal_tabbar"/>
+</LinearLayout>

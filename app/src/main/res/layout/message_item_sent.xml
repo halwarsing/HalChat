@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--Своё сообщение. В HalChat оно слева, аватар слева, как leftMessage на вебе-->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -6,51 +7,58 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
     <LinearLayout
+        android:id="@+id/dateBlock"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:id="@+id/dateBlock"
         android:layout_gravity="center"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="6dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
+        android:background="@drawable/hal_pill"
         android:visibility="gone">
         <TextView
+            android:id="@+id/dateText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:id="@+id/dateText"
-            android:textSize="@dimen/standardText"
-            android:text="01.01.1001">
-        </TextView>
+            android:fontFamily="@font/manrope_bold"
+            android:textColor="@color/halText2"
+            android:textSize="@dimen/halSmallText"
+            android:text="01.01.1001"/>
     </LinearLayout>
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:gravity="start"
-        android:padding="8dp"
-        android:layout_marginStart="10sp"
-        android:layout_marginEnd="30sp">
-        <androidx.cardview.widget.CardView
-            android:id="@+id/iconDiv"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginEnd="10dp"
-            app:cardCornerRadius="20dp"
-            android:layout_weight="0">
-            <ImageView
-                android:id='@+id/icon'
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:scaleType="centerCrop"
-                android:src="@drawable/testicon" />
-        </androidx.cardview.widget.CardView>
-
+        android:gravity="start|bottom"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:paddingStart="2dp"
+        android:layout_marginEnd="48dp">
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/icon"
+            android:layout_width="@dimen/halAvatarMsg"
+            android:layout_height="@dimen/halAvatarMsg"
+            android:layout_marginEnd="8dp"
+            android:scaleType="centerCrop"
+            android:importantForAccessibility="no"
+            android:src="@drawable/testicon"
+            app:shapeAppearanceOverlay="@style/HalAvatarShape.Round"/>
         <LinearLayout
+            android:id="@+id/messageLL"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="@drawable/round_message_background"
-            android:padding="8sp"
             android:gravity="start"
-            android:id="@+id/messageLL">
-            <include android:id="@+id/messageDiv"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="6dp"
+            android:background="@drawable/hal_bubble_out">
+            <include
+                android:id="@+id/messageDiv"
                 layout="@layout/message_item"/>
         </LinearLayout>
     </LinearLayout>

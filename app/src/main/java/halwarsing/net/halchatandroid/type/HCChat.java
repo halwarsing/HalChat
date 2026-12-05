@@ -6,6 +6,14 @@ public class HCChat {
     public String id,name,icon,password,description;
     public int publicType,chatType;
     public boolean fromMe,isAllowMessages,isDelete,isAllowComments;
+    public long lastSeen=0;
+    public boolean isAI=false;
+    /* notifyMode - уведомления чата (только на устройстве)
+    0 - обычные
+    1 - без звука
+    2 - выключены
+    */
+    public int notifyMode=0;
     public HCChat(long uid,long chatUID,long created,int publicType,int chatType,String id,String name,String icon,String password,boolean fromMe,boolean isAllowMessages,boolean isDelete,boolean isAllowComments,String description) {
         this.uid=uid;
         this.chatUID=chatUID;

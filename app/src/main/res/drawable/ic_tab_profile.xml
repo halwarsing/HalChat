@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Вкладка «Профиль»: синий человек, как people.png на вебе-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="26dp"
+    android:height="26dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12,3A4.5,4.5 0,1 1,12 12A4.5,4.5 0,1 1,12 3Z"
+        android:fillColor="@color/accientBackground"/>
+    <path
+        android:pathData="M3,21C3,16.6 7,14 12,14C17,14 21,16.6 21,21Z"
+        android:fillColor="@color/accientBackground"/>
+</vector>

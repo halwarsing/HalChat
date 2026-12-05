@@ -1,79 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--Меню чата «⋮»: участники, настройки, уведомления чата, выйти (красным, последним)-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
+    android:minWidth="230dp"
     android:orientation="vertical"
+    android:padding="6dp"
     android:background="@drawable/menu_background">
 
     <LinearLayout
         android:id="@+id/menuChatUsers"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="8dp"
-        android:gravity="center_vertical"
-        android:clickable="true"
-        android:focusable="true">
-
+        style="@style/HalMenuRow">
         <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:src="@drawable/ic_add_people"
-            android:contentDescription="@string/desc_settings" />
-
+            style="@style/HalMenuIcon"
+            android:src="@drawable/ic_add_people"/>
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/users_chat_menu"
-            android:layout_marginStart="2dp"
-            android:textSize="16sp" />
+            style="@style/HalMenuText"
+            android:text="@string/users_chat_menu"/>
     </LinearLayout>
 
     <LinearLayout
         android:id="@+id/menuChatSettings"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="8dp"
-        android:gravity="center_vertical"
-        android:clickable="true"
-        android:focusable="true">
-
+        style="@style/HalMenuRow">
         <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:src="@drawable/ic_settings"
-            android:contentDescription="@string/desc_settings" />
-
+            style="@style/HalMenuIcon"
+            android:src="@drawable/ic_settings"/>
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_chat_menu"
-            android:layout_marginStart="2dp"
-            android:textSize="16sp" />
+            style="@style/HalMenuText"
+            android:text="@string/settings_chat_menu"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/menuChatNotify"
+        style="@style/HalMenuRow">
+        <ImageView
+            style="@style/HalMenuIcon"
+            android:src="@drawable/ic_notification"/>
+        <TextView
+            style="@style/HalMenuText"
+            android:text="@string/hal_notifications"/>
     </LinearLayout>
 
     <LinearLayout
         android:id="@+id/menuExitChat"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="8dp"
-        android:gravity="center_vertical"
-        android:clickable="true"
-        android:focusable="true">
-
+        style="@style/HalMenuRow">
         <ImageView
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:src="@drawable/ic_exit"
-            android:contentDescription="@string/desc_exit_chat" />
-
+            style="@style/HalMenuIcon"
+            android:padding="11dp"
+            android:src="@drawable/ic_exit"/>
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/exit_chat_menu"
-            android:layout_marginStart="6dp"
-            android:textSize="16sp" />
+            style="@style/HalMenuText"
+            android:textColor="@color/halDanger"
+            android:text="@string/exit_chat_menu"/>
     </LinearLayout>
 </LinearLayout>

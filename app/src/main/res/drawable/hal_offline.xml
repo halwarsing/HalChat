@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Плашка «Нет связи»-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/halWarnBg"/>
+    <stroke android:width="1dp" android:color="@color/halWarnStroke"/>
+    <corners android:radius="@dimen/halRadiusTile"/>
+</shape>

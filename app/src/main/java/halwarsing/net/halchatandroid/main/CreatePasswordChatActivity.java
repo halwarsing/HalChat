@@ -1,6 +1,5 @@
 package halwarsing.net.halchatandroid.main;
 
-import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.activity.EdgeToEdge;
@@ -89,7 +88,7 @@ public class CreatePasswordChatActivity extends AppCompatActivity {
                 postData.put("type",typeChat);
                 postData.put("publicType",publicChat);
                 postData.put("description","");
-                hc.chatWS.apiReq("createChat",postData).thenAccept(res->{
+                hc.hcapi.apiReq("createChat",postData).thenAccept(res->{
                     try {
                         if(res.getInt("errorCode")==0) {
                             Log.d(TAG,"Successful create chat");
@@ -98,9 +97,7 @@ public class CreatePasswordChatActivity extends AppCompatActivity {
 
                             hc.chatGroupChats.addChat(chatId,p).thenAccept(n->{
                                 hc.db.execSQL("UPDATE `groupChats` SET `password`=? WHERE `chatUID`=?", new String[]{p, String.valueOf(chatId)});
-                                Intent intent=new Intent(this,ChatActivity.class);
-                                intent.putExtra("uid",chatId);
-                                startActivity(intent);
+                                runOnUiThread(()->ChatActivity.openOverChatList(this,chatId));
                             });
                         } else {
                             runOnUiThread(()->{Toast.makeText(CreatePasswordChatActivity.this,"Ошибка: чат не создан",Toast.LENGTH_SHORT).show();button.setEnabled(true);});
@@ -110,6 +107,11 @@ public class CreatePasswordChatActivity extends AppCompatActivity {
                         runOnUiThread(()->button.setEnabled(true));
                         Log.e(TAG,"createChat",e);
                     }
+                }).exceptionally(error->{
+                    //Нет сети или сервер не ответил: кнопку возвращаем, чтобы можно было повторить
+                    Log.e(TAG,"createChat",error);
+                    runOnUiThread(()->{Toast.makeText(CreatePasswordChatActivity.this,"Нет связи с сервером, чат не создан",Toast.LENGTH_SHORT).show();button.setEnabled(true);});
+                    return null;
                 });
             } catch (JSONException e) {
                 runOnUiThread(()->button.setEnabled(true));

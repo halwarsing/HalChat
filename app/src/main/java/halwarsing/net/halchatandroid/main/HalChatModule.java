@@ -1,7 +1,5 @@
 package halwarsing.net.halchatandroid.main;
 
-import android.app.AlertDialog;
-import android.content.DialogInterface;
 import android.util.Log;
 
 import org.json.JSONException;
@@ -12,7 +10,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import halwarsing.net.halchatandroid.R;
 import halwarsing.net.halchatandroid.halsm.HalSMExecutable;
 import halwarsing.net.halchatandroid.halsm.HalSMNative;
 import halwarsing.net.halchatandroid.type.HCMessage;
@@ -148,33 +145,29 @@ public class HalChatModule {
         if(nargs==null) {return HalChatPlugins.Main.hsme.falseVar;}
 
         long userId=(long)nargs.get("userId");
+        HalChatPlugins plugins=HalChatPlugins.Main;
 
         if(userId>0) {
-            HalChatPlugins.Main.hc.hnUsers.getUserByUserId(userId).thenAccept(user->{
-                if(user!=null) {
-                    new AlertDialog.Builder(HalChatPlugins.Main.context)
-                            .setTitle("HalChatPlugins")
-                            .setMessage("Плагин хочет пригласить пользователя ~"+user.nickname+" в чат, вы разрешаете?")
-                            .setPositiveButton(R.string.hdw_yes, (dialogInterface, i) -> {
-                                try {
-                                    JSONObject apiargs=new JSONObject();
-                                    apiargs.put("userId",userId);
-                                    apiargs.put("chatId",HalChatPlugins.Main.chatId);
-                                    HalChatPlugins.Main.hc.hnapi.apiReq("inviteUserRSA",apiargs).thenAccept(data->{
-                                        if(data.optLong("errorCode",-1)==0) {
-                                            Log.e(TAG,"Пользователь успешно приглашён в чат");
-                                        }
-                                    });
-                                } catch (JSONException e) {
-                                    Log.e(TAG,"Error json in inviteUser HCModule: ",e);
-                                }
-                            })
-                            .setNegativeButton(R.string.hdw_no,null).show();
-                }
+            plugins.hc.hnUsers.getUserByUserId(userId).thenAccept(user->{
+                if(user==null)return;
+                plugins.pluginsInterface.askInviteUser(user.nickname,()->{
+                    try {
+                        JSONObject apiargs=new JSONObject();
+                        apiargs.put("userId",userId);
+                        apiargs.put("chatId",plugins.chatId);
+                        plugins.hc.hnapi.apiReq("inviteUserRSA",apiargs).thenAccept(data->{
+                            if(data.optLong("errorCode",-1)==0) {
+                                Log.e(TAG,"Пользователь успешно приглашён в чат");
+                            }
+                        });
+                    } catch (JSONException e) {
+                        Log.e(TAG,"Error json in inviteUser HCModule: ",e);
+                    }
+                });
             });
         }
 
-        return HalChatPlugins.Main.hsme.nullVar;
+        return plugins.hsme.nullVar;
     }
 
     private static long setCustomIcon(long hsmc, long args, long vars) {

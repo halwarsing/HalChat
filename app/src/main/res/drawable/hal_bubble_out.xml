@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Своё сообщение (в HalChat слева), последнее в серии: обводка-градиент 1dp (нижний слой) и заливка поверх, «хвостик» снизу слева, к аватару-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <gradient
+                android:angle="315"
+                android:startColor="@color/halOutLine1"
+                android:endColor="@color/halOutLine2"/>
+            <corners
+                android:topLeftRadius="@dimen/halRadiusBubble"
+                android:topRightRadius="@dimen/halRadiusBubble"
+                android:bottomLeftRadius="@dimen/halRadiusTail"
+                android:bottomRightRadius="@dimen/halRadiusBubble"/>
+        </shape>
+    </item>
+    <item
+        android:left="1dp"
+        android:top="1dp"
+        android:right="1dp"
+        android:bottom="1dp">
+        <shape>
+            <solid android:color="@color/halBubbleOut"/>
+            <corners
+                android:topLeftRadius="17dp"
+                android:topRightRadius="17dp"
+                android:bottomLeftRadius="5dp"
+                android:bottomRightRadius="17dp"/>
+        </shape>
+    </item>
+</layer-list>

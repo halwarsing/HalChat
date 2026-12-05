@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Чаты HalChat в верхнем ряду меню «Поделиться» (Direct Share). Категория совпадает с HalShareShortcuts.CATEGORY_SHARE -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <share-target android:targetClass="halwarsing.net.halchatandroid.main.ShareReceiverActivity">
+        <data android:mimeType="text/plain" />
+        <data android:mimeType="image/*" />
+        <data android:mimeType="video/*" />
+        <data android:mimeType="application/*" />
+        <data android:mimeType="*/*" />
+        <category android:name="halwarsing.net.halchatandroid.category.SHARE_TARGET" />
+    </share-target>
+</shortcuts>

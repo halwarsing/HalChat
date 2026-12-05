@@ -2,7 +2,6 @@ package halwarsing.net.halchatandroid.main;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.graphics.Rect;
 import android.text.method.LinkMovementMethod;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -14,6 +13,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.core.text.HtmlCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -38,6 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import halwarsing.net.halchatandroid.R;
 import halwarsing.net.halchatandroid.type.HCMessage;
 import halwarsing.net.halchatandroid.type.MessageReaction;
+import halwarsing.net.halchatandroid.type.Pixel;
 import halwarsing.net.halchatandroid.views.RecordedAudioView;
 import halwarsing.net.halchatandroid.views.WaveformView;
 
@@ -64,6 +65,12 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     private static final String PAYLOAD_REACTIONS="reactions";
     private static final String PAYLOAD_POLL="poll";
     private static final String PAYLOAD_READ="read";
+    private static final String PAYLOAD_SERIES="series";
+
+    //Series: подряд сообщения одного автора, 300 - 5 минут между соседними
+    private static final long SERIES_GAP=300;
+    private static final int[] NICK_COLORS={R.color.halNick0,R.color.halNick1,R.color.halNick2,R.color.halNick3,
+            R.color.halNick4,R.color.halNick5,R.color.halNick6,R.color.halNick7};
 
     //Sort system
     private final Set<Long> seenIds = new HashSet<>();
@@ -113,8 +120,8 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
         messageList.add(pos, msg);
         notifyItemInserted(pos);
-
-        // обновляем границы
+        notifySeries(pos-1);
+        notifySeries(pos+1);
     }
 
     public void addMessagesBatch(List<HCMessage> messages) {
@@ -286,6 +293,7 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         long bindingVersion=++msgv.bindingVersion;
         msgv.avatar.setImageResource(R.drawable.ic_add_people);
         bindReadStatus(msgv,message);
+        bindSeries(msgv,position);
 
         msgv.pollVariantsDiv.setVisibility(View.GONE);
 
@@ -440,20 +448,20 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                         msgv.recordMicDiv.addView(recordMicDiv);
                         msgv.recordMicDiv.setVisibility(View.VISIBLE);
 
-                        Rect visibleRect = new Rect();
-                        waveformView.getLocalVisibleRect(visibleRect);
-                        int visibleWidth = visibleRect.width();
-                        int samplesCount=(visibleWidth - WaveformView.SPACE_BETWEEN) / (WaveformView.RECT_WIDTH + WaveformView.SPACE_BETWEEN);
+                        // Ширина волны известна только после разметки: сразу после addView она 0, и столбиков не было
+                        waveformView.post(()->{
+                            int samplesCount=(waveformView.getWidth() - WaveformView.SPACE_BETWEEN) / (WaveformView.RECT_WIDTH + WaveformView.SPACE_BETWEEN);
 
-                        TaskExecutorManager.getInstance().submitAudio("recordMic:"+message.recordMic,()->{
-                            recordMicDiv.setAudio(chatActivity,filePathAudio);
-                            int[] waveform=waveformView.generateWaveformFromAudioFile(filePathAudio, samplesCount);
-                            chatActivity.runOnUiThread(() -> {
-                                if(isCurrentBinding(msgv,message,bindingVersion)) {
-                                    waveformView.setWaveformData(waveform);
-                                }
+                            TaskExecutorManager.getInstance().submitAudio("recordMic:"+message.recordMic,()->{
+                                recordMicDiv.setAudio(chatActivity,filePathAudio);
+                                int[] waveform=waveformView.generateWaveformFromAudioFile(filePathAudio, samplesCount);
+                                chatActivity.runOnUiThread(() -> {
+                                    if(isCurrentBinding(msgv,message,bindingVersion)) {
+                                        waveformView.setWaveformData(waveform);
+                                    }
+                                });
+                                return null;
                             });
-                            return null;
                         });
                     });
                 }).exceptionally(error -> {
@@ -473,10 +481,11 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 msgv.commentsDiv.addView(commentsText);
             }
 
-            if(message.pixelId>0) {
+            Pixel pixel=message.pixelId>0?hc.EPSystem.getPixelById(message.pixelId):null;
+            if(pixel!=null) {
                 msgv.messageText.setVisibility(View.GONE);
 
-                hc.hd.getFileById(hc.EPSystem.getPixelById(message.pixelId).image).thenAccept(file->{
+                hc.hd.getFileById(pixel.image).thenAccept(file->{
                     chatActivity.runOnUiThread(() -> {
                         if(isCurrentBinding(msgv,message,bindingVersion)) {
                             msgv.pixelDiv.setVisibility(View.VISIBLE);
@@ -699,6 +708,10 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             bindReadStatus(messageHolder,message);
             return;
         }
+        if(payloads.contains(PAYLOAD_SERIES) && holder instanceof MessageViewHolder) {
+            bindSeries((MessageViewHolder)holder,position);
+            return;
+        }
         super.onBindViewHolder(holder,position,payloads);
     }
 
@@ -766,9 +779,7 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         for(int i=0;i<messageList.size();i++) {
             long mid=messageList.get(i).msgId;
             if(msgId==mid) {
-                HCMessage removed=messageList.remove(i);
-                seenIds.remove(removed.getMsgUID());
-                notifyItemRemoved(i);
+                removeMessageAt(i);
                 return;
             }
         }
@@ -807,6 +818,45 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 : View.GONE);
     }
 
+    /**
+     * Серии: фон пузыря с хвостиком и аватар только у последнего сообщения серии, ник только у первого
+     *
+     * @param holder Сообщение
+     * @param position Позиция в списке
+     * @return void
+     */
+    private void bindSeries(MessageViewHolder holder,int position) {
+        boolean first=!isSameSeries(position-1,position);
+        boolean last=!isSameSeries(position,position+1);
+        boolean sent=getItemViewType(position)==TYPE_SENT;
+        holder.messageLL.setBackgroundResource(sent
+                ? (last?R.drawable.hal_bubble_out:R.drawable.hal_bubble_out_mid)
+                : (last?R.drawable.hal_bubble_in:R.drawable.hal_bubble_in_mid));
+        holder.avatar.setVisibility(last?View.VISIBLE:View.INVISIBLE);
+        holder.nickname.setVisibility(first?View.VISIBLE:View.GONE);
+        long fromId=messageList.get(position).fromId;
+        holder.nickname.setTextColor(ContextCompat.getColor(context,NICK_COLORS[(int)(Math.abs(fromId)%NICK_COLORS.length)]));
+    }
+
+    /**
+     * Одна ли серия у двух соседних сообщений: тот же автор и вид, один день, меньше SERIES_GAP между ними
+     *
+     * @param older Позиция более раннего сообщения
+     * @param newer Позиция следующего за ним
+     * @return true - одна серия
+     */
+    private boolean isSameSeries(int older,int newer) {
+        if(older<0||newer>=messageList.size())return false;
+        int type=getItemViewType(older);
+        if((type!=TYPE_SENT&&type!=TYPE_RECEIVED)||type!=getItemViewType(newer))return false;
+        HCMessage a=messageList.get(older),b=messageList.get(newer);
+        return a.fromId==b.fromId&&Math.abs(b.time-a.time)<SERIES_GAP&&a.time/86400==b.time/86400;
+    }
+
+    private void notifySeries(int position) {
+        if(position>=0&&position<messageList.size())notifyItemChanged(position,PAYLOAD_SERIES);
+    }
+
     protected void addDeliveredMessage(HCMessage deliveredMessage) {
         int pendingPosition=findPendingMessage(deliveredMessage);
         if(pendingPosition!=-1)removeMessageAt(pendingPosition);
@@ -837,6 +887,8 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         HCMessage removed=messageList.remove(position);
         seenIds.remove(removed.getMsgUID());
         notifyItemRemoved(position);
+        notifySeries(position-1);
+        notifySeries(position);
     }
 
     private static boolean isPendingMessage(HCMessage message) {

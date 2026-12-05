@@ -1,0 +1,31 @@
+<!--Прототип: сумка HalNetMarket в цветах ic_robot, перерисует android-designer-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="49dp"
+    android:height="49dp"
+    android:viewportWidth="49"
+    android:viewportHeight="49">
+    <path
+        android:pathData="M9.5,15.5H39.5L37.5,44.5C37.4,46.2 36,47.5 34.3,47.5H14.7C13,47.5 11.6,46.2 11.5,44.5Z"
+        android:strokeWidth="1"
+        android:fillColor="#ffffff"
+        android:strokeColor="#414141"
+        android:strokeLineJoin="round"/>
+    <path
+        android:pathData="M17.5,21.5V12.5C17.5,8.6 20.6,5.5 24.5,5.5C28.4,5.5 31.5,8.6 31.5,12.5V21.5"
+        android:strokeWidth="2.2"
+        android:fillColor="#00000000"
+        android:strokeColor="#414141"
+        android:strokeLineCap="round"/>
+    <path
+        android:pathData="M17.5,23.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0"
+        android:fillColor="#4A90E2"/>
+    <path
+        android:pathData="M31.5,23.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0"
+        android:fillColor="#4A90E2"/>
+    <path
+        android:pathData="M18.5,34.5C20,37.5 22,38.5 24.5,38.5C27,38.5 29,37.5 30.5,34.5"
+        android:strokeWidth="2"
+        android:fillColor="#00000000"
+        android:strokeColor="#414141"
+        android:strokeLineCap="round"/>
+</vector>

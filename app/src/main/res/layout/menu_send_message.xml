@@ -1,33 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--Меню «+» в поле ввода: файл, эмодзи, опрос-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:orientation="vertical"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
+    android:orientation="vertical"
     android:background="@drawable/popup_background"
-    android:padding='8dp'>
+    android:padding="6dp">
 
     <ImageButton
         android:id="@+id/btn_attach_file"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:src="@drawable/ic_attach_file"
-        android:scaleType="fitCenter"
-        android:background="?attr/selectableItemBackgroundBorderless"/>
+        style="@style/HalIconButton"
+        android:padding="11dp"
+        android:contentDescription="@string/hal_attach_files"
+        android:src="@drawable/ic_attach_file"/>
 
     <ImageButton
         android:id="@+id/btn_select_emoji"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:src="@drawable/ic_emojis"
-        android:scaleType="fitCenter"
-        android:background="?attr/selectableItemBackgroundBorderless"/>
+        style="@style/HalIconButton"
+        android:layout_marginTop="4dp"
+        android:padding="11dp"
+        android:contentDescription="@string/emojis"
+        android:src="@drawable/ic_emojis"/>
 
     <ImageButton
         android:id="@+id/btn_poll"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:src="@drawable/ic_poll"
-        android:scaleType="fitCenter"
-        android:background="?attr/selectableItemBackgroundBorderless"/>
-
+        style="@style/HalIconButton"
+        android:layout_marginTop="4dp"
+        android:padding="11dp"
+        android:contentDescription="@string/hal_attach_poll"
+        android:src="@drawable/ic_poll"/>
 </LinearLayout>

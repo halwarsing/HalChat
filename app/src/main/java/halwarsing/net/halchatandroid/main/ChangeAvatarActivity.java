@@ -48,6 +48,7 @@ import halwarsing.net.halchatandroid.views.ZoomableImageView;
 public class ChangeAvatarActivity extends AppCompatActivity {
     private HCChat chat;
     private long chatId;
+    private boolean isProfile;
     private HalChat hc;
     private Button saveBtn,selectBtn;
     private Slider sliderZoom;
@@ -82,8 +83,14 @@ public class ChangeAvatarActivity extends AppCompatActivity {
 
         //Variables
         chatId=getIntent().getLongExtra("uid",-1);
+        //Без uid чата - аватар своего профиля HalNet
+        isProfile=chatId==-1;
         buttonBack=findViewById(R.id.toolbar_back);
-        chat=hc.chatGroupChats.getChatInfo(chatId);
+        chat=isProfile?null:hc.chatGroupChats.getChatInfo(chatId);
+        if(!isProfile&&chat==null) {
+            finish();
+            return;
+        }
         saveBtn=findViewById(R.id.buttonSaveAvatar);
         selectBtn=findViewById(R.id.buttonSelectImage);
         sliderZoom=findViewById(R.id.sliderZoomAvatar);
@@ -100,10 +107,15 @@ public class ChangeAvatarActivity extends AppCompatActivity {
         iconDiv.getLayoutParams().height=windowWidth-100;
         iconDiv.setRadius(windowWidth-100);
 
-        hc.hd.getFileById(chat.icon).thenAccept(file->{
-            origAvatar=BitmapFactory.decodeFile(file.getAbsolutePath());
-            curAvatar=origAvatar;
-            icon.setImageBitmap(origAvatar);
+        hc.hd.getFileById(isProfile?hc.icon:chat.icon).thenAccept(file->{
+            if(file==null)return;
+            Bitmap avatar=BitmapFactory.decodeFile(file.getAbsolutePath());
+            runOnUiThread(()->{
+                if(isFinishing()||isDestroyed())return;
+                origAvatar=avatar;
+                curAvatar=avatar;
+                icon.setImageBitmap(avatar);
+            });
         });
 
 
@@ -146,13 +158,18 @@ public class ChangeAvatarActivity extends AppCompatActivity {
 
         saveBtn.setOnClickListener((View v)->{
             curAvatar=icon.getTransformedBitmap();
-            File file=new File(hc.hd.directory,"chatIcon"+ chat.chatUID +".png");
+            File file=new File(hc.hd.directory,isProfile?"userIcon.png":"chatIcon"+ chat.chatUID +".png");
             String filePath=file.getAbsolutePath();
             try(FileOutputStream out=new FileOutputStream(filePath)) {
                 curAvatar.compress(Bitmap.CompressFormat.PNG, 100, out);
-                TaskExecutorManager.getInstance().submitUpload("changeIcon:chatId:"+chat.chatUID,()->{
-                    String id=hc.hd.uploadHDFileWithoutThread("system",1,1,file,"image/png",true);
-                    if(id!=null) {
+                TaskExecutorManager.getInstance().submitUpload(isProfile?"changeIcon:user":"changeIcon:chatId:"+chat.chatUID,()->{
+                    //publicType 3 - аватар профиля, как в changeIcon.js на HalNet
+                    String id=hc.hd.uploadHDFileWithoutThread("system",isProfile?3:1,1,file,"image/png",true);
+                    if(id==null) {
+                        toast("Не удалось загрузить фото, попробуйте ещё раз");
+                    } else if(isProfile) {
+                        changeProfileIcon(id);
+                    } else {
                         try {
                             HttpsURLConnection connection = HalChatFunctionsLib.getHTTPSRequest("https://halchat.halwarsing.net/api?req=changeIcon&chatId="+chat.chatUID+"&id="+id, hc.codeUser);
                             connection.connect();
@@ -190,6 +207,35 @@ public class ChangeAvatarActivity extends AppCompatActivity {
                 icon.setZoom(value);
             }
         });
+    }
+
+    /**
+     * Ставит загруженный файл аватаром профиля HalNet (changeIcon) и обновляет его на устройстве
+     *
+     * @param id ID файла в HalDrive (publicType 3, systemType 1)
+     * @return void
+     */
+    private void changeProfileIcon(String id) {
+        try {
+            JSONObject params=new JSONObject();
+            params.put("id",id);
+            JSONObject res=hc.hnapi.apiGet("changeIcon",params).get();
+            if(res.getInt("errorCode")==0) {
+                hc.icon=id;
+                hc.hnUsers.updateIcon(hc.idUser,id);
+                toast("Аватар обновлён");
+            } else {
+                Log.e(TAG,"Error change profile icon: "+res);
+                toast(res.optString("error","Не удалось сменить аватар"));
+            }
+        } catch (Exception e) {
+            Log.e(TAG,"changeProfileIcon",e);
+            toast("Нет связи с сервером, аватар не обновлён");
+        }
+    }
+
+    private void toast(String text) {
+        runOnUiThread(()->Toast.makeText(ChangeAvatarActivity.this,text,Toast.LENGTH_SHORT).show());
     }
 
     @Override

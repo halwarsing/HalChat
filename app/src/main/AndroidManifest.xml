@@ -31,7 +31,31 @@
         tools:targetApi="31">
         <activity
             android:name=".main.AIListActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:theme="@style/MeetTheme" />
+        <activity
+            android:name=".main.MarketActivity"
+            android:exported="false"
+            android:theme="@style/MeetTheme"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".main.MarketItemActivity"
+            android:exported="false"
+            android:theme="@style/MeetTheme" />
+        <activity
+            android:name=".main.MeetActivity"
+            android:exported="false"
+            android:theme="@style/MeetTheme"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".main.MeetDetailsActivity"
+            android:exported="false"
+            android:theme="@style/MeetTheme" />
+        <activity
+            android:name=".main.MeetEditorActivity"
+            android:exported="false"
+            android:theme="@style/MeetTheme"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".main.JoinChatByLinkActivity"
             android:exported="false" />
@@ -87,6 +111,9 @@
             android:name=".main.SettingsAppActivity"
             android:exported="false" />
         <activity
+            android:name=".main.ProfileActivity"
+            android:exported="false" />
+        <activity
             android:name=".main.ChangeAvatarActivity"
             android:exported="false" />
         <activity
@@ -116,7 +143,8 @@
             android:theme="@style/AppTheme" />
         <activity
             android:name=".main.AddChatActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".main.JoinChatActivity"
             android:exported="false" />
@@ -131,6 +159,9 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
 
@@ -157,6 +188,14 @@
         <service
             android:name=".main.WebSocketService"
             android:exported="false" />
+
+        <service
+            android:name=".main.HalPushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <receiver
             android:name=".main.WebSocketRestartReceiver"

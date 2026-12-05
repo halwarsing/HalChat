@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Вторая кнопка-«стекло» (cc-btn-ghost): «Придумать за меня»-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/halStroke2">
+    <item>
+        <selector>
+            <item android:state_enabled="false">
+                <shape>
+                    <solid android:color="@color/halTile"/>
+                    <stroke android:width="1dp" android:color="@color/halStroke"/>
+                    <corners android:radius="@dimen/halRadiusTile"/>
+                </shape>
+            </item>
+            <item>
+                <shape>
+                    <solid android:color="@color/halTile"/>
+                    <stroke android:width="1dp" android:color="@color/halStroke2"/>
+                    <corners android:radius="@dimen/halRadiusTile"/>
+                </shape>
+            </item>
+        </selector>
+    </item>
+</ripple>

@@ -38,11 +38,23 @@ public class HalNetUsers {
         return false;
     }
 
+    /**
+     * Меняет аватар пользователя в локальной БД
+     *
+     * @param userId ID пользователя HalNet
+     * @param icon ID файла аватара в HalDrive
+     * @return void
+     */
+    protected void updateIcon(long userId,String icon) {
+        db.execSQL("UPDATE `users` SET `icon`=? WHERE `id`=?",new String[]{icon,String.valueOf(userId)});
+        hd.addHalDriveFile(icon);
+    }
+
     protected HNUser loadUserWithoutThread(long userId) {
         try {
             JSONObject postData=new JSONObject();
             postData.put("userId",userId);
-            JSONObject res=hc.chatWS.apiReq("getInfoUser",postData).get();
+            JSONObject res=hc.hcapi.apiReq("getInfoUser",postData).get();
             try {
                 if(res.getInt("errorCode")==0) {
                     Log.e(TAG,"Successful load message");

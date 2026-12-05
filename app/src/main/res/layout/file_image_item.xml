@@ -33,6 +33,7 @@
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_gravity="center"
+            android:tint="@color/white"
             android:src="@drawable/ic_file_download"/>
     </FrameLayout>
 
