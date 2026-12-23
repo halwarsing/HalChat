@@ -13,7 +13,6 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.RadioButton;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -21,6 +20,7 @@ import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
@@ -29,6 +29,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.bumptech.glide.Glide;
+import com.google.android.material.imageview.ShapeableImageView;
 
 import org.json.JSONObject;
 
@@ -60,7 +61,7 @@ public class AddChatActivity extends AppCompatActivity {
     private EditText nameInput,descInput;
     private View typeGroup,typeChannel,visPublic,visPrivate,meetRow;
     private Switch meetSwitch;
-    private ImageView avatarView;
+    private ShapeableImageView avatarView;
     private TextView avatarHint;
     private Button createBtn,customBtn;
     private Uri avatarUri=null;
@@ -113,11 +114,12 @@ public class AddChatActivity extends AppCompatActivity {
         meetDesc.setText(HtmlCompat.fromHtml(getString(R.string.add_chat_meet_desc),HtmlCompat.FROM_HTML_MODE_LEGACY));
         meetDesc.setMovementMethod(LinkMovementMethod.getInstance());
 
-        //Photo
-        ActivityResultLauncher<String> pickPhoto=registerForActivityResult(new ActivityResultContracts.GetContent(),uri->{
+        //Photo: Photo Picker, без разрешений на память
+        ActivityResultLauncher<PickVisualMediaRequest> pickPhoto=registerForActivityResult(new ActivityResultContracts.PickVisualMedia(),uri->{
             if(uri!=null)setAvatar(uri);
         });
-        avatarView.setOnClickListener((View v)->pickPhoto.launch("image/*"));
+        avatarView.setOnClickListener((View v)->pickPhoto.launch(new PickVisualMediaRequest.Builder()
+                .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build()));
         if(savedInstanceState!=null&&savedInstanceState.getString("avatar")!=null) {
             setAvatar(Uri.parse(savedInstanceState.getString("avatar")));
         }
@@ -190,6 +192,8 @@ public class AddChatActivity extends AppCompatActivity {
 
     private void setAvatar(Uri uri) {
         avatarUri=uri;
+        //contentPadding, а не padding: от padding уменьшается и маска углов. setPadding - после поворота, когда отступ ещё не применён и ушёл бы в минус
+        avatarView.setContentPadding(0,0,0,0);
         avatarView.setPadding(0,0,0,0);
         Glide.with(this).load(uri).centerCrop().into(avatarView);
         avatarHint.setText(R.string.add_chat_avatar_hint_change);
@@ -226,7 +230,12 @@ public class AddChatActivity extends AppCompatActivity {
                 JSONObject args=new JSONObject();
                 if(icon!=null) {
                     //publicType 3 - фото публикации видно в HalChatMeet всем, 2 - только участникам (как на вебе)
-                    String iconId=uploadIcon(icon,isPublishMeet?3:2);
+                    File iconFile=makeIconFile(icon);
+                    if(iconFile!=null&&NetRoute.isUploadBlocked(iconFile.length())) {
+                        fail(getString(R.string.relay_upload_blocked));
+                        return null;
+                    }
+                    String iconId=iconFile==null?null:hc.hd.uploadHDFileWithoutThread("system",isPublishMeet?3:2,1,iconFile,"image/png",false);
                     if(iconId==null) {
                         fail("Не удалось загрузить фото чата. Попробуйте ещё раз или создайте чат без него.");
                         return null;
@@ -248,7 +257,7 @@ public class AddChatActivity extends AppCompatActivity {
                     }
                     long chatId=res.optLong("chatId");
                     hc.chatGroupChats.addChat(chatId,p).thenAccept(n->{
-                        hc.db.execSQL("UPDATE `groupChats` SET `password`=? WHERE `chatUID`=?",new String[]{p,String.valueOf(chatId)});
+                        hc.chatGroupChats.setPasswordChat(chatId,p);
                         if(isPublishMeet) {
                             publishMeet(chatId,p,description);
                         } else {
@@ -292,13 +301,12 @@ public class AddChatActivity extends AppCompatActivity {
     }
 
     /**
-     * Квадрат 512 из выбранного фото, загрузка в HalDrive как фото чата (systemType 1)
+     * Квадрат 512 из выбранного фото в PNG для загрузки в HalDrive как фото чата (systemType 1). Вызывать не из главного потока
      *
      * @param uri Выбранное фото
-     * @param publicType 2 - для участников, 3 - публичное (HalChatMeet)
-     * @return ID файла или null при ошибке
+     * @return Файл PNG или null при ошибке
      */
-    private String uploadIcon(Uri uri,int publicType) {
+    private File makeIconFile(Uri uri) {
         try {
             Bitmap bitmap=Glide.with(getApplicationContext()).asBitmap().load(uri).centerCrop().submit(ICON_SIZE,ICON_SIZE).get();
             // Своё имя на каждый чат: с replace одно имя перезаписало бы фото прошлого созданного чата
@@ -306,9 +314,9 @@ public class AddChatActivity extends AppCompatActivity {
             try(FileOutputStream out=new FileOutputStream(file)) {
                 bitmap.compress(Bitmap.CompressFormat.PNG,100,out);
             }
-            return hc.hd.uploadHDFileWithoutThread("system",publicType,1,file,"image/png",false);
+            return file;
         } catch (Exception e) {
-            Log.e(TAG,"uploadIcon",e);
+            Log.e(TAG,"makeIconFile",e);
             return null;
         }
     }

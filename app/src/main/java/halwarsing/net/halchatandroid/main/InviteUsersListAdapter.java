@@ -43,19 +43,16 @@ public class InviteUsersListAdapter extends RecyclerView.Adapter<InviteUsersList
         SearchUser user=usersList.get(position);
         holder.username.setText(user.user.nickname);
 
-        hc.hd.getFileById(user.user.icon).thenAccept(fileIcon->{
+        holder.icon.setTag(R.id.halDriveImage,user.user.icon);
+        hc.hd.getFileForView(user.user.icon).thenAccept(fileIcon->{
             new Handler(Looper.getMainLooper()).post(() -> {
-                if(!HalChatFunctionsLib.isAliveContext(invChatActivity))return;
+                if(!user.user.icon.equals(holder.icon.getTag(R.id.halDriveImage))||!HalChatFunctionsLib.isAliveContext(invChatActivity))return;
                 Glide.with(invChatActivity)
                         .load(fileIcon)
                         .override(150, 150)
                         .placeholder(R.drawable.ic_add_people)
                         .into(holder.icon);
             });
-        });
-
-        holder.itemView.setOnClickListener(v->{
-            invChatActivity.inviteUser(user.user);
         });
     }
 

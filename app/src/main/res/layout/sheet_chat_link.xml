@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--«Ссылка на чат» (HalBottomSheetDialog, invite.html 2.3). linkPswSwitch: вкл. — ссылка /join/<id>/<хэш>#<пароль>, linkPswDesc inv_psw_on;
+выкл. — без пароля, inv_psw_off; пароля на устройстве нет — Switch выключен и disabled, inv_psw_none.
+linkShort — только при вкл. и пока короткой нет: HalDialog inv_short_confirm (пароль будет на сервере) → createShortLink → ссылка в поле, тост inv_copied.
+Ссылка на звонок в пространстве — тот же лист: linkTitle inv_call_link_title, linkPswRow и linkShort gone-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/halEdgeWide"
+    android:paddingEnd="@dimen/halEdgeWide"
+    android:paddingTop="8dp"
+    android:paddingBottom="12dp">
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/hal_sheet_grip"/>
+    <TextView
+        android:id="@+id/linkTitle"
+        style="@style/HalTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:text="@string/inv_link_title"/>
+
+    <include
+        android:id="@+id/linkField"
+        layout="@layout/hal_link_field"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"/>
+
+    <!--Карточка с переключателем не выделяется (HalOption без selected)-->
+    <LinearLayout
+        android:id="@+id/linkPswRow"
+        style="@style/HalOption"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="0dp">
+        <ImageView
+            style="@style/HalOptionIcon"
+            android:src="@drawable/ic_key"/>
+        <LinearLayout style="@style/HalOptionText">
+            <TextView
+                style="@style/HalOptionTitle"
+                android:text="@string/inv_psw_in_link"/>
+            <TextView
+                android:id="@+id/linkPswDesc"
+                style="@style/HalOptionDesc"
+                android:text="@string/inv_psw_on"/>
+        </LinearLayout>
+        <Switch
+            android:id="@+id/linkPswSwitch"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/halTouch"
+            android:checked="true"
+            android:contentDescription="@string/inv_psw_in_link"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/linkShort"
+        style="@style/HalMenuRow"
+        android:layout_marginTop="6dp"
+        android:minHeight="60dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
+        <ImageView
+            style="@style/HalMenuIcon"
+            android:src="@drawable/ic_link"/>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="14dp"
+            android:orientation="vertical">
+            <TextView
+                style="@style/HalSheetItemTitle"
+                android:text="@string/inv_short"/>
+            <TextView
+                style="@style/HalSheetItemDesc"
+                android:text="@string/inv_short_desc"/>
+        </LinearLayout>
+        <TextView style="@style/HalChevron"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/linkQr"
+        style="@style/HalMenuRow"
+        android:minHeight="60dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
+        <ImageView
+            style="@style/HalMenuIcon"
+            android:src="@drawable/ic_qr"/>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="14dp"
+            android:orientation="vertical">
+            <TextView
+                style="@style/HalSheetItemTitle"
+                android:text="@string/inv_qr_row"/>
+            <TextView
+                style="@style/HalSheetItemDesc"
+                android:text="@string/inv_qr_row_desc"/>
+        </LinearLayout>
+        <TextView style="@style/HalChevron"/>
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/linkShare"
+        style="@style/HalMainButton"
+        android:layout_marginTop="10dp"
+        android:text="@string/inv_share"
+        app:icon="@drawable/ic_share"
+        app:iconGravity="textStart"
+        app:iconTint="@color/white"/>
+</LinearLayout>

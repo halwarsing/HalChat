@@ -12,8 +12,8 @@ android {
         applicationId = "halwarsing.net.halchatandroid"
         minSdk = 26
         targetSdk = 36
-        versionCode = 33
-        versionName = "1.0.6.1 (Meet & Market) *Fix big msg"
+        versionCode = 37
+        versionName = "1.0.7 (Universe is synchronized)"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -98,6 +98,11 @@ dependencies {
     implementation(libs.glide)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    implementation(libs.livekit.android)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.view)
+    implementation(libs.zxing.core)
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)

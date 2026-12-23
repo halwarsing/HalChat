@@ -61,19 +61,22 @@ public class CreatePrivateChatActivity extends AppCompatActivity {
         customBtn=findViewById(R.id.privateChatCustom);
 
         //Пока пользователь не загрузился - ID вместо ника
-        TextView question=findViewById(R.id.privateChatText);
-        question.setText(getString(R.string.private_chat_question,String.valueOf(toId)));
+        TextView nickname=findViewById(R.id.privateChatText);
+        nickname.setText(getString(R.string.call_user_id,toId));
         hc.hnUsers.getUserByUserId(toId).thenAccept(user->{
             if(user==null)return;
             runOnUiThread(()->{
                 if(!HalChatFunctionsLib.isAliveContext(this))return;
-                question.setText(getString(R.string.private_chat_question,user.nickname));
+                nickname.setText("~"+user.nickname);
                 HalChatFunctionsLib.setImageFromHalDrive(this,hc.hd,user.icon,(ImageView)findViewById(R.id.privateChatAvatar));
             });
         });
 
         startBtn.setOnClickListener((View v)->startPrivateChat(HalChatFunctionsLib.generateChatPassword()));
         customBtn.setOnClickListener((View v)->HalChatFunctionsLib.showChatPasswordDialog(this,R.string.private_chat_start,this::startPrivateChat));
+
+        //«Написать» в поиске: чат с авто-паролем сразу, без второго нажатия. При ошибке кнопки остаются для повтора
+        if(savedInstanceState==null&&getIntent().getBooleanExtra("autoStart",false))startPrivateChat(HalChatFunctionsLib.generateChatPassword());
     }
 
     /**
@@ -104,7 +107,7 @@ public class CreatePrivateChatActivity extends AppCompatActivity {
                             toast("Подождите, идёт загрузка чата...");
                             long chatId=res.getLong("chatUID");
                             hc.chatGroupChats.addChat(chatId,p).thenAccept(n->{
-                                hc.db.execSQL("UPDATE `groupChats` SET `password`=? WHERE `chatUID`=?", new String[]{p, String.valueOf(chatId)});
+                                hc.chatGroupChats.setPasswordChat(chatId,p);
                                 runOnUiThread(()->ChatActivity.openOverChatList(CreatePrivateChatActivity.this,chatId));
                             });
                         } else if(errorCode==4&&res.has("chatUID")) {

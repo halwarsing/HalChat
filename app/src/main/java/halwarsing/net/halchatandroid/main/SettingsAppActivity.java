@@ -1,9 +1,7 @@
 package halwarsing.net.halchatandroid.main;
 
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
-import android.os.Environment;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
@@ -15,12 +13,10 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
-import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import java.io.File;
 import java.util.Objects;
 
 import halwarsing.net.halchatandroid.R;
@@ -88,63 +84,8 @@ public class SettingsAppActivity extends AppCompatActivity {
             finish();
         });
 
-        userAgreementBtn.setOnClickListener((View v)->{
-            Toast.makeText(this,"Подождите, идёт загрузка...",Toast.LENGTH_SHORT).show();
-            hc.hd.getFileById(HalChat.ID_USER_AGREEMENT_DOC).thenAccept(file->{
-                File pdfFile=new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),file.getName().split("\\.")[0]+".pdf");
-
-                try {
-                    if(!pdfFile.exists()) {
-                        pdfFile.createNewFile();
-                    }
-                    HalChatFunctionsLib.copyFile(file,pdfFile);
-
-                    Uri contentUri = FileProvider.getUriForFile(
-                            this,
-                            getPackageName() + ".provider",
-                            pdfFile
-                    );
-
-                    runOnUiThread(() -> {
-                        Intent open = new Intent(Intent.ACTION_VIEW);
-                        open.setDataAndType(contentUri, "application/pdf");
-                        open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        startActivity(Intent.createChooser(open, "Открыть PDF"));
-                    });
-                } catch (Exception e) {
-                    Log.e(TAG,"Failed to copy file",e);
-                }
-            });
-        });
-
-        privacyBtn.setOnClickListener((View v)->{
-            Toast.makeText(this,"Подождите, идёт загрузка...",Toast.LENGTH_SHORT).show();
-            hc.hd.getFileById(HalChat.ID_PRIVACY_DOC).thenAccept(file->{
-                File pdfFile=new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),file.getName()+".pdf");
-
-                try {
-                    if(!pdfFile.exists()) {
-                        pdfFile.createNewFile();
-                    }
-                    HalChatFunctionsLib.copyFile(file,pdfFile);
-
-                    Uri contentUri = FileProvider.getUriForFile(
-                            this,
-                            getPackageName() + ".provider",
-                            pdfFile
-                    );
-
-                    runOnUiThread(() -> {
-                        Intent open = new Intent(Intent.ACTION_VIEW);
-                        open.setDataAndType(contentUri, "application/pdf");
-                        open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        startActivity(Intent.createChooser(open, "Открыть PDF"));
-                    });
-                } catch (Exception e) {
-                    Log.e(TAG,"Failed to copy file",e);
-                }
-            });
-        });
+        userAgreementBtn.setOnClickListener((View v)->HalChatFunctionsLib.openPdfFromHalDrive(this,hc.hd,HalChat.ID_USER_AGREEMENT_DOC,getString(R.string.settings_app_user_agreement)));
+        privacyBtn.setOnClickListener((View v)->HalChatFunctionsLib.openPdfFromHalDrive(this,hc.hd,HalChat.ID_PRIVACY_DOC,getString(R.string.settings_app_privacy)));
 
         //switches
         switchTRPSW.setOnCheckedChangeListener((CompoundButton buttonView, boolean isChecked)->{

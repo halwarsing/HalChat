@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Точка в полосе «Идёт звонок»-->
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:propertyName="alpha"
+    android:valueFrom="1"
+    android:valueTo="0.3"
+    android:duration="700"
+    android:repeatCount="infinite"
+    android:repeatMode="reverse"/>

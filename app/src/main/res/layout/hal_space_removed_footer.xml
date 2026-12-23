@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Вместо поля ввода, когда открытое пространство удалили: «В основной чат»-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/spaceRemovedFooter"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="@dimen/halEdgeWide"
+    android:paddingEnd="@dimen/halEdgeWide"
+    android:paddingTop="10dp"
+    android:paddingBottom="6dp"
+    android:background="@drawable/hal_footer_bg"
+    android:visibility="gone"
+    tools:visibility="visible">
+    <Button
+        android:id="@+id/spaceToMain"
+        style="@style/HalMainButton"
+        android:layout_height="@dimen/halTouch"
+        android:minHeight="@dimen/halTouch"
+        android:textSize="@dimen/halBodyText"
+        android:text="@string/space_to_main"
+        app:icon="@drawable/ic_space_main"
+        app:iconTint="@color/white"
+        app:iconGravity="textStart"
+        app:iconPadding="8dp"
+        app:iconSize="20dp"/>
+</FrameLayout>

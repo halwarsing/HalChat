@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Плитка 56 с градиентом в нижних панелях звонка (щит, микрофон)-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="315"
+        android:startColor="@color/accent1"
+        android:endColor="@color/accent2"/>
+    <corners android:radius="16dp"/>
+</shape>

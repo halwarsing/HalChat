@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Значок сервиса у аватара: запрос в друзья принят (service 0, typeReq 1)-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/halOnline"/>
+    <stroke android:width="2dp" android:color="@color/halPanelSolid"/>
+</shape>

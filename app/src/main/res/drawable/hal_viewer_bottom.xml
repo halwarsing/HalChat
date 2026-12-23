@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Затемнение низа плеера и просмотра фото (снизу вверх гаснет)-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="90"
+        android:startColor="@color/halViewerBar"
+        android:endColor="@color/transparent"/>
+</shape>

@@ -288,7 +288,12 @@ public class HalChatMeet {
     private CompletableFuture<Boolean> enterChat(long chatUid,String psw) {
         if(hc.chatGroupChats.hasPasswordChat(chatUid))return CompletableFuture.completedFuture(true);
         String hash=hc.hh.Str2Hash(psw,100,10);
-        if(hc.chatGroupChats.hasChatInDB(chatUid))return hc.chatGroupChats.enterChatWithoutThread(chatUid,psw,hash);
+        if(hc.chatGroupChats.hasChatInDB(chatUid)) {
+            return hc.chatGroupChats.enterChatWithoutThread(chatUid,psw,hash).exceptionally(error->{
+                Log.e(TAG,"enterChat",error);
+                return false;
+            });
+        }
         return hc.chatGroupChats.enterNewChatWithoutThread(chatUid,psw,hash);
     }
 

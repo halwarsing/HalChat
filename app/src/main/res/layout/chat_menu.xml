@@ -41,6 +41,19 @@
             android:text="@string/hal_notifications"/>
     </LinearLayout>
 
+    <!--Только в debug-сборке (ChatMenu): сверка истории с сервером-->
+    <LinearLayout
+        android:id="@+id/menuCheckHistory"
+        style="@style/HalMenuRow"
+        android:visibility="gone">
+        <ImageView
+            style="@style/HalMenuIcon"
+            android:src="@drawable/ic_settings"/>
+        <TextView
+            style="@style/HalMenuText"
+            android:text="@string/debug_check_history"/>
+    </LinearLayout>
+
     <LinearLayout
         android:id="@+id/menuExitChat"
         style="@style/HalMenuRow">

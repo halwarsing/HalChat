@@ -1,9 +1,9 @@
 package halwarsing.net.halchatandroid.main;
 
+import android.Manifest;
+import android.annotation.SuppressLint;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
-import android.os.Environment;
 import android.util.Log;
 import android.view.View;
 import android.widget.CompoundButton;
@@ -15,23 +15,29 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.FileProvider;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.res.ResourcesCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import java.io.File;
+import org.json.JSONArray;
 
 import halwarsing.net.halchatandroid.R;
 
 //Вкладка «Профиль»: аккаунт, оформление, настройки приложения, документы, выход
+@SuppressLint("InlinedApi")
 public class ProfileActivity extends AppCompatActivity {
     private static final String TAG="HCAPROFILE";
     //Порядок как THEME_SYSTEM, THEME_DARK, THEME_LIGHT в HalChatApp
     private static final int[] THEME_NAMES={R.string.hal_theme_system,R.string.hal_theme_dark,R.string.hal_theme_light};
     private HalChat hc;
     private TextView themeValue;
+    private TextView netModeValue;
     private ImageView avatar;
+    private final HalPermissions permissions=new HalPermissions(this);
+    //«сейчас включена» в строке сети меняется вместе с режимом
+    private final Runnable relayListener=()->runOnUiThread(this::updateNetMode);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -58,12 +64,21 @@ public class ProfileActivity extends AppCompatActivity {
         avatar=findViewById(R.id.profileAvatar);
         avatar.setOnClickListener((View v)->startActivity(new Intent(this,ChangeAvatarActivity.class)));
 
-        findViewById(R.id.profileSearch).setOnClickListener((View v)->startActivity(new Intent(this,SearchPeopleActivity.class)));
+        findViewById(R.id.profileMyQr).setOnClickListener((View v)->QrCardActivity.showMine(this));
+        findViewById(R.id.profileScan).setOnClickListener((View v)->startActivity(new Intent(this,ScannerActivity.class)));
+
+        findViewById(R.id.profileDevices).setOnClickListener((View v)->startActivity(new Intent(this,DevicesActivity.class)));
+
+        findViewById(R.id.profileSearch).setOnClickListener((View v)->startActivity(new Intent(this,SearchActivity.class)));
 
         //Theme
         themeValue=findViewById(R.id.profileThemeValue);
         themeValue.setText(THEME_NAMES[HalChatApp.getThemeMode(this)]);
         findViewById(R.id.profileTheme).setOnClickListener((View v)->showThemeDialog());
+
+        //Network
+        netModeValue=findViewById(R.id.profileNetModeValue);
+        findViewById(R.id.profileNetMode).setOnClickListener((View v)->RelayBanner.showModeDialog(this,this::updateNetMode));
 
         //Switches
         Switch notifySwitch=findViewById(R.id.profileNotifySwitch);
@@ -71,11 +86,18 @@ public class ProfileActivity extends AppCompatActivity {
         notifySwitch.setChecked(!hc.chatSettingsApp.getBoolean(HalChatSettingsApp.KEY_MUTE_NOTIFICATIONS));
         autoPswSwitch.setChecked(hc.chatSettingsApp.getBoolean(HalChatSettingsApp.KEY_TRANSFER_PASSWORDS));
         notifySwitch.setOnCheckedChangeListener((CompoundButton b,boolean isChecked)->hc.chatSettingsApp.setParameter(HalChatSettingsApp.KEY_MUTE_NOTIFICATIONS,!isChecked));
+        //Уведомления выключены в системе: нажатие включает их и здесь, и там
+        notifySwitch.setOnClickListener((View v)->{
+            if(HalPermissions.isAllowed(this,Manifest.permission.POST_NOTIFICATIONS))return;
+            notifySwitch.setChecked(true);
+            permissions.requestNotify();
+        });
+        findViewById(R.id.profilePermissions).setOnClickListener((View v)->startActivity(new Intent(this,PermissionsActivity.class)));
         autoPswSwitch.setOnCheckedChangeListener((CompoundButton b,boolean isChecked)->hc.chatSettingsApp.setParameter(HalChatSettingsApp.KEY_TRANSFER_PASSWORDS,isChecked));
 
         //Documents
-        findViewById(R.id.profileAgreement).setOnClickListener((View v)->openPdf(HalChat.ID_USER_AGREEMENT_DOC));
-        findViewById(R.id.profilePrivacy).setOnClickListener((View v)->openPdf(HalChat.ID_PRIVACY_DOC));
+        findViewById(R.id.profileAgreement).setOnClickListener((View v)->HalChatFunctionsLib.openPdfFromHalDrive(this,hc.hd,HalChat.ID_USER_AGREEMENT_DOC,getString(R.string.settings_app_user_agreement)));
+        findViewById(R.id.profilePrivacy).setOnClickListener((View v)->HalChatFunctionsLib.openPdfFromHalDrive(this,hc.hd,HalChat.ID_PRIVACY_DOC,getString(R.string.settings_app_privacy)));
 
         findViewById(R.id.profileExit).setOnClickListener((View v)->{
             hc.exitAccount(this,this);
@@ -92,7 +114,51 @@ public class ProfileActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         //После ChangeAvatarActivity аватар мог смениться
-        if(avatar!=null)HalChatFunctionsLib.setImageFromHalDrive(this,hc.hd,hc.icon,avatar);
+        if(avatar!=null) {
+            HalChatFunctionsLib.setImageFromHalDrive(this,hc.hd,hc.icon,avatar);
+            loadDevicesCount();
+            updatePermissions();
+        }
+        NetRoute.addListener(relayListener);
+        updateNetMode();
+    }
+
+    /**
+     * Подпись строки «Разрешения» - самое важное, чего нет. Микрофон и камера не проблема: их спросим, когда понадобятся
+     *
+     * @return void
+     */
+    private void updatePermissions() {
+        boolean isNotify=HalPermissions.isAllowed(this,Manifest.permission.POST_NOTIFICATIONS);
+        boolean isBg=HalPush.isAvailable(this)||HalPermissions.isBatteryAllowed(this)&&HalPermissions.isAlarmAllowed(this);
+        boolean isMedia=HalPermissions.isAllowed(this,Manifest.permission.RECORD_AUDIO)&&HalPermissions.isAllowed(this,Manifest.permission.CAMERA);
+        boolean isWarn=!isNotify||!isBg;
+        TextView value=findViewById(R.id.profilePermissionsValue);
+        value.setText(!isNotify?R.string.perm_profile_notify_off:!isBg?R.string.perm_profile_bg_off
+                :!HalPermissions.isFullscreenAllowed(this)?R.string.perm_profile_fullscreen_off
+                :isMedia?R.string.perm_profile_all:R.string.perm_profile_on_demand);
+        value.setTextColor(ContextCompat.getColor(this,isWarn?R.color.halWarn:R.color.halMuted));
+        value.setTypeface(ResourcesCompat.getFont(this,isWarn?R.font.manrope_bold:R.font.manrope));
+        findViewById(R.id.profileNotifyState).setVisibility(isNotify?View.GONE:View.VISIBLE);
+    }
+
+    //Без сети остаётся прошлая подпись
+    private void loadDevicesCount() {
+        hc.hnapi.apiReq("getSessions",null).thenAccept(res->runOnUiThread(()->{
+            JSONArray sessions=res.optJSONArray("sessions");
+            if(sessions==null||sessions.length()==0||!HalChatFunctionsLib.isAliveContext(this))return;
+            ((TextView)findViewById(R.id.profileDevicesValue)).setText(getResources().getQuantityString(R.plurals.dev_summary,sessions.length(),sessions.length()));
+        }));
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        NetRoute.removeListener(relayListener);
+    }
+
+    private void updateNetMode() {
+        if(netModeValue!=null)netModeValue.setText(RelayBanner.getModeText(this));
     }
 
     /**
@@ -112,33 +178,5 @@ public class ProfileActivity extends AppCompatActivity {
                 })
                 .setNegativeButton("Отмена",null)
                 .show();
-    }
-
-    /**
-     * Скачивает документ из HalDrive в «Загрузки» и открывает его как PDF
-     *
-     * @param fileId ID файла в HalDrive
-     * @return void
-     */
-    private void openPdf(String fileId) {
-        Toast.makeText(this,"Подождите, идёт загрузка...",Toast.LENGTH_SHORT).show();
-        hc.hd.getFileById(fileId).thenAccept(file->{
-            if(file==null)return;
-            File pdfFile=new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),file.getName().split("\\.")[0]+".pdf");
-            try {
-                if(!pdfFile.exists())pdfFile.createNewFile();
-                HalChatFunctionsLib.copyFile(file,pdfFile);
-                Uri contentUri=FileProvider.getUriForFile(this,getPackageName()+".provider",pdfFile);
-                runOnUiThread(()->{
-                    if(!HalChatFunctionsLib.isAliveContext(this))return;
-                    Intent open=new Intent(Intent.ACTION_VIEW);
-                    open.setDataAndType(contentUri,"application/pdf");
-                    open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    startActivity(Intent.createChooser(open,"Открыть PDF"));
-                });
-            } catch (Exception e) {
-                Log.e(TAG,"Failed to copy file",e);
-            }
-        });
     }
 }

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Карточка подсказки обучения (onboarding.html 3–4). Лежит в TourOverlayView (свой View поверх окна, не Dialog): он рисует halTourScrim с вырезом
+по форме элемента и обводкой halTourLine 2, стрелку 14 к вырезу и ставит карточку над или под элементом так, чтобы не закрыть вырез (поля 16 по бокам).
+tourStep «N из M», tourTitle, tourText (одна-две строки) или tourList — пункты item_tour_point (иконка 18 + текст), видно одно из двух.
+tourSkip — «Пропустить» (на последнем шаге invisible), tourNext — «Далее» / «Открыть» / «Понятно». Нажатие по вырезу — «Далее», вне — ничего,
+«назад» — «Пропустить»-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="6dp"
+    android:background="@drawable/hal_tour_tip"
+    android:elevation="8dp">
+    <TextView
+        android:id="@+id/tourStep"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/manrope_extrabold"
+        android:textSize="@dimen/halSmallText"
+        android:textColor="@color/halMuted"
+        tools:text="1 из 7"/>
+    <TextView
+        android:id="@+id/tourTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:fontFamily="@font/manrope_extrabold"
+        android:textSize="@dimen/halNameText"
+        android:textColor="@color/halText"
+        tools:text="@string/tour_search"/>
+    <TextView
+        android:id="@+id/tourText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="6dp"
+        android:textSize="@dimen/halSecondaryText"
+        android:textColor="@color/halText2"
+        android:lineSpacingMultiplier="1.15"
+        tools:text="@string/tour_search_desc"/>
+    <LinearLayout
+        android:id="@+id/tourList"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="6dp"
+        android:orientation="vertical"
+        android:visibility="gone"/>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <Button
+            android:id="@+id/tourSkip"
+            style="@style/HalLinkButton"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:minHeight="44dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:textSize="@dimen/halSecondaryText"
+            android:text="@string/tour_skip"/>
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1"/>
+        <Button
+            android:id="@+id/tourNext"
+            style="@style/HalNtfButton"
+            android:layout_marginTop="0dp"
+            android:layout_marginEnd="0dp"
+            android:text="@string/tour_next"/>
+    </LinearLayout>
+</LinearLayout>

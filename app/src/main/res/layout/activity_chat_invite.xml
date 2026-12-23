@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--«Пригласить в «Чат»» (InviteChatActivity переходит на эту разметку, старая activity_invite_chat удаляется; invite.html 2.1–2.5).
+Шапка 56: «назад» и inviteTitle (inv_to_chat с названием). Две плитки: inviteLinkTile → sheet_chat_link, inviteQrTile → activity_qr_card.
+inviteFind — поиск (свои группы фильтруются сразу, «Все пользователи HalNet» — через 350 мс), inviteChips — выбранные (item_invite_chip),
+inviteList — люди по группам Друзья / Подписчики / Ваши подписки / Все пользователи HalNet (item_search_label + item_invite_person).
+Не админ — inviteAdminOnly (hal_state: inv_admin_only) вместо поиска и списка. Низ — inviteSend «Пригласить (N)», виден при выбранных;
+отправка по одному — спиннер и inv_sending, в конце тост inv_sent (приглашённый входит сам, уведомление HalNet — запасной путь)-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/halHeader"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp">
+        <ImageButton
+            android:id="@+id/inviteBack"
+            style="@style/HalIconButton"
+            android:padding="13dp"
+            android:contentDescription="@string/hal_back"
+            android:src="@drawable/ic_back"/>
+        <TextView
+            android:id="@+id/inviteTitle"
+            style="@style/HalHeaderTitle"
+            tools:text="Пригласить в «Мемы»"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="4dp">
+        <Button
+            android:id="@+id/inviteLinkTile"
+            style="@style/HalTileAction"
+            android:layout_marginEnd="8dp"
+            android:text="@string/inv_tile_link"
+            app:icon="@drawable/hal_tile_link"/>
+        <Button
+            android:id="@+id/inviteQrTile"
+            style="@style/HalTileAction"
+            android:text="@string/inv_tile_qr"
+            app:icon="@drawable/hal_tile_qr"/>
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/inviteFindBox"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginTop="8dp">
+        <EditText
+            android:id="@+id/inviteFind"
+            style="@style/HalInput"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingStart="44dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
+            android:hint="@string/inv_find_hint"
+            android:inputType="text"
+            android:imeOptions="actionSearch"
+            android:maxLines="1"
+            android:importantForAutofill="no"/>
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="start|center_vertical"
+            android:layout_marginStart="14dp"
+            android:src="@drawable/ic_search"
+            android:importantForAccessibility="no"
+            app:tint="@color/halMuted"/>
+    </FrameLayout>
+
+    <!--Выбранные: чипы 36 с аватаром 28 и ✕, прокрутка вбок-->
+    <HorizontalScrollView
+        android:id="@+id/inviteChipsScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none"
+        android:visibility="gone"
+        tools:visibility="visible">
+        <LinearLayout
+            android:id="@+id/inviteChips"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="2dp"/>
+    </HorizontalScrollView>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/inviteList"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingBottom="12dp"
+            android:clipToPadding="false"/>
+        <include
+            android:id="@+id/inviteAdminOnly"
+            layout="@layout/hal_state"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="30dp"
+            android:visibility="gone"/>
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/inviteFooter"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="8dp"
+        android:background="@drawable/hal_footer_bg"
+        android:visibility="gone"
+        tools:visibility="visible">
+        <Button
+            android:id="@+id/inviteSend"
+            style="@style/HalMainButton"
+            tools:text="Пригласить (2)"/>
+    </LinearLayout>
+</LinearLayout>

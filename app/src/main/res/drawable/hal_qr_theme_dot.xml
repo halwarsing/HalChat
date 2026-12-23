@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Рамка выбранной темы QR (foreground кружка 36): setSelected(true) — двойная обводка (3 фоном halPanelSolid, затем 2 #9B84FF).
+Сам кружок — background с градиентом темы (код: GradientDrawable из qrThemeNStart/End, OVAL)-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <layer-list>
+            <item>
+                <shape android:shape="oval">
+                    <stroke android:width="2dp" android:color="@color/halTourLine"/>
+                </shape>
+            </item>
+            <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+                <shape android:shape="oval">
+                    <stroke android:width="3dp" android:color="@color/halPanelSolid"/>
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item android:drawable="@color/transparent"/>
+</selector>

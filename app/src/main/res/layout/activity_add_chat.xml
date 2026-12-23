@@ -54,11 +54,11 @@
                         android:id="@+id/addChatAvatar"
                         android:layout_width="80dp"
                         android:layout_height="80dp"
-                        android:padding="20dp"
                         android:background="@drawable/hal_avatar_new"
                         android:scaleType="centerCrop"
                         android:contentDescription="@string/add_chat_avatar_desc"
                         android:src="@drawable/ic_chat_people"
+                        app:contentPadding="20dp"
                         app:shapeAppearanceOverlay="@style/HalAvatarShape.Big"/>
                     <ImageView
                         android:layout_width="28dp"

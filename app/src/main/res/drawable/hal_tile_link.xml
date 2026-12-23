@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Градиентная плитка 40 (радиус 12) с белой ссылкой: плитка «Ссылка» на экране «Пригласить в чат» (app:icon, iconTint @null)-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path android:pathData="M12,0h16a12,12 0,0 1,12 12v16a12,12 0,0 1,-12 12H12A12,12 0,0 1,0 28V12A12,12 0,0 1,12 0z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="40"
+                android:endY="40"
+                android:startColor="@color/accent1"
+                android:endColor="@color/accent2"/>
+        </aapt:attr>
+    </path>
+    <group
+        android:translateX="10"
+        android:translateY="10"
+        android:scaleX="0.8333"
+        android:scaleY="0.8333">
+        <path
+            android:pathData="M10,14a4,4 0,0 0,5.7 0l3,-3a4,4 0,0 0,-5.7 -5.7l-1,1M14,10a4,4 0,0 0,-5.7 0l-3,3a4,4 0,0 0,5.7 5.7l1,-1"
+            android:strokeColor="@color/white"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"/>
+    </group>
+</vector>

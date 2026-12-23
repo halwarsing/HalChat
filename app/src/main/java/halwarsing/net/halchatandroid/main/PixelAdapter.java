@@ -62,9 +62,10 @@ public class PixelAdapter extends BaseAdapter {
         Pixel pixel=pixelsList.get(position);
 
         ImageView pixelImage = convertView.findViewById(R.id.pixel_image);
-        hc.hd.getFileById(pixel.image).thenAccept(fileIcon->{
+        pixelImage.setTag(R.id.halDriveImage,pixel.image);
+        hc.hd.getFileForView(pixel.image).thenAccept(fileIcon->{
             new Handler(Looper.getMainLooper()).post(() -> {
-                if(!HalChatFunctionsLib.isAliveContext(context))return;
+                if(!pixel.image.equals(pixelImage.getTag(R.id.halDriveImage))||!HalChatFunctionsLib.isAliveContext(context))return;
                 Glide.with(context)
                         .asDrawable()
                         .load(fileIcon)

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Пустое текстовое пространство поверх списка сообщений. Поле ввода в фокус не ставится.
+spaceEmptyTitle — «В «Название» пока тихо», spaceEmptyIcon — иконка типа-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/spaceEmpty"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:paddingStart="32dp"
+    android:paddingEnd="32dp"
+    android:visibility="gone"
+    tools:visibility="visible">
+    <ImageView
+        android:id="@+id/spaceEmptyIcon"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:layout_marginBottom="14dp"
+        android:padding="17dp"
+        android:background="@drawable/hal_tile"
+        android:src="@drawable/ic_space_text"
+        android:importantForAccessibility="no"
+        app:tint="@color/accientBackground"/>
+    <TextView
+        android:id="@+id/spaceEmptyTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:fontFamily="@font/manrope_extrabold"
+        android:textSize="18sp"
+        android:textColor="@color/halText"
+        tools:text="В «Веб разработка» пока тихо"/>
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:textSize="@dimen/halSecondaryText"
+        android:textColor="@color/halMuted"
+        android:lineSpacingMultiplier="1.15"
+        android:text="@string/space_empty_text"/>
+</LinearLayout>

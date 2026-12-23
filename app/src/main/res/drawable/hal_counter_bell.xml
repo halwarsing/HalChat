@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Счётчик 18 на колокольчике: как hal_counter, обводка цветом шапки отделяет от иконки-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="315"
+        android:startColor="@color/accent1"
+        android:endColor="@color/accent2"/>
+    <stroke android:width="2dp" android:color="@color/halPanelSolid"/>
+    <corners android:radius="9dp"/>
+</shape>

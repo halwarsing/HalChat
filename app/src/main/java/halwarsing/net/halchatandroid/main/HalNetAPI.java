@@ -29,6 +29,8 @@ public class HalNetAPI {
             .retryOnConnectionFailure(true)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor(HalDevice::addUserAgent)
+            .addInterceptor(new RelayInterceptor())
             .build();
 
     public HalNetAPI(OkHttpClient client, String codeUser) {
@@ -97,6 +99,25 @@ public class HalNetAPI {
         return future;
     }
 
+    /**
+     * Страница моих друзей или подписок, новые сверху
+     *
+     * @param type 0 - друзья, 1 - подписчики, 2 - мои подписки
+     * @param lastId -1 - первая страница, дальше lastId из ответа
+     * @return Future с ответом: results [{id,nickname,icon,isBot}], lastId (-2 - больше нет)
+     */
+    public CompletableFuture<JSONObject> getSubscriptions(int type,long lastId) {
+        JSONObject params=new JSONObject();
+        try {
+            params.put("type",type);
+            params.put("limit",100);
+            params.put("lastId",lastId);
+        } catch (Exception e) {
+            Log.e(TAG,"getSubscriptions",e);
+        }
+        return apiReq("getSubscriptions",params);
+    }
+
     //Without User
     public static CompletableFuture<JSONObject> apiReqWU(String reqAction, JSONObject params) {
         CompletableFuture<JSONObject> future = new CompletableFuture<>();
@@ -146,7 +167,6 @@ public class HalNetAPI {
                     }
 
                     String responseData = response.body() != null ? response.body().string() : "{}";
-                    Log.e(TAG,"RES DATA: "+responseData);
                     JSONObject jsonResponse = new JSONObject(responseData);
                     future.complete(jsonResponse);
 
@@ -185,7 +205,6 @@ public class HalNetAPI {
                     }
 
                     String responseData = response.body() != null ? response.body().string() : "{}";
-                    Log.e(TAG,"RES DATA: "+responseData);
                     JSONObject jsonResponse = new JSONObject(responseData);
                     future.complete(jsonResponse);
 

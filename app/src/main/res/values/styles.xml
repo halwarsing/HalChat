@@ -589,6 +589,188 @@
         <item name="rippleColor">@color/halStroke2</item>
     </style>
 
+    <!--Строка экрана «Разрешения»: плитка HalOptionIcon, HalOptionText (название + зачем), справа HalPermStatus.
+    Нажатие: нет разрешения — sheet_permission, есть — системные настройки приложения-->
+    <style name="HalPermRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">72dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:background">@drawable/hal_row</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!--Состояние разрешения: «Есть» halOnline / «Нет» halMuted / «Выключены» halWarn / «1 из 2» halMuted.
+    Цвет текста и точки (drawableTint) ставит код-->
+    <style name="HalPermStatus">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:drawableStart">@drawable/hal_perm_dot</item>
+        <item name="android:drawablePadding">6dp</item>
+        <item name="android:drawableTint">@color/halMuted</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="android:textSize">@dimen/halCaptionText</item>
+        <item name="android:textColor">@color/halMuted</item>
+        <item name="android:maxLines">1</item>
+    </style>
+
+    <!--«✓ Разрешено» у пункта, когда разрешение уже есть-->
+    <style name="HalPermDone">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:drawableStart">@drawable/ic_hn_done</item>
+        <item name="android:drawablePadding">6dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="android:textSize">@dimen/halCaptionText</item>
+        <item name="android:textColor">@color/halOnline</item>
+        <item name="android:text">@string/perm_allowed</item>
+    </style>
+
+    <!--Кнопка 36 уведомления HalNet (type buttons): «Принять», «Перезвонить». Первая — эта, остальные — .Ghost.
+    Зона нажатия 48 — за счёт отступов строки и промежутков-->
+    <style name="HalNtfButton" parent="button">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">36dp</item>
+        <item name="android:minHeight">36dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:textSize">@dimen/halSecondaryText</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="android:maxLines">1</item>
+        <item name="iconSize">16dp</item>
+        <item name="iconPadding">6dp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconTint">@color/white</item>
+    </style>
+
+    <style name="HalNtfButton.Ghost">
+        <item name="android:background">@drawable/hal_btn_ghost</item>
+        <item name="background">@drawable/hal_btn_ghost</item>
+        <item name="android:textColor">@color/halText</item>
+        <item name="iconTint">@null</item>
+    </style>
+
+    <!--Звонки HalVoice. Экран звонка всегда тёмный: Activity ставит setLocalNightMode(MODE_NIGHT_YES) до super.onCreate,
+    тогда hal* и нижние панели берутся из тёмных values-->
+    <style name="HalCallTheme" parent="HalChatAndroidThemeDark">
+        <item name="android:windowBackground">@drawable/hal_call_bg</item>
+        <item name="android:statusBarColor">@color/transparent</item>
+        <item name="android:navigationBarColor">@color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
+    </style>
+
+    <!--Просмотр фото: чёрный фон рисует разметка, а под ним виден чат, когда фото тянут вниз-->
+    <style name="HalViewerTheme" parent="HalChatAndroidThemeDark">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@color/transparent</item>
+        <item name="android:statusBarColor">@color/transparent</item>
+        <item name="android:navigationBarColor">@color/transparent</item>
+    </style>
+
+    <!--Кнопка управления звонком: круг 64 и подпись. Состояние — у этого контейнера: setSelected (вкл.), setEnabled(false) (до шифрования), дети повторяют-->
+    <style name="HalCallControl">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="HalCallControlIcon">
+        <item name="android:layout_width">64dp</item>
+        <item name="android:layout_height">64dp</item>
+        <item name="android:padding">19dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:background">@drawable/hal_call_btn</item>
+        <item name="android:tint">@color/hal_call_btn_icon</item>
+        <item name="android:duplicateParentState">true</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <style name="HalCallControlLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:fontFamily">@font/manrope_semibold</item>
+        <item name="android:textSize">@dimen/halSmallText</item>
+        <item name="android:textColor">@color/hal_call_btn_label</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:duplicateParentState">true</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <!--«Положить», «Принять», «Отклонить»: круг 72, белая трубка, цветная тень-->
+    <style name="HalCallBigButton">
+        <item name="android:layout_width">72dp</item>
+        <item name="android:layout_height">72dp</item>
+        <item name="android:padding">21dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:src">@drawable/ic_call</item>
+        <item name="android:tint">@color/white</item>
+        <item name="android:background">@drawable/hal_call_hangup</item>
+        <item name="android:rotation">135</item>
+        <item name="android:elevation">8dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:outlineSpotShadowColor" tools:targetApi="p">@color/halDanger</item>
+        <item name="android:outlineAmbientShadowColor" tools:targetApi="p">@color/halDanger</item>
+    </style>
+
+    <style name="HalCallBigButton.Accept">
+        <item name="android:background">@drawable/hal_call_accept</item>
+        <item name="android:rotation">0</item>
+        <item name="android:outlineSpotShadowColor" tools:targetApi="p">@color/halOnline</item>
+        <item name="android:outlineAmbientShadowColor" tools:targetApi="p">@color/halOnline</item>
+    </style>
+
+    <!--Подпись под большой кнопкой входящего-->
+    <style name="HalCallBigLabel" parent="HalCallControlLabel">
+        <item name="android:textSize">@dimen/halCaptionText</item>
+        <item name="android:textColor">@color/halText2</item>
+        <item name="android:duplicateParentState">false</item>
+    </style>
+
+    <!--Группа цифр кода в панели сверки-->
+    <style name="HalCallDigits">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minWidth">88dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/hal_call_code</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="android:textSize">26sp</item>
+        <item name="android:textColor">@color/halText</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:letterSpacing">0.06</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <!--Правило под кодом: ✓ / ✕ и текст-->
+    <style name="HalCallRule">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:drawablePadding">10dp</item>
+        <item name="android:textSize">@dimen/halSecondaryText</item>
+        <item name="android:textColor">@color/halText2</item>
+        <item name="android:lineSpacingMultiplier">1.1</item>
+    </style>
+
     <style name="MeetButton" parent="button">
         <item name="android:background">@drawable/meet_btn_primary</item>
         <item name="background">@drawable/meet_btn_primary</item>
@@ -716,6 +898,426 @@
         <item name="android:textColor">@color/meetText2</item>
         <item name="android:textSize">@dimen/meetSmallText</item>
         <item name="android:textStyle">bold</item>
+    </style>
+
+    <!--Экраны плана 4 (2026-12-23, DESIGN.md «Общее для экранов 2026-12-22» и разделы ниже)-->
+    <!--Шапка 56 вложенного экрана: Toolbar без отступов (внутри — toolbar_back и HalHeaderTitle)-->
+    <style name="HalBackToolbar">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/halHeader</item>
+        <item name="android:background">@android:color/transparent</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="contentInsetStart">0dp</item>
+        <item name="contentInsetEnd">0dp</item>
+        <item name="contentInsetLeft">0dp</item>
+        <item name="contentInsetRight">0dp</item>
+        <item name="popupTheme">@style/ThemeOverlay.AppCompat.DayNight</item>
+    </style>
+
+    <!--Чип фильтра 36 (Все / Личные / Группы / ИИ). Выбранный — setSelected(true)-->
+    <style name="HalFilterChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">36dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/hal_chip_filter</item>
+        <item name="android:fontFamily">@font/manrope_bold</item>
+        <item name="android:textSize">@dimen/halSecondaryText</item>
+        <item name="android:textColor">@color/hal_chip_text</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!--Карточка «С чего начнём?» 72: halPanel + обводка (hal_group_bg), плитка, текст, стрелка-->
+    <style name="HalWelcomeCard">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">72dp</item>
+        <item name="android:layout_marginStart">12dp</item>
+        <item name="android:layout_marginEnd">12dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+        <item name="android:background">@drawable/hal_group_bg</item>
+        <item name="android:foreground">@drawable/hal_row</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!--Пункт вводной: плитка 42 + название и пояснение, без фона-->
+    <style name="HalFeatureRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">16dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">top</item>
+    </style>
+
+    <!--Точка шагов вводной 6×6 (текущая — ширина 18 и selected)-->
+    <style name="HalObDot">
+        <item name="android:layout_width">6dp</item>
+        <item name="android:layout_height">6dp</item>
+        <item name="android:layout_marginStart">3dp</item>
+        <item name="android:layout_marginEnd">3dp</item>
+        <item name="android:background">@drawable/hal_ob_dot</item>
+    </style>
+
+    <!--Плитка-кнопка 56 «Ссылка» / «QR-код»: стекло, слева градиентная плитка 40 (app:icon hal_tile_link / hal_tile_qr), текст 15/800-->
+    <style name="HalTileAction" parent="HalGhostButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="iconGravity">start</item>
+        <item name="iconSize">40dp</item>
+        <item name="iconPadding">10dp</item>
+        <item name="iconTint">@null</item>
+    </style>
+
+    <!--Кнопка 52 на камере сканера: стекло, белый текст, белая иконка-->
+    <style name="HalScanButton" parent="HalGhostButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@drawable/hal_scan_btn</item>
+        <item name="background">@drawable/hal_scan_btn</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="iconTint">@color/white</item>
+        <item name="iconSize">20dp</item>
+    </style>
+
+    <!--HalGhostButton с halDanger: «Завершить сеанс»-->
+    <style name="HalGhostButton.Danger">
+        <item name="android:textColor">@color/halDanger</item>
+        <item name="iconTint">@color/halDanger</item>
+    </style>
+
+    <!--«Создать промпт HalChat-RP» 44: halSelected + halSelLine, текст 14/800 halAccentText-->
+    <style name="HalGenButton" parent="HalGhostButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:background">@drawable/hal_gen_btn</item>
+        <item name="background">@drawable/hal_gen_btn</item>
+        <item name="android:textColor">@color/halAccentText</item>
+        <item name="android:textSize">@dimen/halSecondaryText</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="iconTint">@color/halAccentText</item>
+        <item name="iconSize">18dp</item>
+    </style>
+
+    <!--«Добавить LoRA» 44: пунктир, синий текст-->
+    <style name="HalDashedButton" parent="HalGhostButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:background">@drawable/hal_add_dashed</item>
+        <item name="background">@drawable/hal_add_dashed</item>
+        <item name="android:textColor">@color/accientBackground</item>
+        <item name="android:textSize">@dimen/halSecondaryText</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="iconTint">@color/accientBackground</item>
+        <item name="iconSize">18dp</item>
+    </style>
+
+    <!--Текстовая кнопка 48 на тёмном плеере: «−10» / «+10»-->
+    <style name="HalViewerTextButton" parent="HalLinkButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:textSize">@dimen/halCaptionText</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="rippleColor">#33FFFFFF</item>
+    </style>
+
+    <!--Действие внизу просмотра фото: иконка 24 над подписью 11, зона 48-->
+    <style name="HalViewerAction">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">@dimen/halTouch</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
+        <item name="android:drawablePadding">2dp</item>
+        <item name="android:drawableTint">@color/white</item>
+        <item name="android:background">@drawable/hal_icon_btn</item>
+        <item name="android:fontFamily">@font/manrope_bold</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">#D9FFFFFF</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!--Квадратная отметка 22 у левого края, зона нажатия 48: согласия, выбор людей. Ошибка обязательной — setActivated(true)-->
+    <style name="HalCheck">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:button">@drawable/hal_check_square</item>
+        <item name="android:background">@null</item>
+        <item name="buttonTint">@null</item>
+        <!--Иначе MaterialCheckBox красит всю отметку одним цветом и белой галочки не видно-->
+        <item name="useMaterialThemeColors">false</item>
+    </style>
+
+    <!--Текст согласия рядом с HalCheck: 13 halText2, ссылки accent2-светлым. Формулировки владельца не сокращать-->
+    <style name="HalConsentText">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <!--Первая строка — на уровне отметки 22, которая стоит по центру своей зоны 48-->
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:textSize">@dimen/halCaptionText</item>
+        <item name="android:textColor">@color/halText2</item>
+        <item name="android:textColorLink">@color/halAccentText</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
+    </style>
+
+    <!--Ошибка под полем: 12/700 halDanger-->
+    <style name="HalFormError">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:fontFamily">@font/manrope_bold</item>
+        <item name="android:textSize">@dimen/halSmallText</item>
+        <item name="android:textColor">@color/halDanger</item>
+        <item name="android:accessibilityLiveRegion">polite</item>
+    </style>
+
+    <!--Правило ника: 12 halMuted с галочкой слева; выполнено — цвет и drawableTint halOnline (код)-->
+    <style name="HalRule">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:drawableStart">@drawable/ic_hn_done</item>
+        <item name="android:drawablePadding">6dp</item>
+        <item name="android:drawableTint">@color/halMuted</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:textSize">@dimen/halSmallText</item>
+        <item name="android:textColor">@color/halMuted</item>
+    </style>
+
+    <!--Поле многострочное (описание, промпт, приветствие)-->
+    <style name="HalTextArea" parent="HalInput">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">96dp</item>
+        <item name="android:gravity">top|start</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:inputType">textMultiLine|textCapSentences</item>
+        <item name="android:importantForAutofill">no</item>
+    </style>
+
+    <!--Поле-выбор 52 (модель ИИ): как HalInput, стрелка вниз справа, открывает лист-->
+    <style name="HalSelectField">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:background">@drawable/hal_input</item>
+        <item name="android:foreground">@drawable/hal_row</item>
+        <item name="android:drawableEnd">@drawable/ic_down</item>
+        <item name="android:textSize">@dimen/standardText</item>
+        <item name="android:textColor">@color/halText</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!--Пароль с «глазом»: TextInputLayout без своей рамки + HalPasswordInput (как sheet_chat_password)-->
+    <style name="HalPasswordLayout">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="boxBackgroundMode">none</item>
+        <item name="hintEnabled">false</item>
+        <item name="endIconMode">password_toggle</item>
+        <item name="endIconTint">@color/halMuted</item>
+    </style>
+
+    <style name="HalPasswordInput" parent="HalInput">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">50dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">52dp</item>
+        <item name="android:inputType">textPassword</item>
+    </style>
+
+    <!--Плашка 13 halText2 с иконкой 20 слева (drawableStart + drawableTint): «Сквозное шифрование…», «Не узнаёте устройство?»-->
+    <style name="HalNote">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:drawablePadding">10dp</item>
+        <item name="android:background">@drawable/hal_perm_steps</item>
+        <item name="android:textSize">@dimen/halCaptionText</item>
+        <item name="android:textColor">@color/halText2</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
+    </style>
+
+    <!--Плашка-предупреждение halWarn: пароль вложен в QR, сброшенный пароль, вход на ПК-->
+    <style name="HalNote.Warn">
+        <item name="android:background">@drawable/hal_note_warn</item>
+        <item name="android:drawableTint">@color/halWarn</item>
+    </style>
+
+    <!--Метка-капсула 11/800: «сейчас», «для телефона» (.Now), «админ», «владелец» (.Admin)-->
+    <style name="HalTag">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">7dp</item>
+        <item name="android:paddingEnd">7dp</item>
+        <item name="android:paddingTop">1dp</item>
+        <item name="android:paddingBottom">1dp</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:maxLines">1</item>
+    </style>
+
+    <style name="HalTag.Now">
+        <item name="android:background">@drawable/hal_tag_now</item>
+        <item name="android:textColor">@color/halOnline</item>
+    </style>
+
+    <style name="HalTag.Admin">
+        <item name="android:background">@drawable/hal_tag_admin</item>
+        <item name="android:textColor">@color/halAccentText</item>
+    </style>
+
+    <!--Строка «ключ — значение» 44 в панели устройства-->
+    <style name="HalKeyValueRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+    </style>
+
+    <style name="HalKey">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">@dimen/halSecondaryText</item>
+        <item name="android:textColor">@color/halMuted</item>
+    </style>
+
+    <style name="HalValue">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">12dp</item>
+        <item name="android:gravity">end</item>
+        <item name="android:fontFamily">@font/manrope_bold</item>
+        <item name="android:textSize">@dimen/halSecondaryText</item>
+        <item name="android:textColor">@color/halText</item>
+    </style>
+
+    <!--Шаг «1 2 3» на экране входа по QR: кружок 24 с цифрой и текст 14 halText2-->
+    <style name="HalStepRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+
+    <style name="HalStepNumber">
+        <item name="android:layout_width">24dp</item>
+        <item name="android:layout_height">24dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/hal_step_number</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="android:textSize">@dimen/halSmallText</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <style name="HalStepText">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">12dp</item>
+        <item name="android:textSize">@dimen/halSecondaryText</item>
+        <item name="android:textColor">@color/halText2</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
+    </style>
+
+    <!--Отрезок полоски шагов «Свой ИИ» (пройденный — selected)-->
+    <style name="HalStepSegment">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">4dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@drawable/hal_step_segment</item>
+    </style>
+
+    <!--Кружок темы QR 36 через 12: фон — градиент темы (код), рамка выбранной — foreground-->
+    <style name="HalQrThemeDot">
+        <item name="android:layout_width">36dp</item>
+        <item name="android:layout_height">36dp</item>
+        <item name="android:layout_marginEnd">12dp</item>
+        <item name="android:foreground">@drawable/hal_qr_theme_dot</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!--Иконка чата 68 на QR-карточке (радиус 20; у визитки код ставит круг) и миниатюра 40 в просмотре фото (радиус 8)-->
+    <style name="HalAvatarShape.Qr">
+        <item name="cornerSize">20dp</item>
+    </style>
+
+    <style name="HalAvatarShape.Thumb">
+        <item name="cornerSize">8dp</item>
+    </style>
+
+    <!--Опрос: карточка вопроса, номер 12 halMuted, вопрос 15/800-->
+    <style name="HalPollCard">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">12dp</item>
+        <item name="android:layout_marginEnd">12dp</item>
+        <item name="android:layout_marginBottom">10dp</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">14dp</item>
+        <item name="android:background">@drawable/hal_group_bg</item>
+    </style>
+
+    <style name="HalPollNum">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:textSize">@dimen/halSmallText</item>
+        <item name="android:textColor">@color/halMuted</item>
+    </style>
+
+    <style name="HalPollQuestion">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="android:textSize">@dimen/halBodyText</item>
+        <item name="android:textColor">@color/halText</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
+        <item name="android:maxLines">3</item>
+        <item name="android:ellipsize">end</item>
     </style>
 
 </resources>

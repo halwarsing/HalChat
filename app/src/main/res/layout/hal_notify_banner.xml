@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Плашка «Уведомления выключены» — первый элемент списка чатов (header, прокручивается вместе со списком), прототип permissions.html 3.1.
+Показывать при areNotificationsEnabled()=false и если не скрыта последние 7 дней (время скрытия в prefs). Пропадает в onResume, как только включили.
+Нажатие на плашку — системное окно, если его ещё можно показать, иначе ACTION_APP_NOTIFICATION_SETTINGS. notifyBannerHide — скрыть на 7 дней-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/notifyBanner"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="12dp"
+    android:layout_marginEnd="12dp"
+    android:layout_marginTop="2dp"
+    android:layout_marginBottom="6dp"
+    android:minHeight="56dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="12dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp"
+    android:background="@drawable/hal_perm_banner"
+    android:clickable="true"
+    android:focusable="true"
+    android:contentDescription="@string/perm_banner_desc">
+    <ImageView
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:padding="8dp"
+        android:background="@drawable/hal_ntf_tile_grad"
+        android:src="@drawable/ic_bell_off"
+        android:importantForAccessibility="no"
+        app:tint="@color/white"/>
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical"
+        android:importantForAccessibility="noHideDescendants">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/manrope_extrabold"
+            android:textSize="@dimen/halSecondaryText"
+            android:textColor="@color/halText"
+            android:text="@string/perm_banner_title"/>
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:textSize="@dimen/halSmallText"
+            android:textColor="@color/halMuted"
+            android:lineSpacingMultiplier="1.1"
+            android:text="@string/perm_banner_text"/>
+    </LinearLayout>
+    <ImageButton
+        android:id="@+id/notifyBannerHide"
+        style="@style/HalIconButton"
+        android:layout_width="40dp"
+        android:padding="11dp"
+        android:contentDescription="@string/perm_banner_hide"
+        android:src="@drawable/ic_close"
+        app:tint="@color/halMuted"/>
+</LinearLayout>

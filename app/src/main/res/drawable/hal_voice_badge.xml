@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Круглая подложка поверх плитки: значок выключенного микрофона, «✕» в режиме «крупно», ник на видео-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/halVoiceBadge"/>
+    <corners android:radius="99dp"/>
+</shape>

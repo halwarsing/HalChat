@@ -77,15 +77,35 @@ target_link_libraries(hal_halsm android log dl m)
 
 set(HALCHATCORE_SRC "${CMAKE_CURRENT_LIST_DIR}/HalChatCore")
 
+# mbedTLS 3.6 LTS - крипто для HalVoiceE2EE, только модули из HalMbedTLSConfig.h
+set(MBEDTLS_SRC "${CMAKE_CURRENT_LIST_DIR}/../../../../third_party/mbedtls")
+if(NOT EXISTS "${MBEDTLS_SRC}/CMakeLists.txt")
+    message(FATAL_ERROR
+            "mbedTLS source is missing. Run: git submodule update --init --recursive")
+endif()
+set(MBEDTLS_CONFIG_FILE "${HALCHATCORE_SRC}/HalMbedTLSConfig.h" CACHE FILEPATH "HalChatCore mbedTLS config" FORCE)
+set(ENABLE_PROGRAMS OFF CACHE BOOL "No mbedTLS programs" FORCE)
+set(ENABLE_TESTING OFF CACHE BOOL "No mbedTLS tests" FORCE)
+# Сгенерированные файлы уже лежат в теге релиза, Python при сборке не нужен
+set(GEN_FILES OFF CACHE BOOL "Use generated files from the release tag" FORCE)
+# -Werror mbedTLS ломал бы сборку на предупреждениях новых NDK
+set(MBEDTLS_FATAL_WARNINGS OFF CACHE BOOL "No -Werror in mbedTLS" FORCE)
+# EXCLUDE_FROM_ALL: собирается только mbedcrypto (нужен hal_chatcore), mbedx509 и mbedtls - нет
+add_subdirectory("${MBEDTLS_SRC}" build-mbedtls EXCLUDE_FROM_ALL)
+# Статическая библиотека линкуется в общую hal_chatcore
+set_target_properties(mbedcrypto PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # HalChatCore - общее ядро клиентов HalChat (Android, Linux, iOS, Windows), без HalSM
 add_library(hal_chatcore SHARED
         "${HALCHATCORE_SRC}/halchatcore_jni.c"
-        "${HALCHATCORE_SRC}/HalHash.c")
+        "${HALCHATCORE_SRC}/HalHash.c"
+        "${HALCHATCORE_SRC}/halvoice_jni.c"
+        "${HALCHATCORE_SRC}/HalVoiceE2EE.c")
 
 target_include_directories(hal_chatcore PRIVATE "${HALCHATCORE_SRC}")
 # -O2 и в Debug: хэш паролей и ключей шифрования должен быть быстрым всегда
 target_compile_options(hal_chatcore PRIVATE -O2 -Wall -Wextra -Wno-unused-parameter)
-target_link_libraries(hal_chatcore m)
+target_link_libraries(hal_chatcore mbedcrypto m)
 
 target_compile_definitions(hal_llama PRIVATE
         GGML_SYSTEM_ARCH=${GGML_SYSTEM_ARCH}

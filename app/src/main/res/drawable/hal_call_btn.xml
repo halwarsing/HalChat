@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Кнопка управления звонком 64: выключена — стекло, selected — светлый круг, disabled (до шифрования) — бледная со значком замка-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/halStroke2">
+    <item>
+        <selector>
+            <item android:state_enabled="false">
+                <layer-list>
+                    <item>
+                        <shape android:shape="oval">
+                            <solid android:color="@color/halTile"/>
+                            <stroke android:width="1dp" android:color="@color/halStroke"/>
+                        </shape>
+                    </item>
+                    <item android:gravity="bottom|end" android:width="24dp" android:height="24dp">
+                        <shape android:shape="oval">
+                            <solid android:color="@color/halPanelSolid"/>
+                            <stroke android:width="1dp" android:color="@color/halStroke2"/>
+                        </shape>
+                    </item>
+                    <item android:gravity="bottom|end" android:width="13dp" android:height="13dp"
+                        android:right="5.5dp" android:bottom="5.5dp"
+                        android:drawable="@drawable/ic_call_lock_badge"/>
+                </layer-list>
+            </item>
+            <item android:state_selected="true">
+                <shape android:shape="oval">
+                    <solid android:color="@color/halText"/>
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="oval">
+                    <solid android:color="@color/halCallBtn"/>
+                    <stroke android:width="1dp" android:color="@color/halStroke2"/>
+                </shape>
+            </item>
+        </selector>
+    </item>
+</ripple>

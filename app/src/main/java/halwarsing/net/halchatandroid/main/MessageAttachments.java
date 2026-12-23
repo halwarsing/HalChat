@@ -60,6 +60,7 @@ public class MessageAttachments {
         CircularProgressIndicator progress;
         TextView status;
         HDFile file;
+        HCMessage message;
         String type;
         boolean isMedia;
     }
@@ -76,6 +77,10 @@ public class MessageAttachments {
         if(mimeType.startsWith("image/"))return "image";
         if(mimeType.startsWith("video/"))return "video";
         return "file";
+    }
+
+    protected static boolean isImage(HDFile hdFile) {
+        return getType(hdFile).equals("image");
     }
 
     /**
@@ -108,6 +113,7 @@ public class MessageAttachments {
     private AttachmentView createView(ViewGroup parent,HDFile hdFile,HCMessage message,BooleanSupplier isBound) {
         AttachmentView av=new AttachmentView();
         av.file=hdFile;
+        av.message=message;
         av.type=getType(hdFile);
         av.isMedia=!av.type.equals("file");
         av.root=LayoutInflater.from(chatActivity).inflate(av.isMedia?R.layout.file_image_item:R.layout.file_item,parent,false);
@@ -164,7 +170,7 @@ public class MessageAttachments {
             cancelledByUser.add(id);
             hc.hd.cancelDownload(id);
         } else if(hc.hd.isDownloaded(id)) {
-            openAttachment(av.file);
+            openAttachment(av);
         } else {
             startDownload(av,isBound,true);
         }
@@ -221,18 +227,29 @@ public class MessageAttachments {
         av.status.setVisibility(hasSize||!av.isMedia?View.VISIBLE:View.GONE);
     }
 
+    /**
+     * Показывает кольцо с процентом или без него
+     *
+     * @param progress Кольцо fileProgress
+     * @param isIndeterminate true - без процента
+     * @return void
+     */
+    static void showRing(CircularProgressIndicator progress,boolean isIndeterminate) {
+        if(progress.isIndeterminate()!=isIndeterminate) {
+            // Переключать вид можно только у скрытого индикатора
+            progress.setVisibility(View.INVISIBLE);
+            progress.setIndeterminate(isIndeterminate);
+        }
+        progress.setVisibility(View.VISIBLE);
+    }
+
     private void showProgress(AttachmentView av,long loaded,long total) {
         if(total<=0)total=av.file.size; // сервер не прислал Content-Length — размер из getInfo
         av.action.setVisibility(View.VISIBLE);
         av.actionIcon.setImageResource(R.drawable.ic_close);
         av.progress.setVisibility(View.VISIBLE);
         if(total>0) {
-            if(av.progress.isIndeterminate()) {
-                // Переключать на определённый прогресс можно только у скрытого индикатора
-                av.progress.setVisibility(View.INVISIBLE);
-                av.progress.setIndeterminate(false);
-                av.progress.setVisibility(View.VISIBLE);
-            }
+            showRing(av.progress,false);
             av.progress.setProgressCompat((int)Math.min(100,loaded*100/total),true);
             av.status.setText(chatActivity.getString(R.string.file_progress,
                     Formatter.formatShortFileSize(chatActivity,loaded),Formatter.formatShortFileSize(chatActivity,total)));
@@ -276,16 +293,22 @@ public class MessageAttachments {
     }
 
     /**
-     * Открывает скачанное вложение: видео во встроенном плеере, остальное в выбранном приложении
+     * Открывает скачанное вложение: фото и видео в приложении, остальное в выбранном приложении
      *
-     * @param hdFile Файл
+     * @param av Ячейка вложения
      * @return void
      */
-    public void openAttachment(HDFile hdFile) {
-        File file=hc.hd.getLocalFile(hdFile.id);
-        if(getType(hdFile).equals("video")) {
+    private void openAttachment(AttachmentView av) {
+        HDFile hdFile=av.file;
+        if(av.type.equals("image")) {
+            chatActivity.openImageViewer(av.message,hdFile.id,av.icon);
+            return;
+        }
+        if(av.type.equals("video")) {
             Intent intent=new Intent(chatActivity,VideoPlayerActivity.class);
-            intent.putExtra(VideoPlayerActivity.EXTRA_PATH,file.getAbsolutePath());
+            intent.putExtra(VideoPlayerActivity.EXTRA_PATH,hc.hd.getLocalFile(hdFile.id).getAbsolutePath());
+            intent.putExtra(VideoPlayerActivity.EXTRA_ID,hdFile.id);
+            intent.putExtra(VideoPlayerActivity.EXTRA_NAME,HalDrive.getSaveFileName(hdFile));
             chatActivity.startActivity(intent);
             return;
         }

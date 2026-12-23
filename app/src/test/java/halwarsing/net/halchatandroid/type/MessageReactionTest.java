@@ -31,9 +31,9 @@ public class MessageReactionTest {
     @Test
     public void messageStoresSortedPositiveReactionsAndOwnSelection() {
         HCMessage message=new HCMessage(
-                -1,10,20,30,40,-1,-1,"",null,
+                -1,10,20,30,40,-1,-1,0,"",null,
                 "-1","-1","-1",new byte[0],false,true,true,
-                0,false,true,null,0,0,false,1
+                0,false,true,null,0,0,false,1,0
         );
 
         message.setReactions(Arrays.asList(
@@ -52,9 +52,9 @@ public class MessageReactionTest {
     @Test
     public void optimisticReactionAddsSwitchesAndRemovesOwnVote() {
         HCMessage message=new HCMessage(
-                -1,10,20,30,40,-1,-1,"",null,
+                -1,10,20,30,40,-1,-1,0,"",null,
                 "-1","-1","-1",new byte[0],false,true,true,
-                0,false,true,null,0,0,false,1
+                0,false,true,null,0,0,false,1,0
         );
         message.setReactions(Arrays.asList(
                 new MessageReaction(5,3),
@@ -77,9 +77,9 @@ public class MessageReactionTest {
     @Test
     public void pollUsesDecryptedVariantsForImmediateDisplay() throws Exception {
         HCMessage message=new HCMessage(
-                -1,10,20,30,40,-1,-1,"",null,
+                -1,10,20,30,40,-1,-1,0,"",null,
                 "-1","-1","-1",new byte[0],false,true,true,
-                4,false,true,null,0,0,false,1
+                4,false,true,null,0,0,false,1,0
         );
         message.decryptedPollVariants=Arrays.asList("Первый вариант","Второй вариант");
 

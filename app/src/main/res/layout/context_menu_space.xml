@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Долгое нажатие на пространство (только canManage; у «Основной чат» и «Голосовой канал» меню нет). Как context_menu_message.
+spaceMenuInside скрыт на 4-м уровне. «Удалить» красным и последним-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="280dp"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/menu_background"
+    android:elevation="8dp"
+    android:padding="6dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="44dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp">
+        <ImageView
+            android:id="@+id/spaceMenuIcon"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:src="@drawable/ic_space_text"
+            android:importantForAccessibility="no"
+            app:tint="@color/halMuted"/>
+        <TextView
+            android:id="@+id/spaceMenuName"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="10dp"
+            android:fontFamily="@font/manrope_extrabold"
+            android:textSize="@dimen/halBodyText"
+            android:textColor="@color/halText"
+            android:maxLines="1"
+            android:ellipsize="end"
+            tools:text="Проекты"/>
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp"
+        android:background="@color/halStroke2"/>
+
+    <TextView
+        android:id="@+id/spaceMenuRename"
+        style="@style/HalMenuTextRow"
+        android:drawableStart="@drawable/ic_edit"
+        android:text="@string/space_rename"/>
+    <TextView
+        android:id="@+id/spaceMenuInside"
+        style="@style/HalMenuTextRow"
+        android:drawableStart="@drawable/ic_space_sub"
+        android:text="@string/space_create_inside"/>
+    <TextView
+        android:id="@+id/spaceMenuMove"
+        style="@style/HalMenuTextRow"
+        android:drawableStart="@drawable/ic_space_move"
+        android:text="@string/space_move"/>
+    <TextView
+        android:id="@+id/spaceMenuSort"
+        style="@style/HalMenuTextRow"
+        android:drawableStart="@drawable/ic_space_sort"
+        android:text="@string/space_sort"/>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp"
+        android:background="@color/halStroke2"/>
+
+    <TextView
+        android:id="@+id/spaceMenuDelete"
+        style="@style/HalMenuTextRow"
+        android:drawableStart="@drawable/ic_delete_menu"
+        android:textColor="@color/halDanger"
+        android:text="@string/space_delete"/>
+</LinearLayout>

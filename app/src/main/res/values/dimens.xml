@@ -24,6 +24,17 @@
     <!--Под «+»: 56 + 16 отступ + 16 запас-->
     <dimen name="halListBottom">88dp</dimen>
 
+    <!--Пространства: строка дерева, отступ уровня (до 3 → 60), слот «▾» (с отступом зона ≥ 48)-->
+    <dimen name="halSpaceRow">52dp</dimen>
+    <dimen name="halSpaceIndent">20dp</dimen>
+    <dimen name="halSpaceChevron">40dp</dimen>
+    <!--Плитки группового голосового: 1–4 участника — 2 в ряд, от 5 — 3 в ряд; лента в режиме «крупно»-->
+    <dimen name="halVoiceTile">150dp</dimen>
+    <dimen name="halVoiceTileSmall">112dp</dimen>
+    <dimen name="halVoiceMiniWidth">76dp</dimen>
+    <dimen name="halVoiceMiniHeight">92dp</dimen>
+    <dimen name="halVoiceGap">8dp</dimen>
+
     <!--HalChatMeet-->
     <dimen name="meetScreenPadding">12dp</dimen>
     <dimen name="meetCardPadding">14dp</dimen>

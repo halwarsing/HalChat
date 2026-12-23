@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Первая кнопка уведомления HalNet (градиент). «Перезвонить» — app:icon ic_call (tint белый из стиля).
+Пока ждём ответа — код ставит спиннер 16 вместо иконки и setEnabled(false) всем кнопкам строки, ntfButtons alpha 0.75-->
+<com.google.android.material.button.MaterialButton xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/HalNtfButton"
+    tools:text="Принять"/>

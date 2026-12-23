@@ -52,6 +52,24 @@
                     android:textColor="@color/halMuted"
                     android:textSize="@dimen/halSecondaryText"
                     tools:text="ID 1 · нажмите на фото, чтобы сменить"/>
+                <!--Визитка (activity_qr_card в режиме «Мой QR») и сканер (activity_scanner), scanner.html 3.2-->
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+                    <Button
+                        android:id="@+id/profileMyQr"
+                        style="@style/HalNtfButton.Ghost"
+                        android:text="@string/profile_my_qr"
+                        app:icon="@drawable/ic_qr"/>
+                    <Button
+                        android:id="@+id/profileScan"
+                        style="@style/HalNtfButton.Ghost"
+                        android:layout_marginEnd="0dp"
+                        android:text="@string/profile_scan"
+                        app:icon="@drawable/ic_scan"/>
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout style="@style/HalGroup">
@@ -82,19 +100,94 @@
                     </LinearLayout>
                     <TextView style="@style/HalChevron"/>
                 </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/profileNetMode"
+                    style="@style/HalMenuRow"
+                    android:minHeight="56dp">
+                    <ImageView style="@style/HalMenuIcon" android:src="@drawable/ic_link"/>
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="14dp"
+                        android:orientation="vertical">
+                        <TextView style="@style/HalSheetItemTitle" android:text="@string/net_mode"/>
+                        <TextView
+                            android:id="@+id/profileNetModeValue"
+                            style="@style/HalSheetItemDesc"
+                            android:text="@string/net_mode_auto"/>
+                    </LinearLayout>
+                    <TextView style="@style/HalChevron"/>
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout style="@style/HalGroup">
                 <LinearLayout style="@style/HalMenuRow" android:minHeight="56dp">
                     <ImageView style="@style/HalMenuIcon" android:src="@drawable/ic_notification"/>
-                    <TextView
-                        style="@style/HalMenuText"
-                        android:labelFor="@id/profileNotifySwitch"
-                        android:text="@string/hal_notifications"/>
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="14dp"
+                        android:orientation="vertical">
+                        <TextView
+                            style="@style/HalSheetItemTitle"
+                            android:labelFor="@id/profileNotifySwitch"
+                            android:text="@string/hal_notifications"/>
+                        <!--Уведомления выключены в системе: perm_notify_system_off (halWarn). Нажатие на переключатель тогда — как плашка «Включить»-->
+                        <TextView
+                            android:id="@+id/profileNotifyState"
+                            style="@style/HalSheetItemDesc"
+                            android:fontFamily="@font/manrope_bold"
+                            android:textColor="@color/halWarn"
+                            android:text="@string/perm_notify_system_off"
+                            android:visibility="gone"/>
+                    </LinearLayout>
                     <Switch
                         android:id="@+id/profileNotifySwitch"
                         android:layout_width="wrap_content"
                         android:layout_height="@dimen/halTouch"/>
+                </LinearLayout>
+                <!--Открывает PermissionsActivity. Подпись — главное, чего нет: perm_profile_notify_off / perm_profile_bg_off (halWarn, bold)
+                или perm_profile_all / perm_profile_on_demand (halMuted)-->
+                <LinearLayout
+                    android:id="@+id/profilePermissions"
+                    style="@style/HalMenuRow"
+                    android:minHeight="56dp">
+                    <ImageView style="@style/HalMenuIcon" android:src="@drawable/ic_shield"/>
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="14dp"
+                        android:orientation="vertical">
+                        <TextView style="@style/HalSheetItemTitle" android:text="@string/perm_title"/>
+                        <TextView
+                            android:id="@+id/profilePermissionsValue"
+                            style="@style/HalSheetItemDesc"
+                            android:text="@string/perm_profile_on_demand"/>
+                    </LinearLayout>
+                    <TextView style="@style/HalChevron"/>
+                </LinearLayout>
+                <!--Открывает DevicesActivity. Подпись — plurals dev_summary по числу сеансов из getSessions (пока не загрузили — dev_summary_none)-->
+                <LinearLayout
+                    android:id="@+id/profileDevices"
+                    style="@style/HalMenuRow"
+                    android:minHeight="56dp">
+                    <ImageView style="@style/HalMenuIcon" android:src="@drawable/ic_pc"/>
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="14dp"
+                        android:orientation="vertical">
+                        <TextView style="@style/HalSheetItemTitle" android:text="@string/dev_title"/>
+                        <TextView
+                            android:id="@+id/profileDevicesValue"
+                            style="@style/HalSheetItemDesc"
+                            android:text="@string/dev_summary_none"/>
+                    </LinearLayout>
+                    <TextView style="@style/HalChevron"/>
                 </LinearLayout>
                 <LinearLayout style="@style/HalMenuRow" android:minHeight="56dp">
                     <ImageView style="@style/HalMenuIcon" android:src="@drawable/ic_lock"/>

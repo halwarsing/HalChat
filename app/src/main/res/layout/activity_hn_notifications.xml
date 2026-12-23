@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Все уведомления HalNet (прототип .team/prototypes/android/notifications.html, раздел 2). getAllNotifications с check=1, порции по 30 (before, limit).
+В ntfList: item_hn_notification_label (группы «Новые / Сегодня / Вчера / Раньше» по isChecked и time), item_hn_notification, внизу item_hn_notification_more.
+Строки одной группы лежат на общей карточке: ItemDecoration рисует hal_group_bg на 4dp шире строк со всех сторон (слева и справа — в паддинге списка,
+сверху и снизу — getItemOffsets 4 у первой и последней строки группы) за подряд идущими строками от подписи до подписи.
+Видно одно из: ntfLoading / ntfList / ntfEmpty / ntfError-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    tools:context=".main.NotificationsActivity">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/halHeader"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:background="@drawable/hal_header_bg">
+        <ImageButton
+            android:id="@+id/toolbar_back"
+            style="@style/HalIconButton"
+            android:padding="13dp"
+            android:contentDescription="@string/hal_back"
+            android:src="@drawable/ic_back"/>
+        <TextView
+            style="@style/HalHeaderTitle"
+            android:text="@string/hn_ntf_title"/>
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/ntfList"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="16dp"
+            android:clipToPadding="false"
+            android:visibility="gone"
+            tools:visibility="visible"
+            tools:itemCount="6"
+            tools:listitem="@layout/item_hn_notification"/>
+
+        <LinearLayout
+            android:id="@+id/ntfLoading"
+            style="@style/HalGroup"
+            android:layout_marginTop="4dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp">
+            <include layout="@layout/item_hn_notification_skeleton"/>
+            <include layout="@layout/item_hn_notification_skeleton"/>
+            <include layout="@layout/item_hn_notification_skeleton"/>
+            <include layout="@layout/item_hn_notification_skeleton"/>
+            <include layout="@layout/item_hn_notification_skeleton"/>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="40dp"
+            android:orientation="vertical">
+            <include layout="@layout/hal_hn_ntf_empty"/>
+            <include layout="@layout/hal_hn_ntf_error"/>
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

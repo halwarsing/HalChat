@@ -156,9 +156,11 @@ public class HalChatActions {
                 break;
             case 15:
                 //Join Voice
+                actionFuture=hc.chatSpaces.onVoiceAction(action,true);
                 break;
             case 16:
                 //Exit Voice
+                actionFuture=hc.chatSpaces.onVoiceAction(action,false);
                 break;
             case 17:
                 //Message reaction changed
@@ -166,7 +168,62 @@ public class HalChatActions {
                     actionFuture=hc.chatGroupChats.updateMessage(action.fromChat,action.fromMsg);
                 }
                 break;
+            case 18:
+                //Chat settings changed (name, icon, id, public, type)
+                actionFuture=hc.chatGroupChats.refreshChat(action.fromChat);
+                break;
+            case 19:
+                //User permissions changed. Без permissions - setNotifyMode с веба, режим уведомлений в HCA локальный
+                JSONObject perm=parseData(action.data);
+                if(perm!=null&&perm.has("permissions")) {
+                    hc.chatGroupChats.setUserPermissions(action.fromChat,action.toId,perm.optInt("permissions",0));
+                    if(action.toId==hc.idUser&&hc.chatGroupChats.hasChatInDB(action.fromChat))hc.chatSpaces.reloadTree(action.fromChat);
+                }
+                break;
+            case 20:
+                //Read position (пространство или основной чат)
+                hc.chatSpaces.onReadPosition(action);
+                break;
+            case 21:
+                //Views changed (только WS), data {uid: число}
+                hc.chatGroupChats.onViewsAction(action.fromChat,action.data);
+                break;
+            case 22:
+                //Spaces tree changed. Ошибку 3 (приглашён, isJoin=0) loadTree только пишет в лог
+                if(hc.chatGroupChats.hasChatInDB(action.fromChat))hc.chatSpaces.reloadTree(action.fromChat);
+                break;
+            case 23:
+                //Poll votes changed (только WS): перечитать, если открыт чат
+                if(hc.chatInterface!=null) {
+                    actionFuture=hc.chatGroupChats.updatePoll(action.fromChat,action.fromMsg).thenAccept(ok->{
+                        if(ok&&hc.chatInterface!=null)hc.chatInterface.onPollChanged(action.fromChat,action.fromMsg);
+                    });
+                }
+                break;
+            case 24:
+                //User kicked: меня - убрать чат, как при выходе; другого (только getActions) - из списка участников
+                if(action.toId==hc.idUser) {
+                    hc.chatGroupChats.deleteChat(action.fromChat);
+                } else {
+                    hc.chatGroupChats.deleteChatUser(action.fromChat,action.toId);
+                }
+                break;
         }
         return actionFuture.thenApply(ignored->null);
+    }
+
+    /**
+     * data действия как JSON
+     *
+     * @param data Строка data
+     * @return JSON или null, если data не JSON
+     */
+    private static JSONObject parseData(String data) {
+        if(data==null||data.isEmpty())return null;
+        try {
+            return new JSONObject(data);
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

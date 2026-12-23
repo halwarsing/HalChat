@@ -1,8 +1,11 @@
 package halwarsing.net.halchatandroid.main;
 
+import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
+import android.os.Bundle;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatDelegate;
 
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
@@ -18,11 +21,14 @@ import java.security.Security;
 //Процесс с главным классом
 public class HalChatApp extends Application {
     //Theme
-    private static final String PREFS_APP="HalChatApp";
+    protected static final String PREFS_APP="HalChatApp";
     private static final String KEY_THEME="theme";
     protected static final int THEME_SYSTEM=0;
     protected static final int THEME_DARK=1;
     protected static final int THEME_LIGHT=2;
+
+    //Видимые экраны: частота опроса в режиме релея (HalChatPoll)
+    private int startedActivities=0;
 
     private HalChat hc;
     @Override
@@ -30,12 +36,46 @@ public class HalChatApp extends Application {
         super.onCreate();
         applyThemeMode(getThemeMode(this));
         Security.addProvider(new BouncyCastleProvider());
+        NetRoute.init(this);
         hc=new HalChat();
         hc.init(this.getApplicationContext());
+        registerActivityLifecycleCallbacks(new PollStateCallbacks());
+    }
+
+    //По всем экранам, а не onStart/onStop одного: при переходе список → чат onStop списка приходит после onResume чата
+    private class PollStateCallbacks implements ActivityLifecycleCallbacks {
+        @Override
+        public void onActivityStarted(@NonNull Activity activity) {
+            if(startedActivities++==0)HalChatPoll.setUiState(HalChatPoll.UI_APP);
+        }
+
+        @Override
+        public void onActivityStopped(@NonNull Activity activity) {
+            if(--startedActivities==0)HalChatPoll.setUiState(HalChatPoll.UI_BACKGROUND);
+        }
+
+        @Override public void onActivityCreated(@NonNull Activity activity,Bundle savedInstanceState) {}
+        @Override public void onActivityResumed(@NonNull Activity activity) {
+            HalPermissions.onScreenResumed(activity);
+            //Свёрнутому приложению Android останавливает сервис примерно через минуту, а экран при возврате заново не создаётся
+            if(hc.isLogIn)WebSocketService.start(activity);
+        }
+        @Override public void onActivityPaused(@NonNull Activity activity) {}
+        @Override public void onActivitySaveInstanceState(@NonNull Activity activity,@NonNull Bundle outState) {}
+        @Override public void onActivityDestroyed(@NonNull Activity activity) {}
     }
 
     public HalChat getHalChat() {
         return hc;
+    }
+
+    /**
+     * Виден ли хоть один экран приложения (входящий звонок открывается сразу полноэкранным)
+     *
+     * @return true, если приложение на экране
+     */
+    protected boolean isAppVisible() {
+        return startedActivities>0;
     }
 
     /**

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Квадратная отметка 22 (радиус 7): CheckBox android:button. Отмечена — градиент с белой галочкой.
+state_activated — ошибка (обязательная не отмечена): обводка halDanger-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <layer-list>
+            <item android:width="22dp" android:height="22dp">
+                <shape>
+                    <gradient
+                        android:angle="315"
+                        android:startColor="@color/accent1"
+                        android:endColor="@color/accent2"/>
+                    <corners android:radius="7dp"/>
+                </shape>
+            </item>
+            <item android:width="22dp" android:height="22dp" android:drawable="@drawable/ic_option_check"/>
+        </layer-list>
+    </item>
+    <item android:state_activated="true">
+        <shape>
+            <size android:width="22dp" android:height="22dp"/>
+            <stroke android:width="2dp" android:color="@color/halDanger"/>
+            <corners android:radius="7dp"/>
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <size android:width="22dp" android:height="22dp"/>
+            <stroke android:width="2dp" android:color="@color/halStroke2"/>
+            <corners android:radius="7dp"/>
+        </shape>
+    </item>
+</selector>

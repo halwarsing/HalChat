@@ -9,6 +9,8 @@ public class TaskExecutorManager {
     private static final int DOWNLOAD_THREADS = 4;
     //Вложения чатов (большие файлы), отдельно от аватарок и эмодзи
     private static final int FILE_DOWNLOAD_THREADS = 2;
+    //Файлы впрок (наборы эмодзи, аватарки не на экране), отдельно от того, что ждёт экран
+    private static final int PREFETCH_THREADS = 2;
     private static final int DECRYPT_THREADS = 2;
     private static final int AUDIO_THREADS = 2;
     //transferring passwords between users
@@ -34,6 +36,7 @@ public class TaskExecutorManager {
 
     private final ThreadPoolExecutor downloadExecutor;
     private final ThreadPoolExecutor fileDownloadExecutor;
+    private final ThreadPoolExecutor prefetchExecutor;
     private final ThreadPoolExecutor decryptExecutor;
     private final ThreadPoolExecutor audioExecutor;
     private final ThreadPoolExecutor passwordTExecutor;
@@ -54,6 +57,7 @@ public class TaskExecutorManager {
     private TaskExecutorManager() {
         downloadExecutor = createExecutor(DOWNLOAD_THREADS);
         fileDownloadExecutor = createExecutor(FILE_DOWNLOAD_THREADS);
+        prefetchExecutor = createExecutor(PREFETCH_THREADS);
         decryptExecutor = createExecutor(DECRYPT_THREADS);
         audioExecutor = createExecutor(AUDIO_THREADS);
         passwordTExecutor=createExecutor(PASSWORD_T_THREADS);
@@ -95,6 +99,17 @@ public class TaskExecutorManager {
      */
     public <T> CompletableFuture<T> submitFileDownload(String tag, Callable<T> task) {
         return submitCompletableTask(fileDownloadExecutor, tag, task);
+    }
+
+    /**
+     * Скачивание файла впрок в отдельном пуле
+     *
+     * @param tag Уникальный тег задачи
+     * @param task Задача
+     * @return Future с результатом, одна задача на тег
+     */
+    public <T> CompletableFuture<T> submitPrefetch(String tag, Callable<T> task) {
+        return submitCompletableTask(prefetchExecutor, tag, task);
     }
 
     public <T> Future<T> submitUpload(String tag, Callable<T> task) {
@@ -292,6 +307,7 @@ public class TaskExecutorManager {
     public void shutdownAll() {
         downloadExecutor.shutdownNow();
         fileDownloadExecutor.shutdownNow();
+        prefetchExecutor.shutdownNow();
         decryptExecutor.shutdownNow();
         audioExecutor.shutdownNow();
         passwordTExecutor.shutdownNow();

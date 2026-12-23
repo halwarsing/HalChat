@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Значок сервиса у аватара: пропущенный звонок (service 11, typeReq 7). Обводка — цвет панели, отделяет от аватара-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/halDanger"/>
+    <stroke android:width="2dp" android:color="@color/halPanelSolid"/>
+</shape>

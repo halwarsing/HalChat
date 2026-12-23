@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Глобус: «Все по ссылке», чужая ссылка в сканере, «Открыть в браузере»-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12,12m-8.5,0a8.5,8.5 0,1 1,17 0a8.5,8.5 0,1 1,-17 0M3.5,12h17M12,3.5c2.5,2.6 3.7,5.4 3.7,8.5s-1.2,5.9 -3.7,8.5c-2.5,-2.6 -3.7,-5.4 -3.7,-8.5s1.2,-5.9 3.7,-8.5z"
+        android:strokeColor="@color/accientBackground"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+</vector>

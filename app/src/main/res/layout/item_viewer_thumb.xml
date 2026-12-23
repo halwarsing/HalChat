@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Миниатюра 40 (радиус 8) в ленте просмотра фото: текущая — setSelected(true) (рамка 2 белая), остальные alpha 0.55. Нажатие — к этому фото-->
+<com.google.android.material.imageview.ShapeableImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/viewerThumb"
+    android:layout_width="40dp"
+    android:layout_height="40dp"
+    android:layout_marginEnd="4dp"
+    android:scaleType="centerCrop"
+    android:foreground="@drawable/hal_viewer_thumb"
+    android:alpha="0.55"
+    android:importantForAccessibility="no"
+    app:shapeAppearanceOverlay="@style/HalAvatarShape.Thumb"/>

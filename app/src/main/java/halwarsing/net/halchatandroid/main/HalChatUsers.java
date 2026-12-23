@@ -34,7 +34,62 @@ public class HalChatUsers {
             return true;
         }
         userCursor.close();
+        //Права могли измениться, а приглашённый - войти
+        db.execSQL("UPDATE `groupChatsUsers` SET `permissions`=?, `isJoin`=? WHERE `id`=?",new String[]{String.valueOf(user.permissions),user.isJoin?"1":"0",String.valueOf(user.id)});
         return false;
+    }
+
+    /**
+     * Сколько участников чата известно устройству, без приглашённых
+     *
+     * @param chatId UID чата
+     * @return Количество
+     */
+    public int getCountUsers(long chatId) {
+        Cursor cursor=db.rawQuery("SELECT COUNT(*) FROM `groupChatsUsers` WHERE `chatId`=? AND `isJoin`=1",new String[]{String.valueOf(chatId)});
+        int count=cursor.moveToFirst()?cursor.getInt(0):0;
+        cursor.close();
+        return count;
+    }
+
+    /**
+     * Исключает участника из чата (deleteUser). Приглашённого, который ещё не вошёл, сервер не исключает
+     *
+     * @param chatId UID чата
+     * @param userId id пользователя
+     * @return Future с ответом сервера
+     */
+    public CompletableFuture<JSONObject> deleteUser(long chatId,long userId) {
+        return hc.hcapi.apiReq("deleteUser",userParams(chatId,userId));
+    }
+
+    /**
+     * Меняет права участника
+     *
+     * @param chatId UID чата
+     * @param userId id пользователя
+     * @param permissions 0 - обычный, 1 - админ
+     * @return Future с ответом сервера
+     */
+    public CompletableFuture<JSONObject> changeUserPermissions(long chatId,long userId,int permissions) {
+        JSONObject params=userParams(chatId,userId);
+        try {
+            params.put("permissions",permissions);
+        } catch (JSONException e) {
+            Log.e(TAG,"changeUserPermissions",e);
+        }
+        return hc.hcapi.apiReq("changeUserPermissions",params);
+    }
+
+    private static JSONObject userParams(long chatId,long userId) {
+        JSONObject params=new JSONObject();
+        try {
+            params.put("chatId",chatId);
+            params.put("userId",userId);
+        } catch (JSONException e) {
+            Log.e(TAG,"userParams",e);
+        }
+        return params;
     }
 
     public CompletableFuture<HCUser> getChatUser(long chatId,long userId) {
@@ -64,27 +119,34 @@ public class HalChatUsers {
         return future;
     }
 
+    /**
+     * Все участники и приглашённые чата с сервера
+     *
+     * @param chatId UID чата
+     * @return Future со списком, null - ошибка сервера. Нет сети - завершается ошибкой
+     */
     public CompletableFuture<List<HCUser>> getChatUsers(long chatId) {
-        /*Cursor userCur=db.rawQuery("SELECT * FROM `groupChatsUsers` WHERE `isJoin`=1 ORDER BY `uid` DESC LIMIT 100",null);
-        List<HCUser> out=new ArrayList<>();
-        if (userCur!=null&&userCur.moveToFirst()) {
-            do {
-                out.add(getChatUserFromCursor(userCur));
-            } while (userCur.moveToNext());
-        }
-        userCur.close();
-        return out;*/
+        return loadPage(chatId,-1,new ArrayList<>());
+    }
+
+    /**
+     * Страница участников и все следующие за ней
+     *
+     * @param chatId UID чата
+     * @param lastId -1 - с начала, дальше из ответа
+     * @param users Куда добавлять
+     * @return Future с users
+     */
+    private CompletableFuture<List<HCUser>> loadPage(long chatId,long lastId,List<HCUser> users) {
         try {
             JSONObject postData=new JSONObject();
             postData.put("chatId",chatId);
             postData.put("count",1000);
-            postData.put("lastId",-1);
+            postData.put("lastId",lastId);
             return hc.hcapi.apiReq("getChatUsers",postData).thenCompose(res->{
                 try {
                     if(res.getInt("errorCode")==0) {
                         JSONArray usersArr=res.getJSONArray("users");
-                        List<HCUser> users=new ArrayList<>(usersArr.length());
-
                         for(int i=0;i<usersArr.length();i++) {
                             JSONObject userJson=usersArr.getJSONObject(i);
                             HNUser hnUser=hc.hnUsers.jsonInfoUserToHNUser(userJson);
@@ -93,7 +155,8 @@ public class HalChatUsers {
                             addUser(chatUser);
                             users.add(chatUser);
                         }
-                        return CompletableFuture.completedFuture(users);
+                        long next=res.optLong("lastId",-1);
+                        return next>0?loadPage(chatId,next,users):CompletableFuture.completedFuture(users);
                     } else {
                         Log.e(TAG,"getChatsUsersCW: "+res);
                     }
@@ -123,14 +186,18 @@ public class HalChatUsers {
     }
 
     protected HCUser getChatUserFromJson(JSONObject user,long chatId,HNUser hnUser) throws JSONException {
-        return new HCUser(
+        HCUser out=new HCUser(
                 -1,
                 user.getLong("uid"),
                 chatId,
                 user.getLong("id"),
                 (byte)user.getInt("permissions"),
-                true,
+                user.optInt("isJoin",1)==1,
                 hnUser
         );
+        out.joined=user.optLong("time");
+        out.lastOnline=user.optLong("lastOnline");
+        out.isOwner=user.optInt("isOwner")==1;
+        return out;
     }
 }

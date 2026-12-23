@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Белая подложка QR-карточки (радиус 22) и логотипа в центре QR (там радиус тот же — на 42 выглядит как скруглённый квадрат)-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/white"/>
+    <corners android:radius="22dp"/>
+</shape>

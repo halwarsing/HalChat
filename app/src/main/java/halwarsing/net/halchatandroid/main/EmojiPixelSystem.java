@@ -85,7 +85,7 @@ public class EmojiPixelSystem {
             packId=jsonData.getLong("id");
             name=jsonData.getString("name");
             icon=jsonData.getString("icon");
-            return new EmojiPack(-1,packId,name,icon);
+            return new EmojiPack(-1,packId,icon,name);
         } catch (JSONException e) {
             Log.e(TAG,"EmojiPackFromJson",e);
         }
@@ -145,7 +145,7 @@ public class EmojiPixelSystem {
                 SQLiteDatabase.CONFLICT_IGNORE
         );
 
-        hc.hd.getFileById(emojiPack.icon);
+        hc.hd.addHalDriveFile(emojiPack.icon);
 
         //download pixels
         JSONObject postData=new JSONObject();
@@ -187,8 +187,8 @@ public class EmojiPixelSystem {
                 SQLiteDatabase.CONFLICT_IGNORE
         );
 
-        hc.hd.getFileById(emoji.image);
-        hc.hd.getFileById(emoji.image64);
+        hc.hd.addHalDriveFile(emoji.image);
+        hc.hd.addHalDriveFile(emoji.image64);
     }
 
     protected List<Emoji> getListEmoji() {
@@ -346,7 +346,7 @@ public class EmojiPixelSystem {
                 SQLiteDatabase.CONFLICT_IGNORE
         );
 
-        hc.hd.getFileById(pixelsPack.icon);
+        hc.hd.addHalDriveFile(pixelsPack.icon);
 
         //download pixels
         JSONObject postData=new JSONObject();
@@ -388,7 +388,7 @@ public class EmojiPixelSystem {
                 SQLiteDatabase.CONFLICT_IGNORE
         );
 
-        hc.hd.getFileById(pixel.image);
+        hc.hd.addHalDriveFile(pixel.image);
     }
 
     protected List<Pixel> getListPixel() {

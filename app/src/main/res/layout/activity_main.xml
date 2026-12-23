@@ -1,37 +1,125 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--Список чатов: шапка, список, «+» (sheet_new_chat), нижние вкладки hal_tabbar-->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--Список чатов (прототип .team/prototypes/android/chat-list.html): шапка со сканером и колокольчиком, поле-кнопка «Поиск» и чипы фильтров
+(уезжают при прокрутке вниз, возвращаются вверх), полоса звонка и плашки — под чипами, список, «+» (sheet_new_chat), нижние вкладки.
+Над списком в том же месте: chatEmpty — «С чего начнём?» (чатов нет совсем), chatFilterEmpty — фильтр пуст, chatLoading / chatError — первый запуск без кэша.
+Под шапкой — newYearDecor (прототип newyear.html). Отступы системных панелей код ставит на main, поэтому слой начинается от верха шапки-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     tools:context=".main.MainActivity">
-    <include
-        android:id="@+id/toolbar"
-        layout="@layout/main_toolbar_layout"/>
-
-    <FrameLayout
+    <halwarsing.net.halchatandroid.views.NewYearView
+        android:id="@+id/newYearDecor"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_height="64dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone"/>
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/chatRecyclerView"
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+        <include
+            android:id="@+id/toolbar"
+            layout="@layout/main_toolbar_layout"/>
+
+        <androidx.coordinatorlayout.widget.CoordinatorLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:paddingTop="4dp"
-            android:paddingBottom="@dimen/halListBottom"
-            android:clipToPadding="false"/>
+            android:layout_height="0dp"
+            android:layout_weight="1">
 
-        <ImageButton
-            android:id="@+id/addChatImgBtn"
-            style="@style/HalFab"
-            android:layout_gravity="bottom|end"
-            android:layout_margin="16dp"
-            android:contentDescription="@string/hal_new_chat_desc"
-            android:src="@drawable/ic_meet_add"/>
-    </FrameLayout>
+            <com.google.android.material.appbar.AppBarLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@android:color/transparent"
+                android:stateListAnimator="@null"
+                app:elevation="0dp">
+                <!--width/height у include обязательны, иначе layout_scrollFlags и отступы не применятся-->
+                <include
+                    layout="@layout/hal_chat_search_bar"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="12dp"
+                    app:layout_scrollFlags="scroll|enterAlways|snap"/>
+                <include
+                    layout="@layout/hal_chat_filters"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:layout_scrollFlags="scroll|enterAlways|snap"/>
+                <!--Без флагов прокрутки — остаются на месте-->
+                <include layout="@layout/hal_call_strip"/>
+                <include layout="@layout/hal_relay_banner"/>
+                <!--Связи нет дольше 3 с, а список из БД виден. Вместе с relayBanner и chatError не показывается-->
+                <TextView
+                    android:id="@+id/offlineBanner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="12dp"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="4dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="6dp"
+                    android:background="@drawable/hal_offline"
+                    android:gravity="center"
+                    android:text="@string/space_offline"
+                    android:textColor="@color/halWarn"
+                    android:textSize="@dimen/halCaptionText"
+                    android:accessibilityLiveRegion="polite"
+                    android:visibility="gone"/>
+            </com.google.android.material.appbar.AppBarLayout>
 
-    <include layout="@layout/hal_tabbar"/>
-</LinearLayout>
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:layout_behavior="@string/appbar_scrolling_view_behavior">
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/chatRecyclerView"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="@dimen/halListBottom"
+                    android:clipToPadding="false"/>
+                <include
+                    android:id="@+id/chatEmpty"
+                    layout="@layout/hal_chats_empty"
+                    android:visibility="gone"/>
+                <!--Фильтр пуст: иконка и текст по фильтру (cl_filter_empty_ai / _dm / _groups), кнопка — «Чат с ИИ» / «Написать другу» / «Создать группу»-->
+                <include
+                    android:id="@+id/chatFilterEmpty"
+                    layout="@layout/hal_state"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="40dp"
+                    android:visibility="gone"/>
+                <include
+                    android:id="@+id/chatLoading"
+                    layout="@layout/hal_chats_loading"
+                    android:visibility="gone"/>
+                <!--Ошибка без кэша: cl_error + «Повторить». С кэшем и без сети — список из БД и hal_relay_banner/hal_offline, это не показываем-->
+                <include
+                    android:id="@+id/chatError"
+                    layout="@layout/hal_state"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="40dp"
+                    android:visibility="gone"/>
+            </FrameLayout>
+
+            <ImageButton
+                android:id="@+id/addChatImgBtn"
+                style="@style/HalFab"
+                android:layout_gravity="bottom|end"
+                android:layout_margin="16dp"
+                android:contentDescription="@string/hal_new_chat_desc"
+                android:src="@drawable/ic_meet_add"/>
+        </androidx.coordinatorlayout.widget.CoordinatorLayout>
+
+        <include layout="@layout/hal_tabbar"/>
+    </LinearLayout>
+</FrameLayout>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Значок сервиса у аватара: приглашение в чат и другое от HalChat-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:angle="315"
+        android:startColor="@color/accent1"
+        android:endColor="@color/accent2"/>
+    <stroke android:width="2dp" android:color="@color/halPanelSolid"/>
+</shape>

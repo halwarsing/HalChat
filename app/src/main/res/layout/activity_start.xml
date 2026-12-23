@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Стартовый экран без входа (StartActivity, auth.html 1.1–1.2) вместо RegActivity как первого: логотип 96 (ic_halchat — сам градиентный, без плитки),
+«HalChat», слоган с лендинга. startCreate → RegActivity, startLogin → AuthActivity, startQr → activity_qr_login (поток B).
+Строки о соглашениях нет — согласие при регистрации. «Назад» — выход из приложения-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:paddingStart="28dp"
+        android:paddingEnd="28dp">
+        <ImageView
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:src="@drawable/ic_halchat"
+            android:importantForAccessibility="no"/>
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:fontFamily="@font/manrope_extrabold"
+            android:textSize="30sp"
+            android:textColor="@color/halText"
+            android:text="@string/service_name"/>
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:textSize="@dimen/halBodyText"
+            android:textColor="@color/halMuted"
+            android:text="@string/auth_start_text"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="10dp">
+        <Button
+            android:id="@+id/startCreate"
+            style="@style/HalMainButton"
+            android:text="@string/auth_create"/>
+        <Button
+            android:id="@+id/startLogin"
+            style="@style/HalGhostButton"
+            android:layout_width="match_parent"
+            android:layout_marginTop="8dp"
+            android:text="@string/auth_have"/>
+        <Button
+            android:id="@+id/startQr"
+            style="@style/HalLinkButton"
+            android:text="@string/auth_qr"
+            app:icon="@drawable/ic_qr"
+            app:iconGravity="textStart"
+            app:iconTint="@null"/>
+    </LinearLayout>
+</LinearLayout>

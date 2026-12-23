@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Плитка участника группового голосового. Высота: 1–4 участника — halVoiceTile (2 в ряд), от 5 — halVoiceTileSmall (3 в ряд),
+в режиме 3 в ряд код уменьшает аватар до 48, ник до 12. Говорит — setSelected(true). С камерой: voiceTileVideo виден, аватар скрыт,
+ник в «таблетке» внизу (фон hal_voice_badge). Нажатие — «крупно», долгое — sheet_voice_member (на своей плитке меню нет)-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/halVoiceTile"
+    android:layout_margin="2dp"
+    android:background="@drawable/hal_voice_tile"
+    android:clickable="true"
+    android:focusable="true">
+    <!--Видео (рендерер LiveKit добавляет код), скругление по фону-->
+    <FrameLayout
+        android:id="@+id/voiceTileVideo"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_margin="4dp"
+        android:background="@drawable/hal_voice_video"
+        android:clipToOutline="true"
+        android:visibility="gone"/>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:padding="8dp">
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/voiceTileAvatar"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:scaleType="centerCrop"
+            android:importantForAccessibility="no"
+            app:shapeAppearanceOverlay="@style/HalAvatarShape.Round"
+            tools:src="@drawable/testicon"/>
+        <TextView
+            android:id="@+id/voiceTileName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:fontFamily="@font/manrope_extrabold"
+            android:textSize="@dimen/halSecondaryText"
+            android:textColor="@color/halText"
+            android:maxLines="1"
+            android:ellipsize="end"
+            tools:text="~max"/>
+    </LinearLayout>
+    <ImageView
+        android:id="@+id/voiceTileMuted"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="10dp"
+        android:padding="6dp"
+        android:background="@drawable/hal_voice_badge"
+        android:src="@drawable/ic_call_mic_off"
+        android:contentDescription="@string/call_state_off"
+        android:visibility="gone"
+        app:tint="@color/halDangerText"
+        tools:visibility="visible"/>
+</FrameLayout>

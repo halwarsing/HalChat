@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--«Основной чат» в дереве пространств. Цвет — tint-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4,5h16v11H9.5L4,20z"
+        android:strokeColor="@color/halIcon"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+</vector>

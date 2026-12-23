@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Пространства чата (BottomSheetDialog), раскрыта до 64dp от верха (высоту ставит код). Строки — item_space и item_space_users.
+«+» и пустой блок «Добавить» — только при canManage. Нет связи: spacesOffline видна, «+» скрыт. В поиске spacesFound «Найдено n», spacesFold скрыта-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingTop="8dp"
+    android:paddingBottom="12dp">
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/hal_sheet_grip"/>
+
+    <!--Шапка: «Пространства», справа «+» (видимая плитка на одной линии с spacesFold, 16 от края)-->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="20dp"
+        android:paddingEnd="9dp">
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView
+                style="@style/HalTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/spaces"/>
+            <TextView
+                android:id="@+id/spacesFound"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="@dimen/halCaptionText"
+                android:textColor="@color/halMuted"
+                android:visibility="gone"
+                tools:text="Найдено 3"
+                tools:visibility="visible"/>
+        </LinearLayout>
+        <ImageButton
+            android:id="@+id/spacesAdd"
+            android:layout_width="@dimen/halTouch"
+            android:layout_height="@dimen/halTouch"
+            android:padding="14dp"
+            android:scaleType="fitCenter"
+            android:background="@drawable/hal_add_small"
+            android:src="@drawable/ic_plus"
+            android:contentDescription="@string/space_add"
+            android:visibility="gone"
+            tools:visibility="visible"/>
+    </LinearLayout>
+
+    <!--Поиск и «Свернуть всё» одним рядом-->
+    <LinearLayout
+        android:id="@+id/spacesSearchRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/halEdgeWide"
+        android:layout_marginEnd="@dimen/halEdgeWide"
+        android:layout_marginBottom="8dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            app:boxBackgroundMode="none"
+            app:hintEnabled="false"
+            app:endIconMode="clear_text"
+            app:endIconTint="@color/halMuted">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/spacesSearch"
+                style="@style/HalInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/halTouch"
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp"
+                android:paddingEnd="48dp"
+                android:drawableStart="@drawable/ic_space_search"
+                android:drawablePadding="10dp"
+                android:textSize="@dimen/halBodyText"
+                android:hint="@string/space_search"
+                android:inputType="text"
+                android:imeOptions="actionSearch"
+                android:maxLines="1"
+                android:importantForAutofill="no"/>
+        </com.google.android.material.textfield.TextInputLayout>
+        <!--Иконку и описание меняет код: ic_space_collapse / ic_space_expand-->
+        <ImageButton
+            android:id="@+id/spacesFold"
+            android:layout_width="@dimen/halTouch"
+            android:layout_height="@dimen/halTouch"
+            android:layout_marginStart="8dp"
+            android:padding="14dp"
+            android:scaleType="fitCenter"
+            android:background="@drawable/hal_fold_btn"
+            android:src="@drawable/ic_space_collapse"
+            android:contentDescription="@string/space_collapse_all"/>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/spacesOffline"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/halEdgeWide"
+        android:layout_marginEnd="@dimen/halEdgeWide"
+        android:layout_marginBottom="8dp"
+        android:minHeight="@dimen/halTouch"
+        android:gravity="center_vertical"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:background="@drawable/hal_offline"
+        android:drawableStart="@drawable/ic_call_no_net"
+        android:drawablePadding="10dp"
+        android:drawableTint="@color/halWarn"
+        android:fontFamily="@font/manrope_bold"
+        android:textSize="@dimen/halSecondaryText"
+        android:textColor="@color/halWarn"
+        android:text="@string/space_offline"
+        android:accessibilityLiveRegion="polite"
+        android:visibility="gone"/>
+
+    <!--Дерево: строки 52 с полями 8 по бокам. Пока кэша нет — строки-скелеты, как в списке чатов-->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/spacesList"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:clipToPadding="false"
+        tools:listitem="@layout/item_space"/>
+
+    <TextView
+        android:id="@+id/spacesNone"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:textSize="@dimen/halSecondaryText"
+        android:textColor="@color/halMuted"
+        android:visibility="gone"
+        tools:text="Ничего не нашлось по «лобби»"/>
+
+    <!--Пространств нет: с canManage — «Добавить» (две карточки открывают sheet_space_edit с выбранным типом), без прав — одна строка-->
+    <LinearLayout
+        android:id="@+id/spacesEmpty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+        <TextView
+            style="@style/HalSectionLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="20dp"
+            android:layout_marginTop="14dp"
+            android:layout_marginBottom="6dp"
+            android:text="@string/space_add_label"/>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/halEdgeWide"
+            android:layout_marginEnd="@dimen/halEdgeWide"
+            android:orientation="horizontal"
+            android:baselineAligned="false">
+            <LinearLayout
+                android:id="@+id/spacesAddText"
+                style="@style/HalOption"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:layout_marginBottom="0dp"
+                android:minHeight="64dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp">
+                <ImageView style="@style/HalOptionIcon" android:layout_width="40dp" android:layout_height="40dp"
+                    android:src="@drawable/ic_space_text" app:tint="@color/accientBackground"/>
+                <LinearLayout style="@style/HalOptionText" android:layout_marginStart="10dp" android:layout_marginEnd="0dp">
+                    <TextView style="@style/HalOptionTitle" android:text="@string/space_type_text"/>
+                    <TextView style="@style/HalOptionDesc" android:textSize="@dimen/halSmallText" android:text="@string/space_type_text_desc"/>
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/spacesAddVoice"
+                style="@style/HalOption"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:layout_marginBottom="0dp"
+                android:minHeight="64dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp">
+                <ImageView style="@style/HalOptionIcon" android:layout_width="40dp" android:layout_height="40dp"
+                    android:src="@drawable/ic_space_voice" app:tint="@color/accientBackground"/>
+                <LinearLayout style="@style/HalOptionText" android:layout_marginStart="10dp" android:layout_marginEnd="0dp">
+                    <TextView style="@style/HalOptionTitle" android:text="@string/space_type_voice"/>
+                    <TextView style="@style/HalOptionDesc" android:textSize="@dimen/halSmallText" android:text="@string/space_type_voice_desc"/>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:paddingTop="10dp"
+            android:textSize="@dimen/halCaptionText"
+            android:textColor="@color/halMuted"
+            android:lineSpacingMultiplier="1.15"
+            android:text="@string/space_empty_hint"/>
+    </LinearLayout>
+    <TextView
+        android:id="@+id/spacesNoRights"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="8dp"
+        android:textSize="@dimen/halCaptionText"
+        android:textColor="@color/halMuted"
+        android:text="@string/space_empty_no_rights"
+        android:visibility="gone"/>
+
+    <!--getTree с ошибкой и кэша нет-->
+    <LinearLayout
+        android:id="@+id/spacesError"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:paddingTop="8dp"
+        android:visibility="gone">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:fontFamily="@font/manrope_extrabold"
+            android:textSize="@dimen/halNameText"
+            android:textColor="@color/halText"
+            android:text="@string/space_load_error"/>
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center"
+            android:textSize="@dimen/halSecondaryText"
+            android:textColor="@color/halMuted"
+            android:text="@string/space_load_error_text"/>
+        <Button
+            android:id="@+id/spacesRetry"
+            style="@style/HalGhostButton"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/halTouch"
+            android:minHeight="@dimen/halTouch"
+            android:layout_marginTop="10dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/space_retry"
+            app:icon="@drawable/ic_space_retry"/>
+    </LinearLayout>
+</LinearLayout>

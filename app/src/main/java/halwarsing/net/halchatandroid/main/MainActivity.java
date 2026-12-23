@@ -1,28 +1,29 @@
 package halwarsing.net.halchatandroid.main;
 
-import android.Manifest;
 import android.annotation.SuppressLint;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.content.pm.ShortcutManager;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
-import android.os.PowerManager;
-import android.provider.Settings;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.ImageView;
+import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -33,35 +34,77 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import org.json.JSONException;
 
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import halwarsing.net.halchatandroid.R;
 import halwarsing.net.halchatandroid.type.ChatListI;
 import halwarsing.net.halchatandroid.type.HCChat;
 import halwarsing.net.halchatandroid.type.HCMessage;
+import halwarsing.net.halchatandroid.type.HNUser;
+import halwarsing.net.halchatandroid.type.HalChatSpacesI;
 import halwarsing.net.halchatandroid.type.ShareData;
 import halwarsing.net.halchatandroid.type.ShareDataFiles;
 import halwarsing.net.halchatandroid.type.ShareDataText;
+import halwarsing.net.halchatandroid.views.NewYearView;
 
 //Главная страница со списком всех чатов
 public class MainActivity extends AppCompatActivity {
-    private static final int REQUEST_CODE_PERMISSIONS=322;
-    private static final int REQUEST_CODE_PERMISSIONS_NEW=345;
-    private static final int REQUEST_CODE_MANAGE_EXTERNAL_STORAGE=321;
     private static final String TAG="HCAMAIN";
+
+    //Обучение ждёт, пока список перестанет меняться
+    private static final int TRAINING_DELAY=400;
+    private boolean isTraining=false;
+    private final Runnable trainingStart=this::startTraining;
+
     protected HalChat hc=null;
     private RecyclerView chatRecyclerView;
     private ChatListI chatListI;
     private ChatListAdapter chatListAdapter=null;
     private ShareData shareData=null;
     private final HalChat.HalChatEvent onNewChatEvent=this::onNewChat;
+
+    //Приглашение, открытое до входа: после входа MainActivity создаётся заново и открывает его
+    private static Uri pendingLink;
+
+    //Фильтры и состояния списка. filter - FILTER_* из ChatListAdapter, запоминается до перезапуска приложения
+    private static final int[] FILTER_IDS={R.id.filterAll,R.id.filterDm,R.id.filterGroups,R.id.filterAi};
+    private static int filter=ChatListAdapter.FILTER_ALL;
+    private View chatEmpty,chatFilterEmpty,chatLoading,chatError;
+    private final HalChat.HalChatEvent onChatsCheckedEvent=args->runOnUiThread(()->{
+        updateListState();
+        updateOnline();
+    });
+    //Точки «в сети» обновляются, пока список на экране, мс
+    private static final long ONLINE_INTERVAL=60_000L;
+    private final Handler onlineHandler=new Handler(Looper.getMainLooper());
+    private final Runnable onlineRefresh=this::refreshOnline;
+    //Поиск, открытый с присланным из «Поделиться»: выбранный чат возвращается сюда, чтобы присланное ушло в него
+    private final ActivityResultLauncher<Intent> pickChatLauncher=registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),r->{
+        Intent data=r.getData();
+        if(r.getResultCode()==RESULT_OK&&data!=null&&hc!=null&&hc.isLogIn)openChat(data.getLongExtra("uid",-1),data.getStringExtra("name"));
+    });
+
+    private final HalPermissions permissions=new HalPermissions(this);
+
+    //Запасной канал
+    private View relayBanner;
+    private final Runnable relayListener=()->runOnUiThread(this::updateRelayBanner);
+
+    //«Нет связи» - через 3 с без связи, чтобы не мигала при смене сети. Проверяется раз в секунду, пока список на экране
+    private static final long OFFLINE_DELAY=3000;
+    private static final long OFFLINE_INTERVAL=1000;
+    private long offlineSince=0;
+    private final Handler offlineHandler=new Handler(Looper.getMainLooper());
+    private final Runnable offlineTick=this::checkOffline;
+
+    //Колокольчик
+    private final Runnable bellListener=this::updateBell;
+
+    //Звонки
+    private CallStrip callStrip;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -128,65 +171,24 @@ public class MainActivity extends AppCompatActivity {
         start();
     }
 
-    private void checkPermissions() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {  // Android 13 и выше
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED ||
-                    ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED ||
-                    ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED ||
-                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-
-                ActivityCompat.requestPermissions(this, new String[]{
-                        Manifest.permission.READ_MEDIA_AUDIO,
-                        Manifest.permission.READ_MEDIA_VIDEO,
-                        Manifest.permission.READ_MEDIA_IMAGES,
-                        Manifest.permission.POST_NOTIFICATIONS
-                }, REQUEST_CODE_PERMISSIONS_NEW);
-            }
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {  // Android 11 и выше
-            if (!Environment.isExternalStorageManager()) {
-                Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName()));
-                startActivityForResult(intent, REQUEST_CODE_MANAGE_EXTERNAL_STORAGE);
-            }
-        } else {  // Android 10 и ниже
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED ||
-                    ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-
-                ActivityCompat.requestPermissions(this, new String[]{
-                        Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                        Manifest.permission.READ_EXTERNAL_STORAGE
-                }, REQUEST_CODE_PERMISSIONS);
-            }
-        }
-
-    }
-
-    private void checkBatteryOptimization() {
-        // Проверка оптимизации батареи
-        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-        if (!pm.isIgnoringBatteryOptimizations(getPackageName())) {
-            Intent tintent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-            tintent.setAction(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-            tintent.setData(Uri.parse("package:" + getPackageName()));
-            startActivity(tintent);
-        }
-    }
-
     @SuppressLint("ScheduleExactAlarm")
     private void start() {
         HalChatApp app=(HalChatApp)getApplicationContext();
         hc=app.getHalChat();
 
-        if(!hc.isLogIn) {
-            startActivity(new Intent(MainActivity.this, RegActivity.class));
+        if(!hc.isLogIn||HalTraining.isPending(this,HalTraining.KEY_WELCOME)) {
+            if(Intent.ACTION_VIEW.equals(getIntent().getAction()))pendingLink=getIntent().getData();
+            startActivity(new Intent(this,hc.isLogIn?OnboardingActivity.class:StartActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            finish();
             return;
         }
 
         hc.chatGroupChats.checkSendMessages();
         hc.chatGroupChats.checkChats();
+        HalTraining.sendComplete(hc);
+        HalTraining.checkServer(hc);
 
-        checkPermissions();
-        checkBatteryOptimization();
-
+        //Разрешения при старте не спрашиваем: уведомления и фон - во вводной, файлы - через системный выбор
         WebSocketService.start(this);
 
         //Intent serviceIntent=new Intent(this,HalLPService.class);
@@ -291,23 +293,39 @@ public class MainActivity extends AppCompatActivity {
         return intent;
     }
 
-    protected void openChat(long uid,String name) {
-        Intent intent;
-        if (hc.chatGroupChats.hasPasswordChat(uid)) {
-            intent=new Intent(this,ChatActivity.class);
-            intent.putExtra("uid",uid);
+    /**
+     * Intent чата из списка или поиска: сам чат, а без пароля на устройстве - экран ввода пароля
+     *
+     * @param context Откуда открывается чат
+     * @param hc HalChat
+     * @param uid UID чата
+     * @param name Название чата
+     * @return Intent на ChatActivity или JoinChatActivity
+     */
+    protected static Intent getChatIntent(Context context,HalChat hc,long uid,String name) {
+        if(hc.chatGroupChats.hasPasswordChat(uid))return new Intent(context,ChatActivity.class).putExtra("uid",uid);
+        Intent intent=new Intent(context,JoinChatActivity.class);
+        intent.putExtra("uid",uid);
+        intent.putExtra("codeUser",hc.codeUser);
+        intent.putExtra("name",name);
+        return intent;
+    }
 
+    protected void openChat(long uid,String name) {
+        Intent intent=getChatIntent(this,hc,uid,name);
+        if (hc.chatGroupChats.hasPasswordChat(uid)) {
             //ShareData
             if(shareData!=null) {
                 if(shareData instanceof ShareDataText) {
                     intent.putExtra("shareDataText",((ShareDataText) shareData).getData());
                 } else if(shareData instanceof ShareDataFiles) {
-                    ArrayList<File> files=((ShareDataFiles) shareData).getFiles();
-                    String[] filesStr=new String[files.size()];
-                    for(int i=0;i<filesStr.length;i++) {
-                        filesStr[i]=files.get(i).getAbsolutePath();
-                    }
-                    intent.putExtra("shareDataFiles",filesStr);
+                    //Чат копирует файлы сам, поэтому право на чтение передаётся ему
+                    ArrayList<Uri> files=((ShareDataFiles) shareData).getFiles();
+                    ClipData clip=ClipData.newRawUri(null,files.get(0));
+                    for(int i=1;i<files.size();i++)clip.addItem(new ClipData.Item(files.get(i)));
+                    intent.putParcelableArrayListExtra("shareDataFiles",files);
+                    intent.setClipData(clip);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 }
                 shareData=null;
             }
@@ -315,11 +333,6 @@ public class MainActivity extends AppCompatActivity {
             startActivity(intent);
             return;
         }
-
-        intent=new Intent(this, JoinChatActivity.class);
-        intent.putExtra("uid",uid);
-        intent.putExtra("codeUser",hc.codeUser);
-        intent.putExtra("name",name);
 
         startActivity(intent);
         overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
@@ -346,16 +359,21 @@ public class MainActivity extends AppCompatActivity {
         //Set event on click buttons
         findViewById(R.id.addChatImgBtn).setOnClickListener((View v)->showNewChatSheet());
         HalTabs.setup(this,HalTabs.TAB_CHATS);
+        relayBanner=RelayBanner.bind(this);
+        callStrip=new CallStrip(this,null);
+        callStrip.start();
 
         chatRecyclerView=findViewById(R.id.chatRecyclerView);
         chatRecyclerView.setLayoutManager(new LinearLayoutManager(this));
 
-        chatListAdapter=new ChatListAdapter(hc.chatGroupChats.getChatInfoList(),this,hc);
+        chatListAdapter=new ChatListAdapter(hc.chatGroupChats.getChatInfoList(),filter,this,hc);
         chatRecyclerView.setAdapter(chatListAdapter);
+        setupListStates();
         chatListAdapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
             @Override
             public void onChanged() {
                 HalTabs.updateChatsBadge(MainActivity.this);
+                updateListState();
             }
 
             @Override
@@ -376,6 +394,177 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
+     * Поиск, чипы фильтров и блоки вместо списка (пусто, фильтр пуст, загрузка, ошибка)
+     *
+     * @return void
+     */
+    private void setupListStates() {
+        findViewById(R.id.toolbar_scan).setOnClickListener((View v)->startActivity(new Intent(this,ScannerActivity.class)));
+        findViewById(R.id.toolbar_notification).setOnClickListener((View v)->HalNotificationsSheet.show(this,hc));
+        setupSupportRow(findViewById(R.id.emptySupport));
+
+        findViewById(R.id.chatSearch).setOnClickListener((View v)->openSearch());
+        for(int i=0;i<FILTER_IDS.length;i++) {
+            int f=i;
+            View chip=findViewById(FILTER_IDS[i]);
+            chip.setSelected(f==filter);
+            chip.setOnClickListener((View v)->selectFilter(f));
+        }
+
+        chatEmpty=findViewById(R.id.chatEmpty);
+        chatFilterEmpty=findViewById(R.id.chatFilterEmpty);
+        chatLoading=findViewById(R.id.chatLoading);
+        chatError=findViewById(R.id.chatError);
+        findViewById(R.id.emptyFriend).setOnClickListener((View v)->openSearch());
+        findViewById(R.id.emptyInvite).setOnClickListener((View v)->InviteFriendsSheet.show(this,hc));
+        findViewById(R.id.emptyGroup).setOnClickListener((View v)->startActivity(new Intent(this,AddChatActivity.class)));
+        findViewById(R.id.emptyAi).setOnClickListener((View v)->startActivity(new Intent(this,AIListActivity.class)));
+        HalState.bind(chatError,R.drawable.ic_call_no_net,getString(R.string.cl_error),0,R.string.views_retry,R.drawable.ic_space_retry,()->{
+            hc.chatGroupChats.serverChatCount=HalChatGroupChats.SERVER_CHATS_UNKNOWN;
+            updateListState();
+            hc.chatGroupChats.checkChats();
+        });
+        updateListState();
+    }
+
+    /**
+     * Строка «Техподдержка» в пустом списке и в конце обычного: чат создаётся по нажатию
+     *
+     * @param row Разметка item_chat
+     * @return void
+     */
+    protected void setupSupportRow(View row) {
+        int[] unused={R.id.chatMuteIcon,R.id.chatLastMsgTime,R.id.chatStatus,R.id.chatUnreadDot,R.id.chatUnreadCount,R.id.chatSpacesUnread};
+        for(int id:unused)row.findViewById(id).setVisibility(View.GONE);
+        ((TextView)row.findViewById(R.id.chatName)).setText(R.string.cl_support);
+        ((TextView)row.findViewById(R.id.chatLastMsg)).setText(R.string.cl_support_text);
+        ((ImageView)row.findViewById(R.id.chatIcon)).setImageResource(R.drawable.ic_add_people);
+        TextView tag=row.findViewById(R.id.chatAiTag);
+        tag.setText(R.string.cl_support_tag);
+        tag.setVisibility(View.VISIBLE);
+        row.setOnClickListener((View v)->SupportChat.create(this,hc));
+    }
+
+    /**
+     * Плашка «Уведомления выключены» над чатами: нажатие - включить, ✕ - скрыть на 7 дней
+     *
+     * @param banner Разметка hal_notify_banner
+     * @return void
+     */
+    protected void setupNotifyBanner(View banner) {
+        banner.setOnClickListener((View v)->permissions.requestNotify());
+        banner.findViewById(R.id.notifyBannerHide).setOnClickListener((View v)->{
+            HalPermissions.hideBanner(this);
+            chatListAdapter.setBanner(false);
+        });
+    }
+
+    private void selectFilter(int f) {
+        filter=f;
+        for(int i=0;i<FILTER_IDS.length;i++)findViewById(FILTER_IDS[i]).setSelected(i==f);
+        chatListAdapter.setFilter(f);
+        chatRecyclerView.scrollToPosition(0);
+    }
+
+    /**
+     * Что показать вместо пустого списка: загрузку, ошибку, «С чего начнём?» или «Здесь пока пусто» у фильтра. Вызывать из UI-потока
+     *
+     * @return void
+     */
+    private void updateListState() {
+        if(chatListAdapter==null||chatEmpty==null)return;
+        View shown=null;
+        if(chatListAdapter.getTotalCount()==0) {
+            int count=hc.chatGroupChats.serverChatCount;
+            if(count==HalChatGroupChats.SERVER_CHATS_ERROR)shown=chatError;
+            //Больше 0 - чаты на сервере есть и сейчас добавляются в БД
+            else if(count!=0)shown=chatLoading;
+            else if(filter==ChatListAdapter.FILTER_ALL)shown=chatEmpty;
+        }
+        if(shown==null&&chatListAdapter.getRowCount()==0) {
+            bindFilterEmpty();
+            shown=chatFilterEmpty;
+        }
+        for(View v:new View[]{chatEmpty,chatFilterEmpty,chatLoading,chatError})v.setVisibility(v==shown?View.VISIBLE:View.GONE);
+        chatRecyclerView.setVisibility(shown==null?View.VISIBLE:View.GONE);
+        if(!isTraining&&shown!=chatLoading&&shown!=chatError&&HalTraining.isPending(this,HalTraining.KEY_MAIN)) {
+            View root=findViewById(R.id.main);
+            root.removeCallbacks(trainingStart);
+            root.postDelayed(trainingStart,TRAINING_DELAY);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        //Закрыли панель, которая не дала начать обучение
+        if(hasFocus)updateListState();
+    }
+
+    /**
+     * Обучение на главном экране, один раз после первого входа. Чатов нет - сначала лист «Позовите друзей»
+     *
+     * @return void
+     */
+    private void startTraining() {
+        //Без фокуса поверх открыт другой экран или панель: начнём, когда вернутся
+        if(isTraining||!HalChatFunctionsLib.isAliveContext(this)||!hasWindowFocus()||shareData!=null)return;
+        if(HalTraining.isChecking) {
+            updateListState();
+            return;
+        }
+        if(!HalTraining.isPending(this,HalTraining.KEY_MAIN))return;
+        isTraining=true;
+        if(chatListAdapter.getTotalCount()==0&&HalTraining.isPending(this,HalTraining.KEY_INVITE)) {
+            HalTraining.setShown(this,HalTraining.KEY_INVITE);
+            InviteFriendsSheet.showWelcome(this,hc,this::showTraining);
+            return;
+        }
+        showTraining();
+    }
+
+    private void showTraining() {
+        if(!HalChatFunctionsLib.isAliveContext(this))return;
+        List<TourOverlayView.Step> steps=new ArrayList<>();
+        steps.add(new TourOverlayView.Step(()->findViewById(R.id.chatSearch),R.string.tour_search,R.string.tour_search_desc).shape(4,16));
+        steps.add(new TourOverlayView.Step(()->findViewById(R.id.addChatImgBtn),R.string.tour_new,R.string.tour_new_desc).shape(4,20));
+        steps.add(new TourOverlayView.Step(()->findViewById(R.id.toolbar_scan),R.string.tour_scan,R.string.tour_scan_desc));
+        steps.add(new TourOverlayView.Step(()->findViewById(R.id.toolbar_notification),R.string.tour_bell,R.string.tour_bell_desc));
+        steps.add(new TourOverlayView.Step(()->findViewById(R.id.tabMeet),R.string.tour_explore,R.string.tour_explore_desc));
+        steps.add(new TourOverlayView.Step(()->findViewById(R.id.tabMarket),R.string.tour_shop,R.string.tour_shop_desc));
+        steps.add(new TourOverlayView.Step(()->findViewById(R.id.tabProfile),R.string.tour_profile,R.string.tour_profile_desc));
+        TourOverlayView.show(findViewById(android.R.id.content),getOnBackPressedDispatcher(),steps,0,0,HalTraining.mainStep,new TourOverlayView.Listener() {
+            @Override
+            public void onStep(int index) {
+                HalTraining.mainStep=index;
+            }
+
+            @Override
+            public void onEnd(boolean isSkipped) {
+                isTraining=false;
+                HalTraining.finishPart(hc,HalTraining.KEY_MAIN,isSkipped);
+            }
+        });
+    }
+
+    private void bindFilterEmpty() {
+        String title=getString(R.string.cl_filter_empty);
+        if(filter==ChatListAdapter.FILTER_AI) {
+            HalState.bind(chatFilterEmpty,R.drawable.ic_robot,title,R.string.cl_filter_empty_ai,R.string.cl_filter_action_ai,R.drawable.ic_robot,()->startActivity(new Intent(this,AIListActivity.class)));
+        } else if(filter==ChatListAdapter.FILTER_GROUPS) {
+            HalState.bind(chatFilterEmpty,R.drawable.ic_chat_people,title,R.string.cl_filter_empty_groups,R.string.cl_filter_action_groups,R.drawable.ic_pluschat,()->startActivity(new Intent(this,AddChatActivity.class)));
+        } else {
+            HalState.bind(chatFilterEmpty,R.drawable.ic_search,title,R.string.cl_filter_empty_dm,R.string.cl_filter_action_dm,R.drawable.ic_search,this::openSearch);
+        }
+    }
+
+    private void openSearch() {
+        Intent intent=new Intent(this,SearchActivity.class);
+        if(shareData!=null)pickChatLauncher.launch(intent.putExtra("pickChat",true));
+        else startActivity(intent);
+    }
+
+    /**
      * Нижняя панель «Новое» по кнопке «+»: написать другу, группа, чат с ИИ, приглашение
      *
      * @return void
@@ -385,7 +574,7 @@ public class MainActivity extends AppCompatActivity {
         sheet.setContentView(R.layout.sheet_new_chat);
         sheet.findViewById(R.id.newChatFriend).setOnClickListener((View v)->{
             sheet.dismiss();
-            startActivity(new Intent(this,SearchPeopleActivity.class));
+            openSearch();
         });
         sheet.findViewById(R.id.newChatGroup).setOnClickListener((View v)->{
             sheet.dismiss();
@@ -397,10 +586,7 @@ public class MainActivity extends AppCompatActivity {
         });
         sheet.findViewById(R.id.newChatInvite).setOnClickListener((View v)->{
             sheet.dismiss();
-            Intent send=new Intent(Intent.ACTION_SEND);
-            send.setType("text/plain");
-            send.putExtra(Intent.EXTRA_TEXT,getString(R.string.hal_invite_text));
-            startActivity(Intent.createChooser(send,getString(R.string.hal_new_invite)));
+            InviteFriendsSheet.show(this,hc);
         });
         sheet.show();
     }
@@ -410,6 +596,115 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
 
         hc.addEventListener("onNewChat",onNewChatEvent);
+        hc.addEventListener("onChatsChecked",onChatsCheckedEvent);
+        if(chatListAdapter!=null) {
+            chatListAdapter.setBanner(HalPermissions.isBannerShown(this));
+            findViewById(R.id.newYearDecor).setVisibility(NewYearView.isSeason()?View.VISIBLE:View.GONE);
+        }
+        updateListState();
+        //События звонков WS HalChat не получает: входящий проверяется при открытии приложения
+        HalCall.checkIncoming(this);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        NetRoute.addListener(relayListener);
+        updateRelayBanner();
+        if(callStrip!=null)callStrip.start();
+        if(hc!=null&&hc.chatSpaces!=null) {
+            hc.chatSpaces.addListener(spacesListener);
+            updateSpacesUnread();
+        }
+        if(chatListAdapter!=null) {
+            HalNotifications.addListener(bellListener);
+            updateBell();
+            refreshOnline();
+            offlineSince=0;
+            checkOffline();
+        }
+    }
+
+    private void checkOffline() {
+        offlineHandler.removeCallbacks(offlineTick);
+        offlineHandler.postDelayed(offlineTick,OFFLINE_INTERVAL);
+        HalChatWS ws=hc.chatWS;
+        if(!NetRoute.isOffline(ws!=null&&ws.isReady()))offlineSince=0;
+        else if(offlineSince==0)offlineSince=SystemClock.elapsedRealtime();
+        updateOfflineBanner();
+    }
+
+    private void updateOfflineBanner() {
+        View banner=findViewById(R.id.offlineBanner);
+        if(banner==null||chatListAdapter==null)return;
+        boolean isShown=offlineSince!=0&&SystemClock.elapsedRealtime()-offlineSince>=OFFLINE_DELAY
+                &&!NetRoute.isRelay()&&chatListAdapter.getTotalCount()>0;
+        banner.setVisibility(isShown?View.VISIBLE:View.GONE);
+    }
+
+    private void refreshOnline() {
+        onlineHandler.removeCallbacks(onlineRefresh);
+        onlineHandler.postDelayed(onlineRefresh,ONLINE_INTERVAL);
+        hc.chatGroupChats.refreshLastOnlines().thenRun(()->runOnUiThread(this::updateOnline));
+        //Без Google-сервисов push нет, поэтому счётчик колокольчика обновляется и здесь
+        HalNotifications.load(hc,true).exceptionally(error->{
+            Log.e(TAG,"getNotifications",error);
+            return null;
+        });
+    }
+
+    private void updateBell() {
+        int count=HalNotifications.getCount();
+        TextView counter=findViewById(R.id.toolbar_notification_count);
+        counter.setText(count>9?getString(R.string.hn_ntf_counter_max):String.valueOf(count));
+        counter.setVisibility(count>0?View.VISIBLE:View.GONE);
+        findViewById(R.id.toolbar_notification).setContentDescription(count>0?getResources().getQuantityString(R.plurals.hn_ntf_desc,count,count):getString(R.string.hn_ntf_title));
+    }
+
+    private void updateOnline() {
+        if(chatListAdapter!=null&&HalChatFunctionsLib.isAliveContext(this))chatListAdapter.updateOnline();
+    }
+
+    @Override
+    protected void onStop() {
+        onlineHandler.removeCallbacks(onlineRefresh);
+        offlineHandler.removeCallbacks(offlineTick);
+        HalNotifications.removeListener(bellListener);
+        NetRoute.removeListener(relayListener);
+        if(callStrip!=null)callStrip.stop();
+        if(hc!=null&&hc.chatSpaces!=null)hc.chatSpaces.removeListener(spacesListener);
+        super.onStop();
+    }
+
+    private final HalChatSpacesI spacesListener=new HalChatSpacesI() {
+        @Override
+        public void onSpacesChanged(long chatId) {
+            updateSpacesUnread();
+        }
+
+        @Override
+        public void onVoiceChanged(long chatId) {}
+    };
+
+    /**
+     * Метки непрочитанного в пространствах (item_chat chatSpacesUnread): счёт в фоне, показ в UI-потоке
+     *
+     * @return void
+     */
+    private void updateSpacesUnread() {
+        CompletableFuture.supplyAsync(hc.chatSpaces::getUnreadTotals).thenAccept(counts->runOnUiThread(()->{
+            if(chatListAdapter!=null&&!isFinishing())chatListAdapter.setSpacesUnread(counts);
+        }));
+    }
+
+    /**
+     * Плашка «Ограниченный интернет», пока работает запасной канал (NetRoute, режим RELAY). Вызывать из UI-потока
+     *
+     * @return void
+     */
+    private void updateRelayBanner() {
+        RelayBanner.update(relayBanner);
+        updateOfflineBanner();
     }
 
     private void onNewChat(Object... args) {
@@ -442,26 +737,6 @@ public class MainActivity extends AppCompatActivity {
         return true;
     }
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQUEST_CODE_PERMISSIONS) {
-            if (grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED) {
-                start();
-            } else {
-                finishAndRemoveTask();
-            }
-        } else if (requestCode==REQUEST_CODE_PERMISSIONS_NEW) {
-            if(grantResults.length>3&&grantResults[0]==PackageManager.PERMISSION_GRANTED&&
-            grantResults[1]==PackageManager.PERMISSION_GRANTED&&grantResults[2]==PackageManager.PERMISSION_GRANTED&&
-            grantResults[3]==PackageManager.PERMISSION_GRANTED) {
-                start();
-            } else {
-                finishAndRemoveTask();
-            }
-        }
-    }
-
     //Share data
 
     @Override
@@ -472,34 +747,59 @@ public class MainActivity extends AppCompatActivity {
 
     //NAF SHARE CHAT
 
-    private File saveTempFileFromUri(Uri fileUri) {
-        try {
-            //Загрузка изображения
-            InputStream inputStream=getContentResolver().openInputStream(fileUri);
-            String fileName = HalChatFunctionsLib.getFileNameFromUri(getContentResolver(), fileUri);
-            if (fileName == null) {
-                fileName = new File(fileUri.getPath()).getName(); // Резервное имя, если имя файла не удалось получить
-            }
-            File tempFile=new File(hc.hd.directory,fileName);
-
-            try (OutputStream outputStream= Files.newOutputStream(tempFile.toPath())) {
-                byte[] buffer=new byte[8192];
-                int bytesRead;
-
-                while((bytesRead=inputStream.read(buffer))!=-1) {
-                    outputStream.write(buffer,0,bytesRead);
-                }
-                outputStream.flush();
-            } finally {
-                if(inputStream!=null) {
-                    inputStream.close();
-                }
-            }
-            return tempFile;
-        }catch (IOException e) {
-            Log.e(TAG,"saveTempFIleFromUri",e);
+    /**
+     * Открывает приглашение: hc://join/<uid>/<пароль> или https://halchat.halwarsing.net/join/<id>/<хэш>#<пароль>, приглашение в голосовое /call/...
+     * либо личную ссылку halch.at/~ник (/@ник). Без пароля в ссылке его вводит человек. Не вошёл - ссылка ждёт входа
+     *
+     * @param link Ссылка
+     * @return void
+     */
+    private void openLink(Uri link) {
+        if(!hc.isLogIn) {
+            pendingLink=link;
+            return;
         }
-        return null;
+        List<String> segments=link.getPathSegments();
+        Intent intent=new Intent(this,JoinChatByLinkActivity.class);
+        if("join".equals(link.getHost())&&!segments.isEmpty()) {
+            intent.putExtra("chatId",segments.get(0));
+            if(segments.size()>1)intent.putExtra("psw",segments.get(1));
+        } else if(segments.size()>1&&("join".equals(segments.get(0))||"call".equals(segments.get(0)))) {
+            //Приглашение в голосовое: /call/<id>/<пространство>[/<хэш>]#<пароль>
+            if("call".equals(segments.get(0))&&segments.size()>2)intent.putExtra("voiceId",segments.get(2));
+            intent.putExtra("linkId",segments.get(1));
+            intent.putExtra("psw",link.getFragment());
+        } else if(!segments.isEmpty()&&(segments.get(0).startsWith("~")||segments.get(0).startsWith("@"))) {
+            openNick(HalLinks.parseNick(segments.get(0)));
+            return;
+        } else {
+            return;
+        }
+        startActivity(intent);
+    }
+
+    /**
+     * Открывает личку с человеком из ссылки halch.at/~ник. Своя ссылка - остаётся список чатов
+     *
+     * @param nickname Ник без «~»
+     * @return void
+     */
+    private void openNick(String nickname) {
+        if(nickname.equalsIgnoreCase(hc.nickname))return;
+        hc.hcapi.searchPeople(nickname).whenComplete((res,error)->runOnUiThread(()->{
+            if(!HalChatFunctionsLib.isAliveContext(this))return;
+            if(error!=null||res==null) {
+                Toast.makeText(this,R.string.call_failed_network,Toast.LENGTH_SHORT).show();
+                return;
+            }
+            for(HNUser user:HNUser.listFromJson(res.optJSONArray("users"),hc.idUser)) {
+                if(!user.nickname.equalsIgnoreCase(nickname))continue;
+                //Без autoStart: ссылку мог открыть чужой сайт, новый чат создаём только по нажатию
+                startActivity(new Intent(this,CreatePrivateChatActivity.class).putExtra("toId",user.id));
+                return;
+            }
+            Toast.makeText(this,getString(R.string.link_nick_not_found,nickname),Toast.LENGTH_SHORT).show();
+        }));
     }
 
     private void handleSharedData(Intent intent) {
@@ -509,18 +809,11 @@ public class MainActivity extends AppCompatActivity {
         Uri data=intent.getData();
 
         if(Intent.ACTION_VIEW.equals(action) && data!=null) {
-            String host=data.getHost();
-            String path=data.getPath();
-            if(host.equals("join")) {
-                //TODO: PROVERKA
-                List<String> segments=data.getPathSegments();
-                if(segments.size()!=2)return;
-
-                Intent newintent=new Intent(MainActivity.this, JoinChatByLinkActivity.class);
-                newintent.putExtra("chatId",segments.get(0));
-                newintent.putExtra("psw",segments.get(1));
-                startActivity(newintent);
-            }
+            openLink(data);
+        } else if(hc.isLogIn&&pendingLink!=null) {
+            Uri link=pendingLink;
+            pendingLink=null;
+            openLink(link);
         } else if (intent.hasExtra("shared_text")) {
             String text = intent.getStringExtra("shared_text");
             // Отправь в чат
@@ -541,18 +834,15 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * Копирует присланные файлы во временные и запоминает их для отправки. Файлы, которые не удалось прочитать, пропускаются
+     * Запоминает присланные файлы для отправки, копирует и загружает их выбранный чат
      *
      * @param uris Файлы (может быть null)
      * @return void
      */
     private void setShareFiles(ArrayList<Uri> uris) {
         if(uris==null)return;
-        ArrayList<File> files=new ArrayList<>();
-        for(Uri uri:uris) {
-            File file=uri==null?null:saveTempFileFromUri(uri);
-            if(file!=null)files.add(file);
-        }
+        ArrayList<Uri> files=new ArrayList<>();
+        for(Uri uri:uris)if(uri!=null)files.add(uri);
         if(!files.isEmpty())shareData=new ShareDataFiles(files);
     }
 

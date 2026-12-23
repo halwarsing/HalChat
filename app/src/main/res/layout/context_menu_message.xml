@@ -7,15 +7,17 @@
     android:background="@drawable/menu_background"
     android:elevation="8dp"
     android:padding="6dp">
+    <!--Реакции ячейками по 40dp (около 6 в ряд), два ряда, остальные прокруткой-->
     <GridView
         android:id="@+id/reaction_emoji_grid"
         android:layout_width="match_parent"
-        android:layout_height="112dp"
+        android:layout_height="88dp"
+        android:columnWidth="40dp"
         android:horizontalSpacing="4dp"
-        android:numColumns="3"
+        android:numColumns="auto_fit"
         android:overScrollMode="ifContentScrolls"
         android:scrollbars="vertical"
-        android:stretchMode="columnWidth"
+        android:stretchMode="spacingWidthUniform"
         android:verticalSpacing="4dp"/>
 
     <View

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Трубка на «Принять» покачивается: три качания, пауза, повтор-->
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="1400"
+    android:repeatCount="infinite"
+    android:interpolator="@android:interpolator/linear">
+    <propertyValuesHolder android:propertyName="rotation">
+        <keyframe android:fraction="0" android:value="0"/>
+        <keyframe android:fraction="0.1" android:value="-14"/>
+        <keyframe android:fraction="0.2" android:value="14"/>
+        <keyframe android:fraction="0.3" android:value="-14"/>
+        <keyframe android:fraction="0.4" android:value="14"/>
+        <keyframe android:fraction="0.5" android:value="-14"/>
+        <keyframe android:fraction="0.6" android:value="0"/>
+        <keyframe android:fraction="1" android:value="0"/>
+    </propertyValuesHolder>
+</objectAnimator>

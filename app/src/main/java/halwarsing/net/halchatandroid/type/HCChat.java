@@ -30,4 +30,13 @@ public class HCChat {
         this.isAllowComments=isAllowComments;
         this.description=description;
     }
+
+    /**
+     * Личный чат (chatType 1 или 3): в нём только двое, приглашать в него нельзя
+     *
+     * @return true, если чат личный
+     */
+    public boolean isPrivate() {
+        return chatType==1||chatType==3;
+    }
 }

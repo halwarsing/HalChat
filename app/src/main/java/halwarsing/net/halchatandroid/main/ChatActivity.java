@@ -6,7 +6,6 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.BitmapFactory;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -27,6 +26,7 @@ import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
 import android.text.TextWatcher;
+import android.text.format.Formatter;
 import android.text.style.ImageSpan;
 import android.util.Log;
 import android.view.Gravity;
@@ -42,11 +42,11 @@ import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
@@ -55,19 +55,18 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.widget.Toolbar;
-import androidx.core.app.ActivityCompat;
+import androidx.core.app.ActivityOptionsCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.lifecycle.Lifecycle;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
-import com.google.android.material.imageview.ShapeableImageView;
 import com.bumptech.glide.request.target.CustomTarget;
 import com.bumptech.glide.request.transition.Transition;
+import com.google.android.material.progressindicator.CircularProgressIndicator;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -84,8 +83,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -107,9 +108,11 @@ import halwarsing.net.halchatandroid.type.HCAction;
 import halwarsing.net.halchatandroid.type.HCChat;
 import halwarsing.net.halchatandroid.type.HCFile;
 import halwarsing.net.halchatandroid.type.HCMessage;
+import halwarsing.net.halchatandroid.type.HCSpace;
 import halwarsing.net.halchatandroid.type.HCUser;
 import halwarsing.net.halchatandroid.type.HNUser;
 import halwarsing.net.halchatandroid.type.HalChatI;
+import halwarsing.net.halchatandroid.type.HalChatSpacesI;
 import halwarsing.net.halchatandroid.type.MessageReaction;
 import halwarsing.net.halchatandroid.type.PersonAI;
 import halwarsing.net.halchatandroid.type.Pixel;
@@ -125,6 +128,26 @@ public class ChatActivity extends AppCompatActivity {
     private EditText messageInput;
     private long chatId;
     private long commentId;
+    //Пространство: 0 - основной чат. Комментарии открываются с пространством поста
+    private long spaceUid;
+    private HCSpace space;
+    private boolean spaceRemoved=false,treeChecked=false;
+    private View spaceEmpty,spaceRemovedBanner,spaceRemovedFooter,composer;
+    private TextView spacesCount;
+    //Дерево для шапки и ссылок #адрес (UI-поток)
+    private SpaceTree spaceTree=new SpaceTree(new ArrayList<>());
+    //Голосовое из ссылки /call/, открывается один раз после загрузки дерева
+    private String linkVoiceId;
+    private static final java.util.regex.Pattern SPACE_LINK=java.util.regex.Pattern.compile("#([a-zA-Zа-яА-ЯёЁ0-9](?:[a-zA-Zа-яА-ЯёЁ0-9_\\-]*[a-zA-Zа-яА-ЯёЁ0-9])?)");
+    private final HalChatSpacesI spacesListener=new HalChatSpacesI() {
+        @Override
+        public void onSpacesChanged(long changedChatId) {
+            if(changedChatId==chatId)runOnUiThread(ChatActivity.this::updateSpaceViews);
+        }
+
+        @Override
+        public void onVoiceChanged(long changedChatId) {}
+    };
     private static final String TAG="HCChatA";
     protected HCChat chat;
     private List<HCFile> selectedFiles=new ArrayList<>();
@@ -143,15 +166,10 @@ public class ChatActivity extends AppCompatActivity {
     private Runnable timerRunnable;
     private LinearLayout recordingLayout;
     private TextView timerText;
-    private boolean isSendedAudio=false;
     private ImageButton pauseButton, deleteButton, sendRecordButton;
-    private static final int REQUEST_RECORD_AUDIO_PERMISSION = 200;
-    private boolean permissionToRecordAccepted = false;
-    private final String[] permissions = {Manifest.permission.RECORD_AUDIO};
-
-    //Saving files (до Android 10 нужно WRITE_EXTERNAL_STORAGE)
-    private static final int REQUEST_SAVE_FILES_PERMISSION = 201;
-    private HCMessage pendingSaveMessage;
+    private boolean isRecordPaused=false;
+    private long pausedElapsed=0; //Сколько записано до паузы, мс
+    private final HalPermissions permissions=new HalPermissions(this);
 
     //Answer / Edit Message
     private LinearLayout answerDiv;
@@ -162,12 +180,33 @@ public class ChatActivity extends AppCompatActivity {
 
     //History load
     private boolean isLoadingHistory=false;
+    //Догрузка с сервера при открытии приходит параллельно с чтением БД: показывается после первого показа
+    private boolean isInitialShown=false;
+    private boolean isSyncPending=false;
     private boolean hasMoreOldHistory=true;
     private boolean hasMoreNewHistory=false;
-    private long seenMsgId=-1;
     private boolean isUserHistoryScroll=false;
     private static final int BOTTOM_BUTTON_THRESHOLD=10;
     private static final int VISIBLE_THRESHOLD=50; //За сколько сообщений до конца загружать историю
+
+    //Views: чужие сообщения, побывавшие на экране, уходят в viewMessages не чаще раза в секунду (UI-поток)
+    private static final long VIEWS_SEND_DELAY_MS=1000;
+    private static final int VIEWS_BATCH=100; //Предел viewMessages
+    private static final float VIEWS_SHOWN_PART=0.6f; //Сообщение на экране, если видно 60 % его высоты или 60 % высоты ленты
+    private final Set<Long> viewSent=new HashSet<>();
+    private final Set<Long> viewRetried=new HashSet<>();
+    private final LinkedHashSet<Long> viewQueue=new LinkedHashSet<>();
+    private final Handler viewsHandler=new Handler(Looper.getMainLooper());
+    private final Runnable viewsSendRunnable=this::sendMessagesViews;
+    private boolean isViewsScheduled=false;
+    private boolean isChatShown=false;
+    //Позиция прочитанного по увиденному (локально, до ответа сервера)
+    private long viewedPosition=0;
+    //Позиция прочитанного при открытии: чужие сообщения после неё ниже экрана - счётчик на «вниз» (комментарии - -1, без счётчика)
+    private volatile long openReadPosition=-1;
+    private TextView scrollToBottomCount;
+    //Владелец или permissions≠0: «Кто смотрел» и у чужих сообщений
+    private boolean isChatAdmin=false;
 
     //Emoji / Pixel
     private Button emojisSelectBtn, pixelsSelectBtn;
@@ -192,6 +231,13 @@ public class ChatActivity extends AppCompatActivity {
             }
     );
 
+    //Просмотр фото возвращает, что сделать с сообщением
+    private final ActivityResultLauncher<Intent> imageViewerLauncher=registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),r->{
+        Intent data=r.getData();
+        if(r.getResultCode()!=RESULT_OK||data==null||messageAdapter==null)return;
+        onImageViewerAction(data.getIntExtra(ImageViewerActivity.EXTRA_ACTION,0),data.getLongExtra(ImageViewerActivity.EXTRA_MSG,-1));
+    });
+
     //Pinned messages
     private ImageButton pinnedMsgBtn;
     private TextView pinnedMsgNickname, pinnedMsgText;
@@ -206,6 +252,18 @@ public class ChatActivity extends AppCompatActivity {
     private Future<?> initialHistoryFuture;
     private Future<?> pinnedLoadFuture;
     private int countUploadFiles=0;
+    private final Map<Integer,CompletableFuture<HCFile>> uploads=new HashMap<>(); // номер вложения → загрузка, только UI-поток
+    private final HalChatGroupChats.HCFileUploadEvent fileUploadEvent=new HalChatGroupChats.HCFileUploadEvent() {
+        @Override
+        public void onUpload(HCFile file,int uid) {
+            runOnUiThread(()->addFileToSend(file,uid));
+        }
+
+        @Override
+        public void onProgress(HCFile file,int uid,long loaded,long total) {
+            runOnUiThread(()->setProgressFile(uid,loaded,total));
+        }
+    };
 
     //Message search
     private static final long MESSAGE_SEARCH_JUMP_DELAY_MS=150;
@@ -227,8 +285,6 @@ public class ChatActivity extends AppCompatActivity {
 
     //Private chat user status
     private static final long USER_STATUS_REFRESH_INTERVAL_MS=15_000L;
-    private static final long USER_ONLINE_THRESHOLD_MS=180_000L;
-    private static final long USER_RECENTLY_ONLINE_THRESHOLD_MS=600_000L;
     private final Handler userStatusHandler=new Handler(Looper.getMainLooper());
     private final Runnable userStatusUpdateRunnable=this::updatePrivateChatUserStatus;
     private TextView userStatusText;
@@ -244,6 +300,19 @@ public class ChatActivity extends AppCompatActivity {
     private View ai_loading_view=null;
     private FrameLayout mainFrame=null;
     private AILoading aiLoading=null;
+
+    //Запасной канал
+    private View relayBanner;
+    private final Runnable relayListener=()->runOnUiThread(this::updateRelayBanner);
+
+    //Звонки
+    private CallStrip callStrip;
+    private ImageButton buttonCall;
+
+    //Обучение ждёт, пока лента перестанет меняться
+    private static final int TRAINING_DELAY=400;
+    private boolean isTraining=false;
+    private final Runnable trainingStart=this::startTraining;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -276,11 +345,14 @@ public class ChatActivity extends AppCompatActivity {
         setSupportActionBar(toolbar);
 
         Objects.requireNonNull(getSupportActionBar()).setDisplayShowTitleEnabled(false);
+        relayBanner=RelayBanner.bind(this);
 
         HalChatApp app=(HalChatApp)getApplicationContext();
         hc=app.getHalChat();
         chatId=getIntent().getLongExtra("uid",-1);
         commentId=getIntent().getLongExtra("commentId",-1);
+        spaceUid=getIntent().getLongExtra("spaceUid",0);
+        if(savedInstanceState==null)linkVoiceId=getIntent().getStringExtra("voiceId");
 
         NotificationHelper.clearChatNotifications(this,chatId);
 
@@ -303,6 +375,10 @@ public class ChatActivity extends AppCompatActivity {
         buttonBack=findViewById(R.id.toolbar_back);
         buttonMenu=findViewById(R.id.toolbar_menu);
         buttonSearch=findViewById(R.id.toolbar_search);
+        buttonCall=findViewById(R.id.toolbar_call);
+        buttonCall.setOnClickListener((View v)->startPrivateCall());
+        callStrip=new CallStrip(this,this::updateCallButton);
+        updateCallButton();
         panelChat=findViewById(R.id.toolbar_panel_chat);
         sendButton=findViewById(R.id.send_button);
         menuButton=findViewById(R.id.menu_button);
@@ -355,7 +431,9 @@ public class ChatActivity extends AppCompatActivity {
         //Init
         messagesRecyclerView=findViewById(R.id.messages_recycler_view);
         scrollToBottomButton=findViewById(R.id.scrollToBottomButton);
+        scrollToBottomCount=findViewById(R.id.scrollToBottomCount);
         messageInput=findViewById(R.id.message_input);
+        isChatAdmin=hc.chatGroupChats.isChatAdmin(chatId);
         messageAdapter=new MessageAdapter(new ArrayList<>(),this,hc,chat.password);
 
         //reverse messages
@@ -365,26 +443,27 @@ public class ChatActivity extends AppCompatActivity {
         messagesRecyclerView.setLayoutManager(layoutManager);
         messagesRecyclerView.setAdapter(messageAdapter);
 
-        //HCPlugins
-        if(commentId==-1)initPlugins();
+        //HCPlugins (плагины работают с основным чатом)
+        if(commentId==-1&&spaceUid==0)initPlugins();
 
         //ChatInterface
         chatInterfaceCallback=new HalChatI() {
 
             @Override
             public boolean onNewMessage(HCMessage data) {
-                if(data.chatId==chatId) {
+                if(isOwnPlace(data)) {
                     runOnUiThread(() -> {
                         if(!isFinishing()&&!isDestroyed())ChatActivity.this.onNewMessage(data);
                     });
                     return true;
                 }
-                return false;
+                //То же пространство (лента или комментарии рядом) - без уведомления, как раньше в основном чате
+                return data.chatId==chatId&&data.fromSpace==spaceUid;
             }
 
             @Override
             public void onLoadMessage(HCMessage message) {
-                if(message.chatId==chatId) {
+                if(isOwnPlace(message)) {
                     ChatActivity.this.onLoadMessage(message);
                 }
             }
@@ -396,7 +475,7 @@ public class ChatActivity extends AppCompatActivity {
 
             @Override
             public void onEditMessage(HCMessage message) {
-                if(message.chatId==chatId) {
+                if(isOwnPlace(message)) {
                     ChatActivity.this.updateMessage(message);
                 }
             }
@@ -427,8 +506,37 @@ public class ChatActivity extends AppCompatActivity {
                     finish();
                 });
             }
+
+            @Override
+            public void onChatChanged(long changedChatId) {
+                if(changedChatId==chatId)runOnUiThread(ChatActivity.this::updateChatHeader);
+            }
+
+            @Override
+            public void onPollChanged(long pollChatId,long msgId) {
+                if(pollChatId!=chatId)return;
+                runOnUiThread(()->{
+                    if(!isFinishing()&&!isDestroyed())messageAdapter.updatePollResult(msgId);
+                });
+            }
+
+            @Override
+            public void onMessagesViews(long viewsChatId,Map<Long,Integer> views) {
+                if(viewsChatId!=chatId)return;
+                runOnUiThread(()->{
+                    if(!isFinishing()&&!isDestroyed())messageAdapter.setMessagesViews(views);
+                });
+            }
         };
         hc.setChatInterface(chatInterfaceCallback);
+
+        //Раньше обучения: у него свой обработчик «назад», и он должен быть главнее
+        getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                goBack();
+            }
+        });
 
         //Pinned messages
         pinnedMsgDiv.setVisibility(View.GONE);
@@ -437,85 +545,16 @@ public class ChatActivity extends AppCompatActivity {
         //Set name and icon chat
         nameChatText.setText(chat.name);
         setupPrivateChatUserStatus();
-        if(isPrivateChat()&&iconChatView instanceof ShapeableImageView)((ShapeableImageView)iconChatView).setShapeAppearanceModel(ChatListAdapter.ROUND_SHAPE);
+        setupSpaces();
         HalChatFunctionsLib.setImageFromHalDrive(this,hc.hd,chat.icon,iconChatView);
+        findViewById(R.id.chatE2eePill).setVisibility(isTrainingPlace()?View.VISIBLE:View.GONE);
 
         //check Share Data
         checkShareData();
 
         //Set clickable buttons and panel
-        hc.chatGroupChats.setOnUploadFile(new HalChatGroupChats.HCFileUploadEvent() {
-            @Override
-            public void onUpload(HCFile file,int uid) {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        addFileToSend(file,uid);
-                    }
-                });
-            }
-
-            @Override
-            public void onProgress(HCFile file, int uid, int percent) {
-                setProgressFile(uid,percent);
-            }
-        });
-
-        buttonBack.setOnClickListener((View v)->{
-            if(isMessageSearchOpen()) {
-                closeMessageSearch();
-            } else {
-                finish();
-            }
-        });
-        buttonMenu.setOnClickListener((View v0)->{
-            View popupView = LayoutInflater.from(this).inflate(R.layout.chat_menu, null);
-
-            PopupWindow popupWindow = new PopupWindow(popupView,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    true);
-
-            LinearLayout menuChatSettings = popupView.findViewById(R.id.menuChatSettings);
-            LinearLayout menuChatUsers = popupView.findViewById(R.id.menuChatUsers);
-            LinearLayout menuExitChat = popupView.findViewById(R.id.menuExitChat);
-
-            menuChatUsers.setOnClickListener(v->{
-                Intent intent=new Intent(ChatActivity.this,UsersChatActivity.class);
-                intent.putExtra("uid",chatId);
-                startActivity(intent);
-                overridePendingTransition(R.anim.slide_in_down,R.anim.stay);
-                popupWindow.dismiss();
-            });
-
-            menuChatSettings.setOnClickListener(v -> {
-                Intent intent=new Intent(ChatActivity.this,SettingsChatActivity.class);
-                intent.putExtra("uid",chatId);
-                startActivity(intent);
-                overridePendingTransition(R.anim.slide_in_down,R.anim.stay);
-                popupWindow.dismiss();
-            });
-
-            popupView.findViewById(R.id.menuChatNotify).setOnClickListener(v->{
-                popupWindow.dismiss();
-                showNotifyModeDialog();
-            });
-
-            menuExitChat.setOnClickListener(v -> {
-                //Toast.makeText(this, "Выход из чата", Toast.LENGTH_SHORT).show();
-                hc.chatGroupChats.exitChat(chatId).thenAccept(d->runOnUiThread(()->{
-                    if(d) {
-                        startActivity(MainActivity.getChatListIntent(ChatActivity.this));
-                        finish();
-                    } else {
-                        Toast.makeText(ChatActivity.this,"Не получилось выйти из чата",Toast.LENGTH_SHORT).show();
-                    }
-                }));
-                popupWindow.dismiss();
-            });
-
-            popupWindow.showAsDropDown(buttonMenu, -buttonMenu.getWidth(), 20, Gravity.END);
-        });
+        buttonBack.setOnClickListener((View v)->goBack());
+        buttonMenu.setOnClickListener((View v0)->ChatMenu.show(this,hc,chatId,buttonMenu,20,mode->chat.notifyMode=mode,this::checkHistory));
 
         panelChat.setOnClickListener((View v)->{
             Intent intent=new Intent(ChatActivity.this,UsersChatActivity.class);
@@ -533,11 +572,7 @@ public class ChatActivity extends AppCompatActivity {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 messageInputText=getInputText();
-                if (s.toString().trim().isEmpty()) {
-                    setSendIcon(R.drawable.ic_microphone);
-                } else if(selectedFiles.isEmpty()) {
-                    setSendIcon(R.drawable.ic_send);
-                }
+                if(!isPluginDisabled)updateSendIcon();
             }
 
             @Override
@@ -561,24 +596,62 @@ public class ChatActivity extends AppCompatActivity {
         pinnedMsg.setOnClickListener(this::goToPinnedMsg);
         scrollToBottomButton.setOnClickListener(v->goToLatestMessages());
 
-        //Chat Sync
+        //Chat Sync: последние 100 с сервера - сразу, параллельно с чтением БД; на экран - после первой отрисовки
+        syncPlace().whenComplete((count,error)->runOnUiThread(()->{
+            if(!isInitialShown) {
+                isSyncPending=true;
+                return;
+            }
+            showSyncedMessages();
+        }));
         long initialHistoryRequestId=historyJumpRequestId.get();
+        //Сообщение из поиска: переход после первого показа, при повороте экрана не повторяется
+        long openMsgId=savedInstanceState==null?getIntent().getLongExtra("msgId",-1):-1;
         initialHistoryFuture=TaskExecutorManager.getInstance().submitDecryptChatActivity("main:chatId:"+chat.chatUID,()->{
-            messageList=hc.chatGroupChats.getChatLastMessages(chatId,commentId,100,false);
+            long unreadFrom=getFirstUnreadMessageId();
+            List<HCMessage> unreadPage=unreadFrom==-1?null:hc.chatGroupChats.getChatNextMessages(chatId,spaceUid,commentId,100,false,unreadFrom-1);
+            HalChatHistory.Gap unreadGap=unreadFrom==-1?null:hc.chatHistory.getGapAbove(chatId,spaceUid,commentId,unreadFrom);
+            //100 и больше непрочитанных (или выше них дыра) - с последних, как пользователь и ждёт; меньше - с первого непрочитанного
+            long firstUnread=unreadPage!=null&&unreadPage.size()<100&&unreadGap==null?unreadFrom:-1;
+            boolean hasMoreNew=false;
+            //Только БД, без сети: страницы обрезаются по дырам истории, недостающее докачает прокрутка
+            if(firstUnread==-1) {
+                messageList=hc.chatGroupChats.getChatLastMessages(chatId,spaceUid,commentId,100,false);
+                HalChatHistory.clipOlder(messageList,hc.chatHistory.getGapBelow(chatId,spaceUid,commentId,Long.MAX_VALUE));
+            } else {
+                //С первого непрочитанного: 50 выше, оно и всё ниже (меньше 100)
+                messageList=hc.chatGroupChats.getChatLastMessages(chatId,spaceUid,commentId,50,false,firstUnread);
+                HalChatHistory.clipOlder(messageList,hc.chatHistory.getGapBelow(chatId,spaceUid,commentId,firstUnread));
+                messageList.addAll(unreadPage);
+            }
             List<HCMessage> decryptedMessages=hc.chatGroupChats.decryptMessages(chatId,messageList);
+            boolean hasMoreNewFinal=hasMoreNew;
 
             runOnUiThread(()->{
-                if(initialHistoryRequestId!=historyJumpRequestId.get() || isFinishing() || isDestroyed()) {
+                if(isFinishing() || isDestroyed())return;
+                if(initialHistoryRequestId!=historyJumpRequestId.get()) {
+                    //Уже перешли к последним кнопкой «вниз» - показ из БД не нужен, а догруженное показать
+                    onInitialShown();
                     return;
                 }
                 messageAdapter.clearMessages(decryptedMessages);
+                refreshPageViews(decryptedMessages);
+                hasMoreNewHistory=hasMoreNewFinal;
+                messageAdapter.setUnreadDivider(firstUnread);
+                updateSpaceEmpty();
                 messagesRecyclerView.post(()->{
-                    messagesRecyclerView.scrollToPosition(messageAdapter.messageList.size()-1);
-                    messagesRecyclerView.post(this::updateScrollToBottomButton);
+                    int unreadPosition=firstUnread==-1?-1:messageAdapter.getPositionById(firstUnread);
+                    LinearLayoutManager lm=(LinearLayoutManager)messagesRecyclerView.getLayoutManager();
+                    if(unreadPosition!=-1&&lm!=null)lm.scrollToPositionWithOffset(unreadPosition,0);
+                    else messagesRecyclerView.scrollToPosition(messageAdapter.messageList.size()-1);
+                    messagesRecyclerView.post(()->{
+                        updateScrollToBottomButton();
+                        onInitialShown();
+                        if(openMsgId!=-1)goToMessage(openMsgId);
+                    });
                 });
             });
 
-            hc.chatGroupChats.checkChat(chatId);
             return null;
         });
 
@@ -609,6 +682,8 @@ public class ChatActivity extends AppCompatActivity {
                 }
             }
         });
+        //Новое сообщение внизу появляется без прокрутки: просмотры проверяются и после каждой раскладки ленты
+        messagesRecyclerView.getViewTreeObserver().addOnGlobalLayoutListener(this::collectMessagesViews);
 
 
         //Click Events
@@ -752,6 +827,7 @@ public class ChatActivity extends AppCompatActivity {
                     try {
                         hc.chatGroupChats.buildLocalMessageSearchIndex(
                                 chatId,
+                                spaceUid,
                                 commentId,
                                 batch->runOnUiThread(
                                         ()->applyMessageSearchIndexBatch(batch)
@@ -966,10 +1042,22 @@ public class ChatActivity extends AppCompatActivity {
 
         historyLoadFuture=TaskExecutorManager.getInstance().submitDecryptChatActivity("history:chatId:"+chat.chatUID,()-> {
             try {
-                List<HCMessage> messagesL=oldestMessage==null
-                        ? hc.chatGroupChats.getChatLastMessages(chatId,commentId,100,false)
-                        : hc.chatGroupChats.getChatLastMessages(chatId,commentId,100,false,oldestMessage.msgId);
-                boolean hasMore=messagesL.size()>=100 || !hc.chatGroupChats.isChatHistoryEnd(chatId);
+                //Дыра ниже показанного - сначала докачать её (ждём здесь же, поток не UI)
+                HalChatHistory.Gap gap=hc.chatHistory.prepareOlderPage(chat,spaceUid,commentId,oldestMessage==null?Long.MAX_VALUE:oldestMessage.msgId);
+                List<HCMessage> messagesL=readOlderPage(oldestMessage);
+                boolean hasMore;
+                if(gap!=null) {
+                    HalChatHistory.clipOlder(messagesL,gap);
+                    hasMore=true;
+                } else if(messagesL.size()>=100) {
+                    hasMore=true;
+                } else {
+                    //В БД кончилось: старше с сервера
+                    int loaded=loadOlderFromServer();
+                    if(loaded>0)messagesL=readOlderPage(oldestMessage);
+                    //-1 - нет сети: попробовать при следующей прокрутке
+                    hasMore=loaded!=0;
+                }
                 List<HCMessage> decryptedMessages=hc.chatGroupChats.decryptMessages(chatId,messagesL);
 
                 runOnUiThread(()->{
@@ -978,6 +1066,7 @@ public class ChatActivity extends AppCompatActivity {
                     }
                     hasMoreOldHistory=hasMore;
                     messageAdapter.addMessagesBatch(decryptedMessages);
+                    refreshPageViews(decryptedMessages);
                     restoreHistoryAnchor(anchor);
                     updateScrollToBottomButton();
                     finishHistoryLoad(requestId);
@@ -988,6 +1077,24 @@ public class ChatActivity extends AppCompatActivity {
             }
             return null;
         });
+    }
+
+    //100 сообщений места из БД старше oldest (null - последние)
+    private List<HCMessage> readOlderPage(HCMessage oldest) {
+        return oldest==null
+                ? hc.chatGroupChats.getChatLastMessages(chatId,spaceUid,commentId,100,false)
+                : hc.chatGroupChats.getChatLastMessages(chatId,spaceUid,commentId,100,false,oldest.msgId);
+    }
+
+    /**
+     * Старше первого сохранённого с сервера (в БД кончилось). Ждёт ответ - вызывать не из UI-потока
+     *
+     * @return Сколько получено (0 - начало истории), -1 - ошибка
+     */
+    private int loadOlderFromServer() throws Exception {
+        if(spaceUid!=0&&commentId==-1)return hc.chatSpaces.loadMessages(chatId,spaceUid,false).get();
+        if(commentId==-1&&hc.chatGroupChats.isChatHistoryEnd(chatId))return 0;
+        return hc.chatHistory.loadOlder(chat,spaceUid,commentId).get();
     }
 
     private void loadNewMessages() {
@@ -1001,10 +1108,12 @@ public class ChatActivity extends AppCompatActivity {
 
         historyLoadFuture=TaskExecutorManager.getInstance().submitDecryptChatActivity("historyNew:chatId:"+chat.chatUID,()-> {
             try {
-                List<HCMessage> messagesL=newestMessage==null
-                        ? hc.chatGroupChats.getChatNextMessages(chatId,commentId,100,false,0)
-                        : hc.chatGroupChats.getChatNextMessages(chatId,commentId,100,false,newestMessage.msgId);
-                boolean hasMore=messagesL.size()>=100;
+                long after=newestMessage==null?0:newestMessage.msgId;
+                //Дыра выше показанного - докачать её снизу (ждём здесь же)
+                HalChatHistory.Gap gap=hc.chatHistory.prepareNewerPage(chat,spaceUid,commentId,after);
+                List<HCMessage> messagesL=hc.chatGroupChats.getChatNextMessages(chatId,spaceUid,commentId,100,false,after);
+                boolean hasMore=messagesL.size()>=100||gap!=null;
+                HalChatHistory.clipNewer(messagesL,gap);
                 List<HCMessage> decryptedMessages=hc.chatGroupChats.decryptMessages(chatId,messagesL);
 
                 runOnUiThread(()->{
@@ -1013,6 +1122,7 @@ public class ChatActivity extends AppCompatActivity {
                     }
                     hasMoreNewHistory=hasMore;
                     messageAdapter.addMessagesBatch(decryptedMessages);
+                    refreshPageViews(decryptedMessages);
                     restoreHistoryAnchor(anchor);
                     updateScrollToBottomButton();
                     finishHistoryLoad(requestId);
@@ -1061,6 +1171,7 @@ public class ChatActivity extends AppCompatActivity {
         LinearLayoutManager layoutManager=(LinearLayoutManager)messagesRecyclerView.getLayoutManager();
         if(layoutManager==null) {
             scrollToBottomButton.setVisibility(View.GONE);
+            scrollToBottomCount.setVisibility(View.GONE);
             return;
         }
 
@@ -1070,11 +1181,60 @@ public class ChatActivity extends AppCompatActivity {
                 : messageAdapter.getItemCount()-1-lastVisible;
         boolean shouldShow=hasMoreNewHistory || messagesBelow>BOTTOM_BUTTON_THRESHOLD;
         scrollToBottomButton.setVisibility(shouldShow?View.VISIBLE:View.GONE);
-        if(lastVisible!=RecyclerView.NO_POSITION&&messagesBelow==0) {
-            markSeen();
-            // Только своя прокрутка: переход к закреплённому внизу чата не должен сразу сбрасывать переключение
-            if(isUserHistoryScroll)resetPinnedMsg();
+        collectMessagesViews();
+        updateScrollToBottomCount(shouldShow?lastVisible:RecyclerView.NO_POSITION);
+        // Только своя прокрутка: переход к закреплённому внизу чата не должен сразу сбрасывать переключение
+        if(lastVisible!=RecyclerView.NO_POSITION&&messagesBelow==0&&isUserHistoryScroll)resetPinnedMsg();
+    }
+
+    /**
+     * Счётчик на «вниз»: чужие непрочитанные (после позиции при открытии, ещё не увиденные) ниже экрана.
+     * Только с кнопкой, 0 - скрыт, больше 99 - «99+», чат без звука - серый
+     *
+     * @param lastVisible Последняя видимая позиция, NO_POSITION - кнопка скрыта
+     * @return void
+     */
+    private void updateScrollToBottomCount(int lastVisible) {
+        int count=0;
+        if(lastVisible!=RecyclerView.NO_POSITION&&openReadPosition>=0) {
+            for(int i=lastVisible+1;i<messageAdapter.messageList.size();i++) {
+                HCMessage msg=messageAdapter.messageList.get(i);
+                if(msg.msgId>openReadPosition&&msg.msgId>viewedPosition&&isViewable(msg)&&!viewSent.contains(msg.msgId))count++;
+            }
         }
+        scrollToBottomCount.setVisibility(count>0?View.VISIBLE:View.GONE);
+        scrollToBottomButton.setContentDescription(count>0?getString(R.string.views_to_bottom,count):getString(R.string.down));
+        if(count==0)return;
+        scrollToBottomCount.setText(count>99?"99+":String.valueOf(count));
+        scrollToBottomCount.setBackgroundResource(chat.notifyMode>0?R.drawable.hal_counter_mute:R.drawable.hal_counter);
+    }
+
+    /**
+     * Свежие числа просмотров для показанной из БД страницы: по запросу на каждые 100 сообщений (страницы до 150 - не больше двух)
+     *
+     * @param page Сообщения страницы
+     * @return void
+     */
+    private void refreshPageViews(List<HCMessage> page) {
+        List<Long> ids=new ArrayList<>();
+        for(HCMessage m:page)if(m.msgId>0)ids.add(m.msgId);
+        ids.sort(Collections.reverseOrder());
+        for(int i=0;i<ids.size();i+=100)hc.chatGroupChats.refreshPageViews(chatId,spaceUid,commentId,ids.get(i));
+    }
+
+    /**
+     * Нажали на число просмотров: «Кто смотрел» (только своё сообщение или я админ, остальное отсечёт сервер ошибкой 5)
+     *
+     * @param msg Сообщение
+     * @return void
+     */
+    protected void openMessageViews(HCMessage msg) {
+        if(msg.views<=0||!(msg.isFrom||isChatAdmin))return;
+        MessageViewsSheet.show(this,hc,chatId,msg.msgId,msg.views);
+    }
+
+    protected boolean isChatAdmin() {
+        return isChatAdmin;
     }
 
     /**
@@ -1089,24 +1249,121 @@ public class ChatActivity extends AppCompatActivity {
         displayPinnedMsg();
     }
 
+    //Views
+
     /**
-     * Последнее сообщение чата на экране: счётчик непрочитанных в списке чатов сбрасывается до него.
-     * В комментариях и пока ниже есть не загруженная история - не ставится
+     * Первое непрочитанное этой ленты в БД. Комментарии и ещё ни разу не читанное (позиция 0) открываются снизу, как на вебе.
+     * Запоминает позицию при открытии для счётчика на «вниз». Не UI-поток
+     *
+     * @return UID сообщения, -1 - открыть снизу
+     */
+    private long getFirstUnreadMessageId() {
+        if(commentId!=-1)return -1;
+        long position;
+        if(spaceUid==0) {
+            HCChat c=hc.chatGroupChats.getChatInfo(chatId);
+            position=c==null?0:c.lastSeen;
+        } else {
+            HCSpace s=hc.chatSpaces.getSpace(chatId,spaceUid);
+            position=s==null?0:s.lastReaded;
+        }
+        openReadPosition=position;
+        if(position<=0)return -1;
+        return hc.chatGroupChats.getFirstUnreadMessageId(chatId,spaceUid,position);
+    }
+
+    /**
+     * Чужие сообщения, которые сейчас на экране, ставит в очередь viewMessages. Пока чат не показан (свёрнут, экран выключен) - не считает
      *
      * @return void
      */
-    private void markSeen() {
-        // Экран выключен или чат свёрнут: сообщение пришло, но его не видели
-        if(commentId!=-1||hasMoreNewHistory||!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED))return;
-        HCMessage newest=messageAdapter.getNewestMessage();
-        if(newest==null||newest.msgId<=seenMsgId)return;
-        seenMsgId=newest.msgId;
-        hc.chatGroupChats.setLastSeen(chatId,newest.msgId);
+    private void collectMessagesViews() {
+        if(!isChatShown)return;
+        LinearLayoutManager lm=(LinearLayoutManager)messagesRecyclerView.getLayoutManager();
+        if(lm==null)return;
+        int first=lm.findFirstVisibleItemPosition();
+        int last=lm.findLastVisibleItemPosition();
+        if(first==RecyclerView.NO_POSITION)return;
+        int top=messagesRecyclerView.getPaddingTop();
+        int bottom=messagesRecyclerView.getHeight()-messagesRecyclerView.getPaddingBottom();
+        for(int i=first;i<=last&&i<messageAdapter.messageList.size();i++) {
+            HCMessage msg=messageAdapter.messageList.get(i);
+            if(!isViewable(msg)||viewSent.contains(msg.msgId))continue;
+            View item=lm.findViewByPosition(i);
+            if(item==null||item.getHeight()==0)continue;
+            int visible=Math.min(item.getBottom(),bottom)-Math.max(item.getTop(),top);
+            //Длинное сообщение выше экрана не наберёт 60 % своей высоты, поэтому считаем и по занятой высоте ленты
+            if(visible<item.getHeight()*VIEWS_SHOWN_PART&&visible<(bottom-top)*VIEWS_SHOWN_PART)continue;
+            viewSent.add(msg.msgId);
+            viewQueue.add(msg.msgId);
+            if(msg.commentMsg==-1)viewedPosition=Math.max(viewedPosition,msg.msgId);
+        }
+        scheduleViewsSend();
+    }
+
+    /**
+     * Сообщение засчитывается в просмотры: с сервера, чужое, не пост, к которому открыты комментарии
+     *
+     * @param msg Сообщение в ленте
+     * @return true - можно отправлять в viewMessages
+     */
+    private boolean isViewable(HCMessage msg) {
+        return msg.msgId>0&&msg.type!=-1&&msg.fromId!=hc.idUser&&msg.msgId!=commentId;
+    }
+
+    private void scheduleViewsSend() {
+        if(isViewsScheduled||viewQueue.isEmpty()||!isChatShown)return;
+        isViewsScheduled=true;
+        viewsHandler.postDelayed(viewsSendRunnable,VIEWS_SEND_DELAY_MS);
+    }
+
+    /**
+     * Отправляет до 100 увиденных сообщений и сразу поднимает локальную позицию прочитанного (счётчик в списке чатов без сети).
+     * При обрыве сети каждое сообщение один раз возвращается в очередь
+     *
+     * @return void
+     */
+    private void sendMessagesViews() {
+        isViewsScheduled=false;
+        if(viewedPosition>0) {
+            if(spaceUid==0)hc.chatGroupChats.setLastSeen(chatId,viewedPosition);
+            else hc.chatSpaces.setLastReaded(chatId,spaceUid,viewedPosition);
+        }
+        if(viewQueue.isEmpty())return;
+        List<Long> ids=new ArrayList<>();
+        Iterator<Long> it=viewQueue.iterator();
+        while(it.hasNext()&&ids.size()<VIEWS_BATCH) {
+            ids.add(it.next());
+            it.remove();
+        }
+        hc.chatGroupChats.viewMessages(chatId,ids).exceptionally(error->{
+            Log.e(TAG,"viewMessages",error);
+            runOnUiThread(()->{
+                for(long id:ids)if(viewRetried.add(id))viewQueue.add(id);
+                scheduleViewsSend();
+            });
+            return false;
+        });
+        scheduleViewsSend();
+    }
+
+    /**
+     * Чат скрыт: уже увиденное уходит сразу, не дожидаясь таймера
+     *
+     * @return void
+     */
+    private void flushMessagesViews() {
+        viewsHandler.removeCallbacks(viewsSendRunnable);
+        isViewsScheduled=false;
+        do {
+            sendMessagesViews();
+        } while(!viewQueue.isEmpty());
     }
 
     private void goToLatestMessages() {
         isUserHistoryScroll=false;
         scrollToBottomButton.setVisibility(View.GONE);
+        scrollToBottomCount.setVisibility(View.GONE);
         resetPinnedMsg();
 
         if(!hasMoreNewHistory) {
@@ -1129,10 +1386,16 @@ public class ChatActivity extends AppCompatActivity {
                 ()->{
                     try {
                         List<HCMessage> latest=hc.chatGroupChats.getChatLastMessages(
-                                chatId,commentId,100,false
+                                chatId,spaceUid,commentId,100,false
                         );
+                        HalChatHistory.Gap gap=hc.chatHistory.getGapBelow(chatId,spaceUid,commentId,Long.MAX_VALUE);
+                        HalChatHistory.clipOlder(latest,gap);
                         List<HCMessage> decrypted=hc.chatGroupChats.decryptMessages(chatId,latest);
+                        //Пространство и комментарии: старше догружает loadMoreMessages с сервера
                         boolean hasMoreOld=latest.size()>=100
+                                || gap!=null
+                                || spaceUid!=0
+                                || commentId!=-1
                                 || !hc.chatGroupChats.isChatHistoryEnd(chatId);
 
                         runOnUiThread(()->{
@@ -1140,6 +1403,7 @@ public class ChatActivity extends AppCompatActivity {
                                 return;
                             }
                             messageAdapter.clearMessages(decrypted);
+                            refreshPageViews(decrypted);
                             hasMoreOldHistory=hasMoreOld;
                             hasMoreNewHistory=false;
                             messagesRecyclerView.post(()->{
@@ -1403,14 +1667,20 @@ public class ChatActivity extends AppCompatActivity {
             if(pluginDisabledIcon==null) {
                 sendButton.setImageResource(R.drawable.ic_stop);
             } else {
-                Glide.with(this).load(pluginDisabledIcon).placeholder(R.drawable.ic_stop).into(sendButton);
+                Glide.with(this).load(NetRoute.rewrite(pluginDisabledIcon)).placeholder(R.drawable.ic_stop).into(sendButton);
             }
             return;
         }
 
         Glide.with(this).clear(sendButton);
-        boolean isSend=!messageInput.getText().toString().trim().isEmpty()||(!selectedFiles.isEmpty()&&countUploadFiles==0);
+        boolean isSend=!messageInput.getText().toString().trim().isEmpty()||(hasAttachments()&&countUploadFiles==0);
         sendButton.setImageResource(isSend?R.drawable.ic_send:R.drawable.ic_microphone);
+    }
+
+    //Убранные вложения остаются в selectedFiles с disabled
+    private boolean hasAttachments() {
+        for(HCFile f:selectedFiles)if(!f.disabled)return true;
+        return false;
     }
 
     private static List<String> attachmentsToList(JSONArray attachments) {
@@ -1436,7 +1706,7 @@ public class ChatActivity extends AppCompatActivity {
             }
         }
 
-        HCMessage message=new HCMessage(-1,nextPendingMessageId.getAndDecrement(),chatId,hc.idUser,t/1000L,-1,commentId,text,new JSONArray(attachments==null?new ArrayList<>():attachments),"-1",dataBot,"-1",new byte[0],false,false,false,0,true,false,null,0,0,false,1);
+        HCMessage message=new HCMessage(-1,nextPendingMessageId.getAndDecrement(),chatId,hc.idUser,t/1000L,-1,commentId,spaceUid,text,new JSONArray(attachments==null?new ArrayList<>():attachments),"-1",dataBot,"-1",new byte[0],false,false,false,0,true,false,null,0,0,false,1,0);
         message.setDecryptedMessage(text);
 
         long pendingMessageId=message.msgId;
@@ -1568,7 +1838,7 @@ public class ChatActivity extends AppCompatActivity {
             amsg=answerMsg.msgId;
         }
 
-        HCMessage message=new HCMessage(-1,nextPendingMessageId.getAndDecrement(),chatId,hc.idUser,t/1000L,amsg,commentId,getInputText() ,new JSONArray(),"-1","-1",recordMic,new byte[0],false,false,false,0,true,false,null,0,0,false,1);
+        HCMessage message=new HCMessage(-1,nextPendingMessageId.getAndDecrement(),chatId,hc.idUser,t/1000L,amsg,commentId,spaceUid,getInputText() ,new JSONArray(),"-1","-1",recordMic,new byte[0],false,false,false,0,true,false,null,0,0,false,1,0);
 
         JSONArray attachments=new JSONArray();
 
@@ -1580,6 +1850,7 @@ public class ChatActivity extends AppCompatActivity {
 
         message.attachments=attachments;
         message.setDecryptedMessage(message.message);
+        cancelUploads();
         selectedFiles.clear();
         attachmentsSend.removeAllViews();
 
@@ -1631,6 +1902,7 @@ public class ChatActivity extends AppCompatActivity {
         long pendingMessageId=message.msgId;
         String text=message.decryptedMessage;
         messageAdapter.addMessageLoaded(message);
+        updateSpaceEmpty();
         messagesRecyclerView.scrollToPosition(messageAdapter.getItemCount()-1);
 
         hc.chatGroupChats.sendMessage(message,variants).thenAccept(res->{
@@ -1661,6 +1933,9 @@ public class ChatActivity extends AppCompatActivity {
                     });
                     runUserSendMessageEvent(finalNmsg,text);
                     //addMessage.addMessage(msg);
+                } else if(isSpaceRejected(res)) {
+                    //Пространство удалили или оно стало голосовым: не отправлено, повтора нет
+                    runOnUiThread(this::onSpaceRejected);
                 } else {
                     Log.e(TAG,"Error to sendMessage: "+ res);
                 }
@@ -1686,6 +1961,10 @@ public class ChatActivity extends AppCompatActivity {
             HalChatPlugins.runEvent("onClickBtnPluginDisabled",new ArrayList<>(),new HashMap<>());
             return;
         }
+        if(countUploadFiles>0) {
+            Toast.makeText(this,R.string.file_upload_wait,Toast.LENGTH_SHORT).show();
+            return;
+        }
 
         emojiMenu.animate()
                 .translationY(emojiMenu.getHeight())
@@ -1693,11 +1972,12 @@ public class ChatActivity extends AppCompatActivity {
                 .setDuration(300)
                 .withEndAction(() -> emojiMenu.setVisibility(View.GONE));
         isEmojiMenuVisible=false;
-        if (!messageInput.getText().toString().trim().isEmpty()||!selectedFiles.isEmpty()) {
+        if (!messageInput.getText().toString().trim().isEmpty()||hasAttachments()) {
             sendMessageS("-1");
         } else {
             if(!isRecording) {
-                ActivityCompat.requestPermissions(this,permissions,REQUEST_RECORD_AUDIO_PERMISSION);
+                //После настроек запись сама не начинается: человек нажмёт ещё раз
+                permissions.ask(Manifest.permission.RECORD_AUDIO,getString(R.string.perm_mic_voice_text),this::startRecording,null,null);
             }
         }
     }
@@ -1737,6 +2017,7 @@ public class ChatActivity extends AppCompatActivity {
         Intent intent=new Intent(ChatActivity.this,ChatActivity.class);
         intent.putExtra("uid",chatId);
         intent.putExtra("commentId",msgId);
+        intent.putExtra("spaceUid",spaceUid);
         startActivity(intent);
         overridePendingTransition(R.anim.slide_in_down,R.anim.stay);
     }
@@ -1746,19 +2027,18 @@ public class ChatActivity extends AppCompatActivity {
     }
 
     protected void addFileToSend(HCFile file,int uid) {
-        if(isSendedAudio) {
-            isSendedAudio=false;
-            sendMessageS(file.id);
-            return;
-        }
+        //-1 - голосовое, отправляется сразу
+        boolean isVoice=uid==-1;
+        if(!isVoice&&uploads.remove(uid)==null)return; // вложение уже убрали
 
         if(file.disabled) {
-            removeUploadFile(file,uid);
+            String error=file.error!=null?file.error:getString(file.isTooLarge?R.string.file_too_large:R.string.file_upload_failed);
+            Toast.makeText(this,error,Toast.LENGTH_LONG).show();
+            if(!isVoice)removeUploadFile(file,uid);
             return;
         }
-
-        HCFile f=selectedFiles.get(uid);
-        if(f==null || f.disabled) {
+        if(isVoice) {
+            sendMessageS(file.id);
             return;
         }
 
@@ -1792,15 +2072,19 @@ public class ChatActivity extends AppCompatActivity {
         setSendIcon(R.drawable.ic_send);
     }
 
-    protected int addTempFile(HCFile file) {
+    protected int addTempFile(HCFile file,long size) {
         selectedFiles.add(file);
 
         setSendIcon(R.drawable.ic_microphone);
 
         countUploadFiles++;
-        View fileView=LayoutInflater.from(this).inflate(R.layout.upload_file_item,attachmentsSend,false);
+        View fileView=LayoutInflater.from(this).inflate(R.layout.file_item,attachmentsSend,false);
         TextView nameFile=fileView.findViewById(R.id.filename);
         nameFile.setText(file.name);
+        //Касание отменяет загрузку
+        ((ImageView)fileView.findViewById(R.id.fileActionIcon)).setImageResource(R.drawable.ic_close);
+        fileView.findViewById(R.id.fileAction).setVisibility(View.VISIBLE);
+        showUploadWait(fileView,size>0?Formatter.formatShortFileSize(this,size):"");
         attachmentsSend.addView(fileView);
 
         int uid=selectedFiles.size()-1;
@@ -1809,7 +2093,21 @@ public class ChatActivity extends AppCompatActivity {
         return uid;
     }
 
+    /**
+     * Прерывает незаконченные загрузки: экран закрыт или список вложений очищается
+     *
+     * @return void
+     */
+    private void cancelUploads() {
+        for(HCFile f:selectedFiles)if(f.id.equals("-1"))f.disabled=true;
+        for(CompletableFuture<HCFile> upload:uploads.values())upload.cancel(false);
+        uploads.clear();
+        countUploadFiles=0;
+    }
+
     private void removeUploadFile(HCFile file, int uid) {
+        CompletableFuture<HCFile> upload=uploads.remove(uid);
+        if(upload!=null)upload.cancel(false);
         attachmentsSend.getChildAt(uid).setVisibility(View.GONE);
         selectedFiles.get(uid).disabled=true;
 
@@ -1817,16 +2115,32 @@ public class ChatActivity extends AppCompatActivity {
             countUploadFiles--;
         }
 
-        if(countUploadFiles==0) {
-            setSendIcon(R.drawable.ic_send);
-        }
+        updateSendIcon();
     }
 
-    protected void setProgressFile(int uid,int percent) {
-        if(uid==-1)return;
+    protected void setProgressFile(int uid,long loaded,long total) {
+        if(!uploads.containsKey(uid))return;
         View fileView=attachmentsSend.getChildAt(uid);
-        ProgressBar progressBar=fileView.findViewById(R.id.progressBar);
-        progressBar.setProgress(percent);
+        if(loaded>=total) {
+            showUploadWait(fileView,getString(R.string.file_checking));
+            return;
+        }
+        CircularProgressIndicator progress=fileView.findViewById(R.id.fileProgress);
+        MessageAttachments.showRing(progress,false);
+        progress.setProgressCompat((int)(loaded*100/total),true);
+        setUploadStatus(fileView,getString(R.string.file_progress,Formatter.formatShortFileSize(this,loaded),Formatter.formatShortFileSize(this,total)));
+    }
+
+    //Кольцо без процента: файл копируется, ждёт ссылку или проверяется сервером
+    private void showUploadWait(View fileView,String status) {
+        MessageAttachments.showRing(fileView.findViewById(R.id.fileProgress),true);
+        setUploadStatus(fileView,status);
+    }
+
+    private void setUploadStatus(View fileView,String text) {
+        TextView status=fileView.findViewById(R.id.fileStatus);
+        status.setText(text);
+        status.setVisibility(text.isEmpty()?View.GONE:View.VISIBLE);
     }
 
     protected void showMessageContextMenu(HCMessage message,View anchorView) {
@@ -2089,6 +2403,49 @@ public class ChatActivity extends AppCompatActivity {
         showAnswerDiv(message,1);
     }
 
+    /**
+     * Открывает просмотр фото: экран вырастает из фото в пузыре
+     *
+     * @param message Сообщение с фото
+     * @param fileId ID файла фото
+     * @param from Фото в пузыре
+     * @return void
+     */
+    protected void openImageViewer(HCMessage message,String fileId,View from) {
+        Intent intent=new Intent(this,ImageViewerActivity.class);
+        intent.putExtra(ImageViewerActivity.EXTRA_CHAT,chatId);
+        intent.putExtra(ImageViewerActivity.EXTRA_SPACE,spaceUid);
+        intent.putExtra(ImageViewerActivity.EXTRA_COMMENT,commentId);
+        intent.putExtra(ImageViewerActivity.EXTRA_MSG,message.msgId);
+        intent.putExtra(ImageViewerActivity.EXTRA_FILE,fileId);
+        imageViewerLauncher.launch(intent,ActivityOptionsCompat.makeScaleUpAnimation(from,0,0,from.getWidth(),from.getHeight()));
+    }
+
+    //Фото могли долистать до сообщения, которого нет среди загруженных в ленту
+    private void onImageViewerAction(int action,long msgId) {
+        if(action==ImageViewerActivity.ACTION_GOTO) {
+            goToMessage(msgId);
+            return;
+        }
+        HCMessage shown=messageAdapter.getMessageById(msgId);
+        if(shown!=null) {
+            onImageViewerAction(action,shown);
+            return;
+        }
+        TaskExecutorManager.getInstance().submitDecryptChatActivity("imageViewerAction:msgId:"+msgId,()->{
+            HCMessage message=hc.chatGroupChats.getMessageById(chatId,msgId);
+            if(message==null)return null;
+            HCMessage decrypted=hc.chatGroupChats.decryptMessages(chatId,Collections.singletonList(message)).get(0);
+            runOnUiThread(()->onImageViewerAction(action,decrypted));
+            return null;
+        });
+    }
+
+    private void onImageViewerAction(int action,HCMessage message) {
+        if(action==ImageViewerActivity.ACTION_REPLY)answerMessage(message);
+        else if(action==ImageViewerActivity.ACTION_DELETE)deleteMessage(message);
+    }
+
     @Override
     public void finish() {
         super.finish();
@@ -2104,37 +2461,101 @@ public class ChatActivity extends AppCompatActivity {
      * @return void
      */
     protected static void openOverChatList(Activity activity,long chatId) {
+        openOverChatList(activity,chatId,null);
+    }
+
+    /**
+     * То же, и в чате сразу панель «Войти» в голосовое (ссылка /call/)
+     *
+     * @param activity Экран, из которого открывается чат
+     * @param chatId UID чата
+     * @param voiceId Текстовый id голосового, null - только чат
+     * @return void
+     */
+    protected static void openOverChatList(Activity activity,long chatId,String voiceId) {
         Intent chatIntent=new Intent(activity,ChatActivity.class);
         chatIntent.putExtra("uid",chatId);
+        chatIntent.putExtra("voiceId",voiceId);
         activity.startActivities(new Intent[]{MainActivity.getChatListIntent(activity),chatIntent});
     }
 
+    /**
+     * Плашка «Ограниченный интернет», пока работает запасной канал (NetRoute, режим RELAY). Вызывать из UI-потока
+     *
+     * @return void
+     */
+    private void updateRelayBanner() {
+        RelayBanner.update(relayBanner);
+    }
+
+    /**
+     * Через запасной канал файлы больше NetRoute.RELAY_MAX_UPLOAD не уходят: такой файл не загружаем и объясняем почему.
+     * Вызывать из UI-потока
+     *
+     * @param file Файл для загрузки
+     * @return true - загрузка запрещена, сообщение показано
+     */
+    private boolean isRelayUploadBlocked(File file) {
+        if(!NetRoute.isUploadBlocked(file.length()))return false;
+        Toast.makeText(this,R.string.relay_upload_blocked,Toast.LENGTH_LONG).show();
+        return true;
+    }
+
+    /**
+     * Копирует выбранный файл к себе в фоне и загружает его. Вызывать из UI-потока
+     *
+     * @param fileUri Файл из системного выбора или «Поделиться»
+     * @return void
+     */
     private void processSelectedFile(Uri fileUri) {
-        try {
-            //Загрузка файлов
-            String fileName = HalChatFunctionsLib.getFileNameFromUri(getContentResolver(), fileUri);
-            if (fileName == null) {
-                fileName = new File(fileUri.getPath()).getName(); // Резервное имя, если имя файла не удалось получить
-            }
-            File tempFile=new File(hc.hd.directory,fileName);
-            int uidf=addTempFile(new HCFile("-1",R.drawable.unknown_file,tempFile.getName()));
+        String fileName=HalChatFunctionsLib.getFileNameFromUri(getContentResolver(),fileUri);
+        if(fileName==null)fileName=fileUri.getPath(); // Резервное имя, если имя файла не удалось получить
+        //Своя папка: два файла с одинаковым именем не затирают друг друга
+        File dir=new File(hc.hd.directory,"upload"+System.nanoTime());
+        File tempFile=new File(dir,new File(fileName).getName());
+        HCFile tempHCFile=new HCFile("-1",R.drawable.unknown_file,tempFile.getName());
+        int uidf=addTempFile(tempHCFile,HalChatFunctionsLib.getFileSizeFromUri(getContentResolver(),fileUri));
 
-            try (InputStream inputStream = getContentResolver().openInputStream(fileUri);
-                 OutputStream outputStream = new FileOutputStream(tempFile)) {
-                byte[] buffer=new byte[8192];
+        TaskExecutorManager.getInstance().submitUpload("copyFile:"+dir.getName(),()->{
+            boolean isCopied=false;
+            dir.mkdirs();
+            try(InputStream in=getContentResolver().openInputStream(fileUri);OutputStream out=new FileOutputStream(tempFile)) {
+                byte[] buffer=new byte[65536];
                 int bytesRead;
-
-                while((bytesRead=inputStream.read(buffer))!=-1) {
-                    outputStream.write(buffer,0,bytesRead);
-                }
-                outputStream.flush();
+                while(!tempHCFile.disabled&&(bytesRead=in.read(buffer))!=-1)out.write(buffer,0,bytesRead);
+                isCopied=true;
+            } catch(Exception e) {
+                Log.e(TAG,"processSelectedFile",e);
             }
+            boolean isReady=isCopied;
+            runOnUiThread(()->onFileCopied(tempFile,tempHCFile,uidf,isReady));
+            return null;
+        });
+    }
 
-            hc.chatGroupChats.uploadChatFile(tempFile, HalChatFunctionsLib.getContentType(tempFile), chatId,uidf);
-        } catch (IOException e) {
-            Log.e(TAG,"processSelectedFile",e);
-            Toast.makeText(this,"Ошибка загрузки файла",Toast.LENGTH_SHORT).show();
+    private void onFileCopied(File tempFile,HCFile tempHCFile,int uidf,boolean isReady) {
+        //disabled - вложение убрали или экран закрыт, пока файл копировался
+        if(tempHCFile.disabled||!isReady||isRelayUploadBlocked(tempFile)) {
+            deleteTempFile(tempFile);
+            if(tempHCFile.disabled)return;
+            if(!isReady)Toast.makeText(this,R.string.file_upload_failed,Toast.LENGTH_SHORT).show();
+            removeUploadFile(tempHCFile,uidf);
+            return;
         }
+        //Не все приложения сообщают размер до копирования
+        setUploadStatus(attachmentsSend.getChildAt(uidf),Formatter.formatShortFileSize(this,tempFile.length()));
+        startUpload(tempFile,uidf).whenComplete((file,error)->deleteTempFile(tempFile));
+    }
+
+    private void deleteTempFile(File tempFile) {
+        tempFile.delete();
+        tempFile.getParentFile().delete();
+    }
+
+    private CompletableFuture<HCFile> startUpload(File file,int uidf) {
+        CompletableFuture<HCFile> upload=hc.chatGroupChats.uploadChatFile(file,HalChatFunctionsLib.getContentType(file),chatId,uidf,fileUploadEvent);
+        uploads.put(uidf,upload);
+        return upload;
     }
 
     private void showEmojiMenu() {
@@ -2147,24 +2568,6 @@ public class ChatActivity extends AppCompatActivity {
 
         PixelAdapter pixelAdapter=new PixelAdapter(this, hc.EPSystem.getListPixel(), this::sendPixel, hc);
         pixelGrid.setAdapter(pixelAdapter);
-    }
-
-    /**
-     * Выбор уведомлений чата: включены, без звука (тихо, в шторке), выключены (не показываются совсем)
-     *
-     * @return void
-     */
-    private void showNotifyModeDialog() {
-        String[] modes={getString(R.string.hal_notify_on),getString(R.string.hal_notify_silent),getString(R.string.hal_notify_off)};
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.hal_notify_chat_title)
-                .setSingleChoiceItems(modes,chat.notifyMode,(d,which)->{
-                    d.dismiss();
-                    chat.notifyMode=which;
-                    hc.chatGroupChats.setNotifyMode(chatId,which);
-                })
-                .setNegativeButton("Отмена",null)
-                .show();
     }
 
     /**
@@ -2224,12 +2627,12 @@ public class ChatActivity extends AppCompatActivity {
 
         long t=System.currentTimeMillis();
 
-        HCMessage message=new HCMessage(-1,-1,chatId,hc.idUser,t/1000L,-1,commentId,"" ,new JSONArray(),"-1","-1","",new byte[0],false,false,false,0,true,false,null,0,pixel.pixelId,false,1);
+        HCMessage message=new HCMessage(-1,-1,chatId,hc.idUser,t/1000L,-1,commentId,spaceUid,"" ,new JSONArray(),"-1","-1","",new byte[0],false,false,false,0,true,false,null,0,pixel.pixelId,false,1,0);
         message.setDecryptedMessage("");
 
         hc.playSound("resources/audio/send_message.wav");
 
-        hc.chatGroupChats.sendPixel(pixel,chatId,commentId).thenAccept(res->{
+        hc.chatGroupChats.sendPixel(pixel,chatId,spaceUid,commentId).thenAccept(res->{
             if(res==null)return;
             try {
                 if (res.getInt("errorCode") == 0) {
@@ -2237,6 +2640,8 @@ public class ChatActivity extends AppCompatActivity {
                     JSONObject msg=res.getJSONObject("message");
                     message.msgId = msg.getLong("uid");
                     message.time = msg.getLong("time");
+                    //Комментарий сервер кладёт в пространство поста
+                    message.fromSpace=msg.optLong("fromSpace",spaceUid);
                     message.isSended=true;
                     hc.chatGroupChats.addMessageToChat(message,true);
                     runOnUiThread(() -> {
@@ -2245,6 +2650,8 @@ public class ChatActivity extends AppCompatActivity {
                         messagesRecyclerView.scrollToPosition(messageAdapter.messageList.size()-1);
                     });
                     //addMessage.addMessage(msg);
+                } else if(isSpaceRejected(res)) {
+                    runOnUiThread(this::onSpaceRejected);
                 } else {
                     Log.e(TAG,"Error to sendMessage: "+ res);
                 }
@@ -2268,7 +2675,7 @@ public class ChatActivity extends AppCompatActivity {
         int cursorPosition = Math.max(messageInput.getSelectionStart(), 0);
         messageInput.getText().insert(cursorPosition, spannableString);
 
-        hc.hd.getFileById(emoji.image).thenAccept(fileIcon->{
+        hc.hd.getFileForView(emoji.image).thenAccept(fileIcon->{
             new Handler(Looper.getMainLooper()).post(() -> {
                 if(!HalChatFunctionsLib.isAliveContext(this))return;
                 Glide.with(this)
@@ -2339,9 +2746,7 @@ public class ChatActivity extends AppCompatActivity {
 
     public void onNewMessage(HCMessage message) {
         if(isFinishing()||isDestroyed())return;
-        if(message.fromId!=hc.idUser) {
-            hc.chatGroupChats.readMessage(message.chatId,message.msgId);
-        }
+        //Прочитанным станет, только когда окажется на экране (updateScrollToBottomButton → viewMessages)
         LinearLayoutManager layoutManager = (LinearLayoutManager) messagesRecyclerView.getLayoutManager();
         boolean isAtBottom = layoutManager == null||layoutManager.findLastVisibleItemPosition() > messageAdapter.getItemCount()-12;
 
@@ -2351,6 +2756,7 @@ public class ChatActivity extends AppCompatActivity {
                     message.setFromIcon(iconOf(hnUser));
                     messageAdapter.addDeliveredMessage(message);
                     cacheMessageForSearch(message);
+                    updateSpaceEmpty();
                     if (isAtBottom) {
                         messagesRecyclerView.scrollToPosition(messageAdapter.getItemCount()-1);
                     }
@@ -2407,6 +2813,7 @@ public class ChatActivity extends AppCompatActivity {
             mediaRecorder.prepare();
             mediaRecorder.start();
             isRecording = true;
+            isRecordPaused=false;
 
             AudioManager audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
             audioManager.setParameters("noise_suppression=off");
@@ -2433,13 +2840,30 @@ public class ChatActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Пауза и продолжение записи голосового одной кнопкой: таймер стоит на паузе, значок меняется на «продолжить»
+     *
+     * @return void
+     */
     private void pauseRecording() {
-        if (mediaRecorder != null) {
-            try {
+        if(mediaRecorder==null)return;
+        try {
+            if(isRecordPaused) {
+                mediaRecorder.resume();
+                //Таймер продолжает с того же места
+                startTime=SystemClock.elapsedRealtime()-pausedElapsed;
+                timerHandler.post(timerRunnable);
+            } else {
                 mediaRecorder.pause();
-            } catch (Exception e) {
-                Toast.makeText(this, "Ошибка при паузе", Toast.LENGTH_SHORT).show();
+                pausedElapsed=SystemClock.elapsedRealtime()-startTime;
+                timerHandler.removeCallbacks(timerRunnable);
             }
+            isRecordPaused=!isRecordPaused;
+            pauseButton.setImageResource(isRecordPaused?R.drawable.ic_play:R.drawable.ic_pause);
+            pauseButton.setContentDescription(getString(isRecordPaused?R.string.hal_record_resume:R.string.hal_record_pause));
+        } catch (Exception e) {
+            Log.e(TAG,"pauseRecording",e);
+            Toast.makeText(this, "Ошибка при паузе", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -2450,6 +2874,9 @@ public class ChatActivity extends AppCompatActivity {
                 mediaRecorder.release();
                 mediaRecorder = null;
                 isRecording = false;
+                isRecordPaused=false;
+                pauseButton.setImageResource(R.drawable.ic_pause);
+                pauseButton.setContentDescription(getString(R.string.hal_record_pause));
 
                 messageInputDiv.setVisibility(View.VISIBLE);
                 recordingLayout.setVisibility(View.GONE);
@@ -2471,37 +2898,13 @@ public class ChatActivity extends AppCompatActivity {
     private void uploadAudioFile(String filePath) {
         try {
             File audioFile = new File(filePath);
+            if(isRelayUploadBlocked(audioFile))return;
             //int uidf=addTempFile(new HCFile("-1",R.drawable.unknown_file,audioFile.getName()));
             int uidf=-1;
-            isSendedAudio=true;
-            hc.chatGroupChats.uploadChatFile(audioFile,HalChatFunctionsLib.getContentType(audioFile),chatId,uidf);
-            Toast.makeText(this, "Файл успешно отправлен", Toast.LENGTH_SHORT).show();
+            hc.chatGroupChats.uploadChatFile(audioFile,HalChatFunctionsLib.getContentType(audioFile),chatId,uidf,fileUploadEvent);
 
         } catch (Exception e) {
             Toast.makeText(this, "Ошибка при отправке", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if(requestCode==REQUEST_RECORD_AUDIO_PERMISSION) {
-            if (grantResults[0]== PackageManager.PERMISSION_GRANTED) {
-                permissionToRecordAccepted = true;
-                startRecording();
-            } else {
-                Toast.makeText(this,"Вы не предоставили разрешение на микрофон",Toast.LENGTH_SHORT).show();
-                stopRecording(true);
-            }
-
-        } else if(requestCode==REQUEST_SAVE_FILES_PERMISSION) {
-            HCMessage message=pendingSaveMessage;
-            pendingSaveMessage=null;
-            if(grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED&&message!=null) {
-                messageAdapter.attachments.saveFiles(message);
-            } else {
-                Toast.makeText(this,R.string.file_save_permission,Toast.LENGTH_SHORT).show();
-            }
         }
     }
 
@@ -2512,13 +2915,8 @@ public class ChatActivity extends AppCompatActivity {
      * @return void
      */
     private void saveMessageFiles(HCMessage message) {
-        if(Build.VERSION.SDK_INT<Build.VERSION_CODES.Q
-                &&ContextCompat.checkSelfPermission(this,Manifest.permission.WRITE_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED) {
-            pendingSaveMessage=message;
-            ActivityCompat.requestPermissions(this,new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},REQUEST_SAVE_FILES_PERMISSION);
-            return;
-        }
-        messageAdapter.attachments.saveFiles(message);
+        if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q)messageAdapter.attachments.saveFiles(message);
+        else permissions.ask(Manifest.permission.WRITE_EXTERNAL_STORAGE,getString(R.string.perm_storage_text),()->messageAdapter.attachments.saveFiles(message));
     }
 
     private void setupPrivateChatUserStatus() {
@@ -2532,6 +2930,20 @@ public class ChatActivity extends AppCompatActivity {
 
     private boolean isPrivateChat() {
         return chat!=null&&(chat.chatType==1||chat.chatType==3);
+    }
+
+    //Трубка в шапке только в личном чате и не во время своего звонка
+    private void updateCallButton() {
+        if(buttonCall!=null)buttonCall.setVisibility(isPrivateChat()&&!HalCall.isActive()?View.VISIBLE:View.GONE);
+    }
+
+    private void startPrivateCall() {
+        long peerId=privateChatUserId>0?privateChatUserId:hc.chatUsers.getOtherChatUserId(chatId,hc.idUser);
+        if(peerId<=0) {
+            Toast.makeText(this,"Собеседник ещё не загрузился, попробуйте через секунду",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        CallActivity.startCall(this,peerId,chat.name);
     }
 
     private void updatePrivateChatUserStatus() {
@@ -2553,7 +2965,7 @@ public class ChatActivity extends AppCompatActivity {
                     if(lastOnline>=0) {
                         runOnUiThread(()->{
                             if(userStatusUpdatesActive&&!isFinishing()&&!isDestroyed()) {
-                                userStatusText.setText(formatPrivateChatUserStatus(lastOnline));
+                                userStatusText.setText(HalOnline.getText(this,lastOnline));
                             }
                         });
                     }
@@ -2607,49 +3019,12 @@ public class ChatActivity extends AppCompatActivity {
         }
     }
 
-    private String formatPrivateChatUserStatus(long lastOnlineSeconds) {
-        long elapsed=Math.max(0,System.currentTimeMillis()-lastOnlineSeconds*1000L);
-        if(elapsed<USER_ONLINE_THRESHOLD_MS) {
-            return getString(R.string.user_status_online);
-        }
-        if(elapsed<=USER_RECENTLY_ONLINE_THRESHOLD_MS) {
-            return getString(R.string.user_status_recently);
-        }
-
-        long value;
-        int formsResource;
-        if(elapsed<3_600_000L) {
-            value=elapsed/60_000L;
-            formsResource=R.array.user_status_minutes;
-        } else if(elapsed<86_400_000L) {
-            value=elapsed/3_600_000L;
-            formsResource=R.array.user_status_hours;
-        } else {
-            value=elapsed/86_400_000L;
-            formsResource=R.array.user_status_days;
-        }
-
-        String[] forms=getResources().getStringArray(formsResource);
-        return getString(
-                R.string.user_status_last_seen,
-                value,
-                forms[getRussianPluralIndex(value)]
-        );
-    }
-
-    private int getRussianPluralIndex(long value) {
-        long positive=Math.abs(value);
-        long mod100=positive%100;
-        if(mod100>=11&&mod100<=19)return 2;
-        long mod10=positive%10;
-        if(mod10==1)return 0;
-        if(mod10>=2&&mod10<=4)return 1;
-        return 2;
-    }
-
     @Override
     protected void onStart() {
         super.onStart();
+        NetRoute.addListener(relayListener);
+        updateRelayBanner();
+        if(callStrip!=null)callStrip.start();
         if(isPrivateChat()) {
             userStatusUpdatesActive=true;
             userStatusHandler.removeCallbacks(userStatusUpdateRunnable);
@@ -2660,12 +3035,38 @@ public class ChatActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        //Вернулись в чат, а последнее сообщение уже на экране
-        if(messageAdapter!=null)updateScrollToBottomButton();
+        HalChatPoll.setUiState(HalChatPoll.UI_CHAT);
+        isChatShown=true;
+        if(messageAdapter!=null) {
+            //Права могли смениться (действие 19), пока экран был скрыт
+            boolean admin=hc.chatGroupChats.isChatAdmin(chatId);
+            if(admin!=isChatAdmin) {
+                isChatAdmin=admin;
+                messageAdapter.refreshViews();
+            }
+            //Вернулись в чат: то, что сейчас на экране, засчитывается в просмотры
+            updateScrollToBottomButton();
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if(hasFocus)scheduleTraining();
+    }
+
+    @Override
+    protected void onPause() {
+        HalChatPoll.setUiState(HalChatPoll.UI_APP);
+        isChatShown=false;
+        if(messageAdapter!=null)flushMessagesViews();
+        super.onPause();
     }
 
     @Override
     protected void onStop() {
+        NetRoute.removeListener(relayListener);
+        if(callStrip!=null)callStrip.stop();
         userStatusUpdatesActive=false;
         userStatusHandler.removeCallbacks(userStatusUpdateRunnable);
         super.onStop();
@@ -2673,6 +3074,7 @@ public class ChatActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        cancelUploads();
         if(messageAdapter!=null)messageAdapter.release();
         if(hc!=null && chatInterfaceCallback!=null) {
             hc.clearChatInterface(chatInterfaceCallback);
@@ -2681,6 +3083,7 @@ public class ChatActivity extends AppCompatActivity {
         pinnedLoadRequestId.incrementAndGet();
         messageSearchHandler.removeCallbacksAndMessages(null);
         userStatusHandler.removeCallbacksAndMessages(null);
+        viewsHandler.removeCallbacksAndMessages(null);
         if(historyJumpFuture!=null)historyJumpFuture.cancel(true);
         if(historyLoadFuture!=null)historyLoadFuture.cancel(true);
         if(initialHistoryFuture!=null)initialHistoryFuture.cancel(true);
@@ -2688,16 +3091,379 @@ public class ChatActivity extends AppCompatActivity {
         if(messageSearchIndexFuture!=null)messageSearchIndexFuture.cancel(true);
         TaskExecutorManager.getInstance().cancelTasks("chat"+chatId);
         if(plugins!=null)HalChatPlugins.close(plugins);
+        if(hc!=null)hc.chatSpaces.removeListener(spacesListener);
         super.onDestroy();
     }
 
-    @Override
-    public void onBackPressed() {
-        if(isMessageSearchOpen()) {
-            closeMessageSearch();
+    //Стрелка и системное «назад»: сначала закрывается поиск, из пространства - в основной чат
+    private void goBack() {
+        if(isMessageSearchOpen())closeMessageSearch();
+        else if(!backToMainChat())finish();
+    }
+
+    /**
+     * Имя и аватар в шапке после изменения настроек чата (действие 18). Вызывать из UI-потока
+     *
+     * @return void
+     */
+    private void updateChatHeader() {
+        if(isFinishing()||isDestroyed())return;
+        HCChat fresh=hc.chatGroupChats.getChatInfo(chatId);
+        if(fresh==null)return;
+        chat=fresh;
+        if(isPrivateChat())return;
+        if(spaceUid==0)((TextView)findViewById(R.id.toolbar_chat_name)).setText(chat.name);
+        else updateSpaceViews();
+        HalChatFunctionsLib.setImageFromHalDrive(this,hc.hd,chat.icon,findViewById(R.id.toolbar_chat_icon));
+    }
+
+    //Spaces
+
+    /**
+     * Шапка и состояние пространства: кнопка пространств (группы и каналы), название и путь, подсказка поля ввода.
+     * Дерево перезапрашивается при открытии чата, дальше - по действию 22 (HalChatActions)
+     *
+     * @return void
+     */
+    private void setupSpaces() {
+        spacesCount=findViewById(R.id.toolbar_spaces_count);
+        spaceEmpty=findViewById(R.id.spaceEmpty);
+        spaceRemovedBanner=findViewById(R.id.spaceRemovedBanner);
+        spaceRemovedFooter=findViewById(R.id.spaceRemovedFooter);
+        composer=findViewById(R.id.composer);
+        findViewById(R.id.spaceToMain).setOnClickListener(v->switchSpace(0));
+        if(isPrivateChat())return;
+        if(commentId==-1) {
+            findViewById(R.id.toolbar_spaces_box).setVisibility(View.VISIBLE);
+            findViewById(R.id.toolbar_spaces).setOnClickListener(v->openSpacesSheet());
+        }
+        hc.chatSpaces.addListener(spacesListener);
+        updateSpaceViews();
+        hc.chatSpaces.loadTree(chatId).thenAccept(ok->runOnUiThread(()->{
+            if(isFinishing()||isDestroyed())return;
+            if(ok)treeChecked=true;
+            updateSpaceViews();
+            openLinkVoice(ok);
+        }));
+    }
+
+    /**
+     * Панель «Войти» в голосовое из ссылки /call/. Название и сам голосовой - из дерева
+     *
+     * @param isLoaded Дерево свежее: голосового в нём нет - значит, удалён или недоступен
+     * @return void
+     */
+    private void openLinkVoice(boolean isLoaded) {
+        if(linkVoiceId==null)return;
+        String id=linkVoiceId;
+        linkVoiceId=null;
+        if(HCSpace.MAIN_VOICE_ID.equals(id)) {
+            VoiceJoinSheet.show(this,hc,chat,id,getString(R.string.space_main_voice));
             return;
         }
-        super.onBackPressed();
+        for(HCSpace s:spaceTree.spaces) {
+            if(!s.isVoice()||!s.id.equals(id))continue;
+            VoiceJoinSheet.show(this,hc,chat,id,s.name);
+            return;
+        }
+        Toast.makeText(this,isLoaded?R.string.voice_link_not_found:R.string.call_failed_network,Toast.LENGTH_SHORT).show();
+    }
+
+    /**
+     * Перерисовка шапки по дереву из БД: счётчик пространств, название и путь. Вызывать из UI-потока
+     *
+     * @return void
+     */
+    private void updateSpaceViews() {
+        if(isFinishing()||isDestroyed()||spacesCount==null)return;
+        SpaceTree oldTree=spaceTree;
+        spaceTree=new SpaceTree(hc.chatSpaces.getSpaces(chatId));
+        //Ссылки #адрес зависят от дерева
+        if(oldTree.spaces.size()!=spaceTree.spaces.size())messageAdapter.notifyDataSetChanged();
+        int unread=hc.chatSpaces.getUnreadTotal(chatId);
+        spacesCount.setVisibility(unread>0?View.VISIBLE:View.GONE);
+        spacesCount.setText(String.valueOf(unread));
+        spacesCount.setBackgroundResource(chat.notifyMode!=0?R.drawable.hal_counter_mute:R.drawable.hal_counter);
+        findViewById(R.id.toolbar_spaces).setContentDescription(unread>0?getString(R.string.spaces_unread,unread):getString(R.string.spaces_open));
+        if(spaceUid==0)return;
+        HCSpace fresh=spaceTree.get(spaceUid);
+        if(fresh!=null)space=fresh;
+        //Пространства нет в свежем дереве - удалили (до первого getTree кэш мог устареть)
+        else if(treeChecked&&!spaceRemoved)setSpaceRemoved();
+        TextView name=findViewById(R.id.toolbar_chat_name);
+        name.setText(space==null?chat.name:space.name);
+        userStatusText.setVisibility(View.VISIBLE);
+        userStatusText.setEllipsize(android.text.TextUtils.TruncateAt.START);
+        userStatusText.setText(spaceTree.pathText(chat.name,spaceUid,getString(R.string.space_path_sep)));
+        if(space!=null&&commentId==-1)messageInput.setHint(getString(R.string.space_composer_hint,space.name));
+        updateSpaceEmpty();
+    }
+
+    /**
+     * «В «Название» пока тихо» поверх пустого списка (только лента пространства)
+     *
+     * @return void
+     */
+    private void updateSpaceEmpty() {
+        if(spaceEmpty==null)return;
+        boolean show=spaceUid!=0&&commentId==-1&&space!=null&&!spaceRemoved&&messageAdapter.getItemCount()==0;
+        spaceEmpty.setVisibility(show?View.VISIBLE:View.GONE);
+        if(show)((TextView)findViewById(R.id.spaceEmptyTitle)).setText(getString(R.string.space_empty_title,space.name));
+    }
+
+    private void openSpacesSheet() {
+        createSpacesSheet().show();
+    }
+
+    private SpacesSheet createSpacesSheet() {
+        return new SpacesSheet(this,hc,chat,spaceUid,new SpacesSheet.Callback() {
+            @Override
+            public void onOpenSpace(long uid) {
+                switchSpace(uid);
+            }
+
+            @Override
+            public void onOpenVoice(String voiceId,String name) {
+                VoiceJoinSheet.show(ChatActivity.this,hc,chat,voiceId,name);
+            }
+        });
+    }
+
+    /**
+     * Другое пространство этого чата на месте текущего экрана: экраны не копятся
+     *
+     * @param uid uid пространства, 0 - основной чат
+     * @return void
+     */
+    private void switchSpace(long uid) {
+        if(uid==spaceUid&&commentId==-1&&!spaceRemoved)return;
+        Intent intent=new Intent(this,ChatActivity.class);
+        intent.putExtra("uid",chatId);
+        if(uid!=0)intent.putExtra("spaceUid",uid);
+        startActivity(intent);
+        overridePendingTransition(0,0);
+        super.finish();
+        overridePendingTransition(0,0);
+    }
+
+    /**
+     * «Назад» из ленты пространства - всегда в основной чат
+     *
+     * @return true - ушли в основной чат
+     */
+    private boolean backToMainChat() {
+        if(spaceUid==0||commentId!=-1)return false;
+        switchSpace(0);
+        return true;
+    }
+
+    /**
+     * Последние сообщения места с сервера при открытии: основной чат - checkChat, пространство и комментарии - последние 100.
+     * Дыры после этого докачиваются в фоне (комментарии - только когда открыты, отсюда)
+     *
+     * @return Future с количеством новых сообщений, -1 - ошибка
+     */
+    private CompletableFuture<Integer> syncPlace() {
+        if(spaceUid==0&&commentId==-1)return hc.chatGroupChats.checkChat(chatId);
+        return hc.chatHistory.syncHead(chat,spaceUid,commentId,false).thenApply(count->{
+            hc.chatHistory.fillGaps(chat,spaceUid,commentId);
+            return count;
+        });
+    }
+
+    /**
+     * Отладка (пункт меню в debug-сборке): сверка истории этого места с сервером, отчёт в окне и в лог HCAHISTORY
+     *
+     * @return void
+     */
+    private void checkHistory() {
+        Toast.makeText(this,"Сверяю историю с сервером…",Toast.LENGTH_SHORT).show();
+        TaskExecutorManager.getInstance().submitChatSync("verifyHistory:"+chatId+":"+spaceUid+":"+commentId,()->{
+            String report=hc.chatHistory.verifyPlace(chat,spaceUid,commentId);
+            runOnUiThread(()->{
+                if(isFinishing()||isDestroyed())return;
+                new AlertDialog.Builder(this)
+                        .setTitle(R.string.debug_check_history)
+                        .setMessage(report)
+                        .setPositiveButton("Скопировать",(d,w)->HalChatFunctionsLib.setClipboard(this,"history",report))
+                        .setNegativeButton("Закрыть",null)
+                        .show();
+            });
+            return null;
+        });
+    }
+
+    /**
+     * Первый показ чата из БД закончен: если догрузка с сервера уже пришла, показать её сейчас
+     *
+     * @return void
+     */
+    private void onInitialShown() {
+        isInitialShown=true;
+        scheduleTraining();
+        if(!isSyncPending)return;
+        isSyncPending=false;
+        showSyncedMessages();
+    }
+
+    //Training
+
+    private boolean isTrainingPlace() {
+        return spaceUid==0&&commentId==-1&&HalTraining.isPending(this,HalTraining.KEY_CHAT);
+    }
+
+    private void scheduleTraining() {
+        if(!isInitialShown||isTraining||!isTrainingPlace())return;
+        messagesRecyclerView.removeCallbacks(trainingStart);
+        messagesRecyclerView.postDelayed(trainingStart,TRAINING_DELAY);
+    }
+
+    /**
+     * Обучение в первом открытом чате. Шаги без элемента на экране пропускаются
+     *
+     * @return void
+     */
+    private void startTraining() {
+        if(isTraining||!HalChatFunctionsLib.isAliveContext(this)||!hasWindowFocus()||!isTrainingPlace())return;
+        if(HalTraining.isChecking) {
+            scheduleTraining();
+            return;
+        }
+        isTraining=true;
+        List<TourOverlayView.Step> steps=new ArrayList<>();
+        steps.add(new TourOverlayView.Step(this::findLastBubble,R.string.tour_hold,R.string.tour_hold_desc).shape(0,18));
+        //2 - канал: пишут только админы
+        if(chat.chatType!=2||isChatAdmin) {
+            //Файлов из HalDrive в меню «+» ещё нет, поэтому пункта tour_plus_drive тоже
+            steps.add(new TourOverlayView.Step(()->findViewById(R.id.menu_button),R.string.tour_plus,0).shape(4,16).points(
+                    new int[]{R.drawable.ic_smile,R.string.tour_plus_emoji},
+                    new int[]{R.drawable.ic_clip,R.string.tour_plus_files}));
+            steps.add(new TourOverlayView.Step(()->sendButton,R.string.tour_send,0).shape(4,16).points(
+                    new int[]{R.drawable.ic_microphone,R.string.tour_send_voice},
+                    new int[]{R.drawable.ic_send,R.string.tour_send_send}));
+        }
+        //Нажатие на имя и в личном чате открывает участников, а не профиль, поэтому текст один
+        steps.add(new TourOverlayView.Step(()->findViewById(R.id.toolbar_panel_chat),R.string.tour_header,0).to(findViewById(R.id.toolbar_menu)).points(
+                new int[]{R.drawable.ic_chat_people,R.string.tour_header_group},
+                new int[]{R.drawable.ic_menu,R.string.tour_header_menu}));
+        boolean isSpaces=!isPrivateChat();
+        if(isSpaces)steps.add(new TourOverlayView.Step(()->findViewById(R.id.toolbar_spaces),R.string.tour_spaces,R.string.tour_spaces_desc).next(R.string.tour_open));
+        else steps.add(new TourOverlayView.Step(()->buttonCall,R.string.tour_call,R.string.tour_call_desc));
+        TourOverlayView.show(findViewById(android.R.id.content),getOnBackPressedDispatcher(),steps,0,isSpaces?1:0,HalTraining.chatStep,new TourOverlayView.Listener() {
+            @Override
+            public void onStep(int index) {
+                HalTraining.chatStep=index;
+            }
+
+            @Override
+            public void onEnd(boolean isSkipped) {
+                if(isSkipped||!isSpaces)finishTraining(isSkipped);
+                else createSpacesSheet().showTraining(steps.size(),()->finishTraining(false));
+            }
+        });
+    }
+
+    private void finishTraining(boolean isSkipped) {
+        isTraining=false;
+        HalTraining.finishPart(hc,HalTraining.KEY_CHAT,isSkipped);
+    }
+
+    //Нижний пузырь на экране, null - сообщений нет
+    private View findLastBubble() {
+        for(int i=messagesRecyclerView.getChildCount()-1;i>=0;i--) {
+            View item=messagesRecyclerView.getChildAt(i);
+            //messageLL есть и у «Присоединился», messageDiv - только у сообщений
+            if(item.findViewById(R.id.messageDiv)!=null)return item.findViewById(R.id.messageLL);
+        }
+        return null;
+    }
+
+    /**
+     * Сверка экрана с БД после догрузки с сервера (неважно, кто загрузил - этот экран или фон): если в БД есть новее показанного,
+     * внизу или пустой ленте - сразу последние, иначе кнопка «вниз»
+     *
+     * @return void
+     */
+    private void showSyncedMessages() {
+        if(isFinishing()||isDestroyed())return;
+        HCMessage newest=messageAdapter.getNewestMessage();
+        //Всё новое уже на экране (пришло по WS или показано из БД)
+        if(newest!=null&&hc.chatHistory.getNewestStored(chatId,spaceUid,commentId)<=newest.msgId)return;
+        hasMoreNewHistory=true;
+        LinearLayoutManager lm=(LinearLayoutManager)messagesRecyclerView.getLayoutManager();
+        boolean atBottom=newest==null||lm==null||lm.findLastVisibleItemPosition()>=messageAdapter.getItemCount()-2;
+        if(atBottom)goToLatestMessages();
+        else updateScrollToBottomButton();
+    }
+
+    private boolean isSpaceRejected(JSONObject res) {
+        return spaceUid!=0&&commentId==-1&&res!=null&&res.optInt("errorCode",-1)==3&&res.optString("error").contains("spaceId");
+    }
+
+    private void onSpaceRejected() {
+        if(isFinishing()||isDestroyed())return;
+        setSpaceRemoved();
+        hc.chatSpaces.loadTree(chatId);
+    }
+
+    /**
+     * Пространство удалили: плашка под шапкой, вместо поля ввода - «В основной чат»
+     *
+     * @return void
+     */
+    private void setSpaceRemoved() {
+        spaceRemoved=true;
+        spaceRemovedBanner.setVisibility(View.VISIBLE);
+        spaceRemovedFooter.setVisibility(View.VISIBLE);
+        composer.setVisibility(View.GONE);
+        updateSpaceEmpty();
+    }
+
+    /**
+     * Ссылки на пространства: #адрес из дерева этого чата (и #main-voice) - цвет halLink, нажатие открывает
+     *
+     * @param text Текст сообщения (меняется на месте)
+     * @return true - добавлена хоть одна ссылка
+     */
+    protected boolean linkSpaces(Spannable text) {
+        if(text==null||isPrivateChat()||text.toString().indexOf('#')<0)return false;
+        boolean found=false;
+        java.util.regex.Matcher m=SPACE_LINK.matcher(text);
+        while(m.find()) {
+            String id=m.group(1);
+            HCSpace target=null;
+            for(HCSpace s:spaceTree.spaces)if(s.id.equals(id))target=s;
+            if(target==null&&!HCSpace.MAIN_VOICE_ID.equals(id))continue;
+            HCSpace link=target;
+            text.setSpan(new android.text.style.ClickableSpan() {
+                @Override
+                public void onClick(@NonNull View widget) {
+                    if(link==null)VoiceJoinSheet.show(ChatActivity.this,hc,chat,HCSpace.MAIN_VOICE_ID,getString(R.string.space_main_voice));
+                    else if(link.isVoice())VoiceJoinSheet.show(ChatActivity.this,hc,chat,link.id,link.name);
+                    else switchSpace(link.uid);
+                }
+
+                @Override
+                public void updateDrawState(@NonNull android.text.TextPaint ds) {
+                    ds.setColor(ContextCompat.getColor(ChatActivity.this,R.color.halLink));
+                    ds.setUnderlineText(false);
+                }
+            },m.start(),m.end(),Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            found=true;
+        }
+        return found;
+    }
+
+    /**
+     * Сообщение этого экрана: лента пространства (или основного чата) либо комментарии поста
+     *
+     * @param msg Сообщение
+     * @return true - показать здесь
+     */
+    private boolean isOwnPlace(HCMessage msg) {
+        if(msg.chatId!=chatId)return false;
+        if(commentId!=-1)return msg.commentMsg==commentId;
+        return msg.commentMsg==-1&&msg.fromSpace==spaceUid;
     }
 
     //Share Data
@@ -2709,15 +3475,9 @@ public class ChatActivity extends AppCompatActivity {
             setMessageInput(Objects.requireNonNull(intent.getStringExtra("shareDataText")));
         }
         if(intent.hasExtra("shareDataFiles")) {
-            String[] filesStr=intent.getStringArrayExtra("shareDataFiles");
-            if(filesStr!=null) {
-                for (String s : filesStr) {
-                    File tempFile = new File(s);
-                    int uidf = addTempFile(new HCFile("-1", R.drawable.unknown_file, tempFile.getName()));
-                    hc.chatGroupChats.uploadChatFile(tempFile, HalChatFunctionsLib.getContentType(tempFile), chatId, uidf);
-                }
-                //sendButton.setImageResource(R.drawable.ic_send);
-            }
+            ArrayList<Uri> files=intent.getParcelableArrayListExtra("shareDataFiles");
+            intent.removeExtra("shareDataFiles"); // при повороте экрана отправленное не прикрепляется снова
+            if(files!=null)for(Uri file:files)processSelectedFile(file);
         }
     }
 
@@ -2756,18 +3516,19 @@ public class ChatActivity extends AppCompatActivity {
 
                         List<HCMessage> previous =
                                 hc.chatGroupChats.getChatLastMessages(
-                                        chatId, commentId, 50, false, msgId
+                                        chatId, spaceUid, commentId, 50, false, msgId
                                 );
 
+                        HalChatHistory.Gap gapBelow=hc.chatHistory.getGapBelow(chatId,spaceUid,commentId,msgId);
                         if (previous != null) {
-                            contextMessages.addAll(previous);
+                            contextMessages.addAll(HalChatHistory.clipOlder(previous,gapBelow));
                         }
 
                         if (Thread.currentThread().isInterrupted()) {
                             return null;
                         }
 
-                        HCMessage target=hc.chatGroupChats.getLocalMessage(chatId,commentId,msgId);
+                        HCMessage target=hc.chatGroupChats.getLocalMessage(chatId,spaceUid,commentId,msgId);
                         if(target==null) {
                             hc.chatGroupChats.loadMessage(chatId,msgId);
                             runOnUiThread(()->{
@@ -2782,11 +3543,12 @@ public class ChatActivity extends AppCompatActivity {
 
                         List<HCMessage> next =
                                 hc.chatGroupChats.getChatNextMessages(
-                                        chatId, commentId, 50, false, msgId
+                                        chatId, spaceUid, commentId, 50, false, msgId
                                 );
 
+                        HalChatHistory.Gap gapAbove=hc.chatHistory.getGapAbove(chatId,spaceUid,commentId,msgId);
                         if (next != null) {
-                            contextMessages.addAll(next);
+                            contextMessages.addAll(HalChatHistory.clipNewer(next,gapAbove));
                         }
 
                         if (Thread.currentThread().isInterrupted()) {
@@ -2795,8 +3557,10 @@ public class ChatActivity extends AppCompatActivity {
 
                         List<HCMessage> messages=hc.chatGroupChats.decryptMessages(chatId,contextMessages);
                         boolean hasMoreOld=(previous!=null && previous.size()>=50)
+                                || gapBelow!=null
+                                || commentId!=-1
                                 || !hc.chatGroupChats.isChatHistoryEnd(chatId);
-                        boolean hasMoreNew=next!=null && next.size()>=50;
+                        boolean hasMoreNew=(next!=null && next.size()>=50)||gapAbove!=null;
                         runOnUiThread(() -> {
                                     // Старый callback не должен перетирать новый переход.
                                     if (requestId != historyJumpRequestId.get()) {
@@ -2804,6 +3568,7 @@ public class ChatActivity extends AppCompatActivity {
                                     }
 
                                     messageAdapter.clearMessages(messages);
+                                    refreshPageViews(messages);
                                     hasMoreOldHistory=hasMoreOld;
                                     hasMoreNewHistory=hasMoreNew;
 
@@ -2935,7 +3700,7 @@ public class ChatActivity extends AppCompatActivity {
         }
 
         pinnedLoadFuture=TaskExecutorManager.getInstance().submitDecryptChatActivity("pinned:chatId:"+chatId,()->{
-            List<HCMessage> messages=hc.chatGroupChats.getPinnedMessages(chatId);
+            List<HCMessage> messages=hc.chatGroupChats.getPinnedMessages(chatId,spaceUid);
             List<HCMessage> decryptedMessages=hc.chatGroupChats.decryptMessages(chatId,messages);
 
             runOnUiThread(()->{

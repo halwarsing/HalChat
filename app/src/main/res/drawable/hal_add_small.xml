@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--«+» в шапке панели пространств: зона нажатия 48, видимая плитка 34 (отступ 7 со всех сторон)-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/halStroke2">
+    <item android:left="7dp" android:top="7dp" android:right="7dp" android:bottom="7dp">
+        <shape>
+            <solid android:color="@color/halTile"/>
+            <stroke android:width="1dp" android:color="@color/halStroke"/>
+            <corners android:radius="11dp"/>
+        </shape>
+    </item>
+</ripple>

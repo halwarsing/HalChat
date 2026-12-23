@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Новое пространство и «Переименовать» (BottomSheetDialog), поднимается над клавиатурой.
+Создание: тип (выбранная карточка — setSelected(true)), название до 100 без «#», адрес до 32 с «#» (spaceEditAddress),
+адрес заполняется из названия, пока его не трогали; «Где» — выбор родителя (sheet_space_move в режиме выбора).
+Переименование: заголовок «Переименовать», spaceEditTypes, spaceEditAddressBlock и spaceEditWhereBlock скрыты, spaceEditAddressFixed виден.
+Ошибка: фон поля hal_input_error, текст подсказки halDanger (spaceEditNameHint / spaceEditAddressHint), кнопка setEnabled(false)-->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/halEdgeWide"
+    android:paddingEnd="@dimen/halEdgeWide"
+    android:paddingTop="8dp"
+    android:paddingBottom="12dp">
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/hal_sheet_grip"/>
+    <TextView
+        android:id="@+id/spaceEditTitle"
+        style="@style/HalTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/space_new_title"/>
+
+    <LinearLayout
+        android:id="@+id/spaceEditTypes"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:orientation="horizontal"
+        android:baselineAligned="false">
+        <LinearLayout
+            android:id="@+id/spaceEditTypeText"
+            style="@style/HalOption"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp"
+            android:layout_marginBottom="0dp"
+            android:minHeight="64dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp">
+            <ImageView style="@style/HalOptionIcon" android:layout_width="40dp" android:layout_height="40dp"
+                android:src="@drawable/ic_space_text" app:tint="@color/accientBackground"/>
+            <LinearLayout style="@style/HalOptionText" android:layout_marginStart="10dp" android:layout_marginEnd="0dp">
+                <TextView style="@style/HalOptionTitle" android:text="@string/space_type_text"/>
+                <TextView style="@style/HalOptionDesc" android:textSize="@dimen/halSmallText" android:text="@string/space_type_text_desc"/>
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/spaceEditTypeVoice"
+            style="@style/HalOption"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="0dp"
+            android:minHeight="64dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp">
+            <ImageView style="@style/HalOptionIcon" android:layout_width="40dp" android:layout_height="40dp"
+                android:src="@drawable/ic_space_voice" app:tint="@color/accientBackground"/>
+            <LinearLayout style="@style/HalOptionText" android:layout_marginStart="10dp" android:layout_marginEnd="0dp">
+                <TextView style="@style/HalOptionTitle" android:text="@string/space_type_voice"/>
+                <TextView style="@style/HalOptionDesc" android:textSize="@dimen/halSmallText" android:text="@string/space_type_voice_desc"/>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView style="@style/HalFormLabel" android:layout_marginTop="14dp" android:text="@string/space_name"/>
+    <EditText
+        android:id="@+id/spaceEditName"
+        style="@style/HalInput"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:inputType="textCapSentences"
+        android:maxLength="100"
+        android:maxLines="1"
+        android:importantForAutofill="no"
+        android:hint="@string/space_name"
+        tools:text="Веб разработка"/>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/spaceEditNameHint"
+            style="@style/HalFormHint"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:accessibilityLiveRegion="polite"
+            android:text="@string/space_name_rules"/>
+        <TextView
+            android:id="@+id/spaceEditNameCount"
+            style="@style/HalFormHint"
+            android:layout_marginStart="12dp"
+            android:fontFeatureSettings="tnum"
+            tools:text="14/100"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/spaceEditAddressBlock"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <TextView style="@style/HalFormLabel" android:layout_marginTop="14dp" android:text="@string/space_address"/>
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:boxBackgroundMode="none"
+            app:hintEnabled="false"
+            app:prefixText="#"
+            app:prefixTextColor="@color/halMuted">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/spaceEditAddress"
+                style="@style/HalInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textNoSuggestions|textVisiblePassword"
+                android:maxLength="32"
+                android:maxLines="1"
+                android:importantForAutofill="no"
+                tools:text="веб-разработка"/>
+        </com.google.android.material.textfield.TextInputLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/spaceEditAddressHint"
+                style="@style/HalFormHint"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:accessibilityLiveRegion="polite"
+                android:text="@string/space_address_hint"/>
+            <TextView
+                android:id="@+id/spaceEditAddressCount"
+                style="@style/HalFormHint"
+                android:layout_marginStart="12dp"
+                android:fontFeatureSettings="tnum"
+                tools:text="14/32"/>
+        </LinearLayout>
+        <!--Свободный вариант, когда адрес занят: «Взять «#веб-2»»-->
+        <Button
+            android:id="@+id/spaceEditAddressTake"
+            style="@style/HalGhostButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:minHeight="40dp"
+            android:layout_marginTop="8dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:textSize="@dimen/halCaptionText"
+            android:visibility="gone"
+            tools:text="Взять «#main-voice-2»"
+            tools:visibility="visible"/>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/spaceEditAddressFixed"
+        style="@style/HalFormHint"
+        android:layout_marginTop="6dp"
+        android:visibility="gone"
+        tools:text="Адрес #флуд не меняется"/>
+
+    <LinearLayout
+        android:id="@+id/spaceEditWhereBlock"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <TextView style="@style/HalFormLabel" android:layout_marginTop="14dp" android:text="@string/space_where"/>
+        <LinearLayout
+            android:id="@+id/spaceEditWhere"
+            style="@style/HalOption"
+            android:minHeight="56dp"
+            android:layout_marginBottom="0dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
+            <ImageView
+                android:id="@+id/spaceEditWhereIcon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:src="@drawable/ic_space_text"
+                android:importantForAccessibility="no"
+                app:tint="@color/halMuted"/>
+            <LinearLayout style="@style/HalOptionText">
+                <TextView
+                    android:id="@+id/spaceEditWhereTitle"
+                    style="@style/HalOptionTitle"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    tools:text="Внутри «Проекты»"/>
+                <TextView
+                    android:id="@+id/spaceEditWherePath"
+                    style="@style/HalOptionDesc"
+                    android:maxLines="1"
+                    android:ellipsize="start"
+                    tools:text="Hal Dev › Проекты"/>
+            </LinearLayout>
+            <TextView style="@style/HalChevron"/>
+        </LinearLayout>
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/spaceEditConfirm"
+        style="@style/HalMainButton"
+        android:layout_marginTop="16dp"
+        android:text="@string/space_create"/>
+    <Button
+        android:id="@+id/spaceEditCancel"
+        style="@style/HalLinkButton"
+        android:layout_marginTop="2dp"
+        android:text="@string/space_cancel"/>
+</LinearLayout>
+</androidx.core.widget.NestedScrollView>

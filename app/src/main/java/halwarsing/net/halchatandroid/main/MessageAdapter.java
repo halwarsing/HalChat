@@ -2,9 +2,13 @@ package halwarsing.net.halchatandroid.main;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Rect;
+import android.text.Spannable;
 import android.text.method.LinkMovementMethod;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.TouchDelegate;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageButton;
@@ -15,6 +19,8 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.core.text.HtmlCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
@@ -66,6 +72,8 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     private static final String PAYLOAD_POLL="poll";
     private static final String PAYLOAD_READ="read";
     private static final String PAYLOAD_SERIES="series";
+    private static final String PAYLOAD_VIEWS="views";
+    private static final int VIEWS_TOUCH_DP=48; //Зона нажатия на число просмотров, пузырь не растёт
 
     //Series: подряд сообщения одного автора, 300 - 5 минут между соседними
     private static final long SERIES_GAP=300;
@@ -92,6 +100,8 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     };
 
     private final HCMessage startMessage;
+    //Полоска «Непрочитанные сообщения» над этим сообщением, -1 - нет
+    private long unreadDividerMsgId=-1;
 
     public MessageAdapter(List<HCMessage> messageList,ChatActivity chatActivity,HalChat hc,String password) {
         this.messageList = MessageHistory.sortedUnique(messageList);
@@ -100,8 +110,9 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         this.hc=hc;
         this.password=password;
         this.attachments=new MessageAttachments(chatActivity,hc);
-        this.startMessage=new HCMessage(0,0,0,0,chatActivity.chat.created,0,0,"",null,null,null,null,null,false,false,true,-1,
-                true,false,null,0,0,false,-1);
+        //Маркер «начало чата», не сообщение: chatId, commentMsg и fromSpace - 0
+        this.startMessage=new HCMessage(0,0,0,0,chatActivity.chat.created,0,0,0,"",null,null,null,null,null,false,false,true,-1,
+                true,false,null,0,0,false,-1,0);
         this.messageList.add(startMessage);
         this.messageList.sort(BY_UID);
         rebuildSeenIds();
@@ -300,6 +311,7 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         msgv.pixelDiv.setVisibility(View.GONE);
 
         msgv.messageText.setVisibility(View.VISIBLE);
+        if(msgv.unreadDivider!=null)msgv.unreadDivider.setVisibility(message.msgId==unreadDividerMsgId?View.VISIBLE:View.GONE);
 
         boolean showDate;
         long msgDay = message.time / 86400;
@@ -337,7 +349,11 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                     : fromUser==null ? String.valueOf(message.fromId) : fromUser.nickname;
             if(localBot!=null)authorName=localBot.optString("nickname",authorName);
             msgv.nickname.setText(authorName);
-            msgv.messageText.setText(HalChatFunctionsLib.replaceEmojis(context,msgv.messageText,hc,message.decryptedMessage),TextView.BufferType.SPANNABLE);
+            Spannable msgText=HalChatFunctionsLib.replaceEmojis(context,msgv.messageText,hc,message.decryptedMessage);
+            //#адрес пространства - ссылка. Остальное движение ставит autoLink (message_item), его не трогаем
+            boolean hasLinks=chatActivity.linkSpaces(msgText);
+            msgv.messageText.setText(msgText,TextView.BufferType.SPANNABLE);
+            if(hasLinks)msgv.messageText.setMovementMethod(LinkMovementMethod.getInstance());
             msgv.messageTime.setText(HalChatGroupChatsMessages.convertTime(message.time));
             msgv.attachments.removeAllViews();
             msgv.answerMsgDiv.removeAllViews();
@@ -363,7 +379,7 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                     ? chatActivity.chat.icon
                     : fromUser==null ? null : fromUser.icon;
             if(avatarId!=null) {
-                hc.hd.getFileById(avatarId).thenAccept(fileIcon->{
+                hc.hd.getFileForView(avatarId).thenAccept(fileIcon->{
                     chatActivity.runOnUiThread(() -> {
                         if(isCurrentBinding(msgv,message,bindingVersion)) {
                             Glide.with(msgv.itemView)
@@ -438,7 +454,7 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 TextView textViewTimespanAudio=recordMicDiv.findViewById(R.id.textViewTimespanAudio);
                 ImageButton imageButton=recordMicDiv.findViewById(R.id.playPauseBtn);
 
-                hc.hd.getFileById(message.recordMic).thenAccept(file->{
+                hc.hd.getFileForView(message.recordMic).thenAccept(file->{
                     String filePathAudio=file.getAbsolutePath();
                     chatActivity.runOnUiThread(() -> {
                         if(!isCurrentBinding(msgv,message,bindingVersion)) {
@@ -485,7 +501,7 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             if(pixel!=null) {
                 msgv.messageText.setVisibility(View.GONE);
 
-                hc.hd.getFileById(pixel.image).thenAccept(file->{
+                hc.hd.getFileForView(pixel.image).thenAccept(file->{
                     chatActivity.runOnUiThread(() -> {
                         if(isCurrentBinding(msgv,message,bindingVersion)) {
                             msgv.pixelDiv.setVisibility(View.VISIBLE);
@@ -576,7 +592,7 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 if(emoji==null) {
                     return;
                 }
-                hc.hd.getFileById(emoji.image).thenAccept(file->
+                hc.hd.getFileForView(emoji.image).thenAccept(file->
                     chatActivity.runOnUiThread(()->{
                         if(isCurrentBinding(holder,message,bindingVersion)) {
                             Glide.with(holder.itemView)
@@ -607,6 +623,11 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         long boundMessageId = Long.MIN_VALUE;
         long bindingVersion = 0;
         View unreadDot;
+        //Только у чужих (message_item_received)
+        View unreadDivider;
+        //Строка времени и просмотры (глаз с числом)
+        LinearLayout metaRow,viewsBox;
+        TextView viewsCount;
         TextView pendingStatus;
         ImageView avatar;
         TextView messageText, messageTime,nickname;
@@ -626,6 +647,15 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             messageText = itemView.findViewById(R.id.message_text);
             messageTime = itemView.findViewById(R.id.message_time);
             unreadDot=itemView.findViewById(R.id.message_unread_dot);
+            unreadDivider=itemView.findViewById(R.id.unreadDivider);
+            metaRow=itemView.findViewById(R.id.message_meta);
+            viewsBox=itemView.findViewById(R.id.message_views);
+            viewsCount=itemView.findViewById(R.id.message_views_count);
+            //setOnClickListener включает clickable, нажимаемость ставит bindViews
+            viewsBox.setOnClickListener(v->{
+                int pos=getAdapterPosition();
+                if(pos!=RecyclerView.NO_POSITION&&v.isClickable())adapter.chatActivity.openMessageViews(adapter.messageList.get(pos));
+            });
             pendingStatus=itemView.findViewById(R.id.message_pending_status);
             answerMsgDiv=itemView.findViewById(R.id.answerMsgDiv);
             attachments=itemView.findViewById(R.id.attachments);
@@ -701,7 +731,7 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             bindPoll(messageHolder,message);
             return;
         }
-        if(payloads.contains(PAYLOAD_READ) && holder instanceof MessageViewHolder) {
+        if((payloads.contains(PAYLOAD_READ)||payloads.contains(PAYLOAD_VIEWS)) && holder instanceof MessageViewHolder) {
             HCMessage message=messageList.get(position);
             MessageViewHolder messageHolder=(MessageViewHolder)holder;
             messageHolder.boundMessageId=message.msgId;
@@ -726,6 +756,11 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     static class ReceivedMessageViewHolder extends MessageViewHolder {
         public ReceivedMessageViewHolder(@NonNull View itemView, MessageAdapter adapter) {
             super(itemView, adapter);
+            //Чужое справа: просмотры · время у правого края (блок просмотров в XML ltr)
+            metaRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)metaRow.getLayoutParams();
+            lp.gravity=Gravity.END;
+            metaRow.setLayoutParams(lp);
         }
     }
 
@@ -809,13 +844,65 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         if(position!=-1)notifyItemChanged(position,PAYLOAD_REACTIONS);
     }
 
+    /**
+     * Знак у времени. Своё: «…» - отправляется, кружок - никто не смотрел, глаз с числом - просмотры (виден один).
+     * Чужое: глаз с числом при views>0
+     *
+     * @param holder Сообщение
+     * @param message Данные
+     * @return void
+     */
     private void bindReadStatus(MessageViewHolder holder,HCMessage message) {
         holder.pendingStatus.setVisibility(message.isFrom && !message.isSended
                 ? View.VISIBLE
                 : View.GONE);
-        holder.unreadDot.setVisibility(message.isFrom && message.isSended && !message.isReceived
+        //isReceived без просмотров - прочитано до появления views (старые сообщения), знака нет, как раньше
+        holder.unreadDot.setVisibility(message.isFrom && message.isSended && !message.isReceived && message.views==0
                 ? View.VISIBLE
                 : View.GONE);
+        bindViews(holder,message);
+    }
+
+    /**
+     * Глаз с числом просмотров. Нажимается («Кто смотрел») только у своего и у админа, зона нажатия до 48dp без роста пузыря
+     *
+     * @param holder Сообщение
+     * @param message Данные
+     * @return void
+     */
+    private void bindViews(MessageViewHolder holder,HCMessage message) {
+        boolean shown=message.views>0&&message.isSended;
+        boolean canOpen=shown&&(message.isFrom||chatActivity.isChatAdmin());
+        holder.viewsBox.setVisibility(shown?View.VISIBLE:View.GONE);
+        holder.viewsBox.setClickable(canOpen);
+        holder.viewsBox.setFocusable(canOpen);
+        holder.messageLL.setTouchDelegate(null);
+        ViewCompat.replaceAccessibilityAction(holder.viewsBox,AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
+                canOpen?context.getString(R.string.views_open):null,null);
+        if(!shown)return;
+        holder.viewsCount.setText(HalChatFunctionsLib.formatViews(message.views));
+        holder.viewsBox.setContentDescription(context.getResources().getQuantityString(R.plurals.views_count,message.views,HalChatFunctionsLib.formatCount(message.views)));
+        if(canOpen) {
+            long msgId=message.msgId;
+            holder.viewsBox.post(()->expandViewsTouch(holder,msgId));
+        }
+    }
+
+    /**
+     * TouchDelegate у пузыря: число просмотров нажимается в квадрате 48dp вокруг себя
+     *
+     * @param holder Сообщение
+     * @param msgId Сообщение, для которого ставили (ViewHolder мог переиспользоваться)
+     * @return void
+     */
+    private void expandViewsTouch(MessageViewHolder holder,long msgId) {
+        if(holder.boundMessageId!=msgId||!holder.viewsBox.isClickable()||holder.viewsBox.getWidth()==0)return;
+        Rect r=new Rect();
+        holder.viewsBox.getDrawingRect(r);
+        holder.messageLL.offsetDescendantRectToMyCoords(holder.viewsBox,r);
+        int min=(int)(VIEWS_TOUCH_DP*context.getResources().getDisplayMetrics().density);
+        r.inset(-Math.max(0,(min-r.width())/2),-Math.max(0,(min-r.height())/2));
+        holder.messageLL.setTouchDelegate(new TouchDelegate(r,holder.viewsBox));
     }
 
     /**
@@ -914,6 +1001,61 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         message.isReceived=true;
         int position=getPositionById(msgId);
         if(position!=-1)notifyItemChanged(position,PAYLOAD_READ);
+    }
+
+    /**
+     * Новые числа просмотров у сообщений в ленте (только растут)
+     *
+     * @param views msgId => число просмотров
+     * @return void
+     */
+    protected void setMessagesViews(Map<Long,Integer> views) {
+        for(int i=0;i<messageList.size();i++) {
+            HCMessage message=messageList.get(i);
+            Integer n=views.get(message.msgId);
+            if(n==null||n<=message.views)continue;
+            message.views=n;
+            notifyItemChanged(i,PAYLOAD_VIEWS);
+        }
+    }
+
+    /**
+     * Перерисовать нажимаемость просмотров (права админа изменились)
+     *
+     * @return void
+     */
+    protected void refreshViews() {
+        for(int i=0;i<messageList.size();i++)if(messageList.get(i).views>0)notifyItemChanged(i,PAYLOAD_VIEWS);
+    }
+
+    /**
+     * Ставит полоску «Непрочитанные сообщения» над сообщением (одна на ленту)
+     *
+     * @param msgId UID сообщения, -1 - убрать
+     * @return void
+     */
+    protected void setUnreadDivider(long msgId) {
+        long old=unreadDividerMsgId;
+        unreadDividerMsgId=msgId;
+        int oldPosition=old==-1?-1:getPositionById(old);
+        if(oldPosition!=-1)notifyItemChanged(oldPosition);
+        int position=msgId==-1?-1:getPositionById(msgId);
+        if(position!=-1)notifyItemChanged(position);
+    }
+
+    /**
+     * Перерисовка одного опроса по результатам из БД (действие 23)
+     *
+     * @param msgId UID опроса
+     * @return void
+     */
+    protected void updatePollResult(long msgId) {
+        int i=getPositionById(msgId);
+        if(i==-1||messageList.get(i).type!=4)return;
+        HCMessage message=messageList.get(i);
+        message.selectedPollVariant=hc.chatGroupChats.getSelectedPollVariant(message.chatId,message.msgId);
+        message.hasPollResult=true;
+        notifyItemChanged(i,PAYLOAD_POLL);
     }
 
     protected void updatePollResults() {

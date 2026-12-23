@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Отрезок полоски шагов «Свой ИИ» (4 в высоту): пройденный — setSelected(true), градиент-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <shape>
+            <gradient
+                android:angle="0"
+                android:startColor="@color/accent1"
+                android:endColor="@color/accent2"/>
+            <corners android:radius="2dp"/>
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <solid android:color="@color/halStroke2"/>
+            <corners android:radius="2dp"/>
+        </shape>
+    </item>
+</selector>

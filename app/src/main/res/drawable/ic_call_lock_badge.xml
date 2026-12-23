@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Замок на неактивной кнопке звонка (в layer-list tint не задать, поэтому цвет свой)-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="13dp"
+    android:height="13dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M7.5,11h9a2.5,2.5 0,0 1,2.5 2.5v5a2.5,2.5 0,0 1,-2.5 2.5h-9A2.5,2.5 0,0 1,5 18.5v-5A2.5,2.5 0,0 1,7.5 11zM8,11V8a4,4 0,0 1,8 0v3"
+        android:strokeColor="@color/halMuted"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+</vector>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Модель в листе выбора 60: плитка 40, название 15/800 (+ aiModelLight «для телефона» у лёгкой), подпись 13, выбранная — setSelected(true) (hal_option) и отметка-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/HalOption"
+    android:minHeight="60dp"
+    android:paddingStart="8dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+    <ImageView
+        style="@style/HalMenuIcon"
+        android:src="@drawable/ic_robot"/>
+    <LinearLayout style="@style/HalOptionText">
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <TextView
+                android:id="@+id/aiModelName"
+                style="@style/HalOptionTitle"
+                tools:text="Bonsai-8b"/>
+            <TextView
+                android:id="@+id/aiModelLight"
+                style="@style/HalTag.Now"
+                android:layout_marginStart="6dp"
+                android:text="@string/ai_model_light"
+                android:visibility="gone"
+                tools:visibility="visible"/>
+        </LinearLayout>
+        <TextView
+            android:id="@+id/aiModelDesc"
+            style="@style/HalOptionDesc"
+            tools:text="Лёгкая, быстрее на слабых устройствах"/>
+    </LinearLayout>
+    <ImageView style="@style/HalOptionCheck"/>
+</LinearLayout>

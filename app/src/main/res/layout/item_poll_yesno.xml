@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Вопрос «Да / Нет»: карточка HalGroup-подобная (поля 14), «Вопрос N из M», текст 15/800 до 3 строк, сегмент (HalSegmentButton на meet_segment,
+выбранный — setSelected(true))-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/HalPollCard">
+    <TextView
+        android:id="@+id/pollQNum"
+        style="@style/HalPollNum"
+        tools:text="Вопрос 1 из 12"/>
+    <TextView
+        android:id="@+id/pollQText"
+        style="@style/HalPollQuestion"
+        tools:text="Пользуетесь ли вы HalChat каждый день?"/>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal"
+        android:padding="4dp"
+        android:background="@drawable/meet_segment">
+        <Button
+            android:id="@+id/pollYes"
+            style="@style/HalSegmentButton"
+            android:layout_marginEnd="6dp"
+            android:text="@string/poll_yes"/>
+        <Button
+            android:id="@+id/pollNo"
+            style="@style/HalSegmentButton"
+            android:text="@string/poll_no"/>
+    </LinearLayout>
+</LinearLayout>

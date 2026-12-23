@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Фон QR-карточки (радиус 26) — тема 0 по умолчанию; другую тему код ставит GradientDrawable с тем же радиусом из qrThemeNStart/End-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="315"
+        android:startColor="@color/qrTheme0Start"
+        android:endColor="@color/qrTheme0End"/>
+    <corners android:radius="26dp"/>
+</shape>

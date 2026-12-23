@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Фильтры списка чатов: Все · Личные · Группы (группы и каналы) · ИИ. Выбранный — setSelected(true), запоминается до перезапуска-->
+<HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:scrollbars="none"
+    android:overScrollMode="never">
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="6dp">
+        <TextView
+            android:id="@+id/filterAll"
+            style="@style/HalFilterChip"
+            android:text="@string/cl_filter_all"/>
+        <TextView
+            android:id="@+id/filterDm"
+            style="@style/HalFilterChip"
+            android:text="@string/cl_filter_dm"/>
+        <TextView
+            android:id="@+id/filterGroups"
+            style="@style/HalFilterChip"
+            android:text="@string/cl_filter_groups"/>
+        <TextView
+            android:id="@+id/filterAi"
+            style="@style/HalFilterChip"
+            android:layout_marginEnd="0dp"
+            android:text="@string/cl_filter_ai"/>
+    </LinearLayout>
+</HorizontalScrollView>

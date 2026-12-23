@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Подпись раздела поиска: Мои чаты / Люди / Открытые группы / Сообщения. Тот же вид — группы в «Пригласить в чат», «Участники», «Устройства»-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/HalSectionLabel"
+    android:id="@+id/searchLabel"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="6dp"
+    android:accessibilityHeading="true"
+    tools:targetApi="p"
+    tools:text="@string/cl_search_people"/>

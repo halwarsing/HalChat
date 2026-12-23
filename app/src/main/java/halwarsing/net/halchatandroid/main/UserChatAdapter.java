@@ -1,14 +1,12 @@
 package halwarsing.net.halchatandroid.main;
 
-import android.content.Intent;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
@@ -19,133 +17,75 @@ import java.util.List;
 import halwarsing.net.halchatandroid.R;
 import halwarsing.net.halchatandroid.type.HCUser;
 
-//Адаптер сообщения в чате
+//Список участников чата с подписями групп
 public class UserChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
-    private List<HCUser> usersList;
-    private UsersChatActivity activity;
-    private HalChat hc;
+    private final UsersChatActivity activity;
+    private final HalChat hc;
+    //Integer - подпись группы, HCUser - участник
+    private List<Object> rows=new ArrayList<>();
 
-    private static final int TYPE_COMMON=1;
-    private static final int TYPE_ADMIN=2;
-
-    private static final String TAG="UCAdapter";
-
-    public UserChatAdapter(List<HCUser> usersList,UsersChatActivity activity,HalChat hc) {
+    public UserChatAdapter(UsersChatActivity activity,HalChat hc) {
         this.activity=activity;
-        this.usersList =usersList;
         this.hc=hc;
     }
 
-    public void addUser(HCUser user) {
-        usersList.add(user);
-        notifyItemInserted(usersList.size()-1);
-    }
-
-    public void replaceUsers(List<HCUser> users) {
-        int oldSize=usersList.size();
-        usersList=new ArrayList<>(users);
-        if(oldSize>0) {
-            notifyItemRangeRemoved(0,oldSize);
-        }
-        if(!usersList.isEmpty()) {
-            notifyItemRangeInserted(0,usersList.size());
-        }
-    }
-
-    @Override
-    public int getItemViewType(int position) {
-        return usersList.get(position).permissions==0?TYPE_COMMON:TYPE_ADMIN;
-    }
-
-    @NonNull
-    @Override
-    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        if(viewType==TYPE_COMMON) {
-            View view=LayoutInflater.from(parent.getContext()).inflate(R.layout.chat_user_item_common,parent,false);
-            return new CommonUserViewHolder(view);
-        }
-        View view=LayoutInflater.from(parent.getContext()).inflate(R.layout.chat_user_item_admin,parent,false);
-        return new AdminUserViewHolder(view);
-    }
-
-    @Override
-    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-        HCUser user= usersList.get(position);
-        if(holder instanceof CommonUserViewHolder) {
-            CommonUserViewHolder userv=(CommonUserViewHolder)holder;
-            bindUser(holder,user,userv.icon,userv.nickname,userv.panel);
-        } else if (holder instanceof AdminUserViewHolder) {
-            AdminUserViewHolder userv=(AdminUserViewHolder) holder;
-            bindUser(holder,user,userv.icon,userv.nickname,userv.panel);
-        }
-    }
-
-    private void bindUser(
-            RecyclerView.ViewHolder holder,
-            HCUser user,
-            ImageView icon,
-            TextView nickname,
-            LinearLayout panel
-    ) {
-        icon.setImageResource(R.drawable.testicon);
-        nickname.setText(user.user==null?"":user.user.nickname);
-        panel.setOnClickListener((View v)->{
-            Intent intent=new Intent(activity,ChatUserActivity.class);
-            intent.putExtra("uid",user.toId);
-            intent.putExtra("chatId",user.chatId);
-            activity.startActivity(intent);
-            activity.overridePendingTransition(R.anim.slide_in_down,R.anim.stay);
-        });
-
-        if(user.user==null || user.user.icon==null || user.user.icon.isEmpty()) {
-            return;
-        }
-
-        hc.hd.getFileById(user.user.icon).thenAccept(file->
-                activity.runOnUiThread(()->{
-                    int adapterPosition=holder.getAdapterPosition();
-                    if(!HalChatFunctionsLib.isAliveContext(activity)
-                            || adapterPosition==RecyclerView.NO_POSITION
-                            || adapterPosition>=usersList.size()
-                            || usersList.get(adapterPosition).toId!=user.toId) {
-                        return;
-                    }
-                    Glide.with(activity)
-                            .load(file)
-                            .placeholder(R.drawable.testicon)
-                            .into(icon);
-                })
-        );
+    public void setRows(List<Object> rows) {
+        this.rows=rows;
+        notifyDataSetChanged();
     }
 
     @Override
     public int getItemCount() {
-        return usersList.size();
+        return rows.size();
     }
 
-    static class AdminUserViewHolder extends RecyclerView.ViewHolder {
-        TextView nickname;
-        ImageView icon;
-        LinearLayout panel;
-
-        public AdminUserViewHolder(@NonNull View itemView) {
-            super(itemView);
-            nickname = itemView.findViewById(R.id.chat_user_nickname);
-            icon = itemView.findViewById(R.id.chat_user_icon);
-            panel=itemView.findViewById(R.id.chat_user_panel);
-        }
+    @Override
+    public int getItemViewType(int position) {
+        Object row=rows.get(position);
+        if(row instanceof Integer)return R.layout.item_search_label;
+        return activity.isAdmin((HCUser)row)?R.layout.chat_user_item_admin:R.layout.chat_user_item_common;
     }
 
-    static class CommonUserViewHolder extends RecyclerView.ViewHolder {
-        TextView nickname;
-        ImageView icon;
-        LinearLayout panel;
+    @NonNull
+    @Override
+    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent,int layout) {
+        return new RecyclerView.ViewHolder(activity.getLayoutInflater().inflate(layout,parent,false)) {};
+    }
 
-        public CommonUserViewHolder(@NonNull View itemView) {
-            super(itemView);
-            nickname = itemView.findViewById(R.id.chat_user_nickname);
-            icon = itemView.findViewById(R.id.chat_user_icon);
-            panel=itemView.findViewById(R.id.chat_user_panel);
+    @Override
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder,int position) {
+        View view=holder.itemView;
+        Object row=rows.get(position);
+        if(row instanceof Integer) {
+            ((TextView)view).setText((Integer)row);
+            return;
         }
+        HCUser user=(HCUser)row;
+        ((TextView)view.findViewById(R.id.chat_user_nickname)).setText(UsersChatActivity.getNick(user));
+        TextView role=view.findViewById(R.id.chat_user_role);
+        if(role!=null)role.setText(activity.isOwner(user)?R.string.uc_owner:R.string.admin_chat);
+        boolean isMe=user.toId==hc.idUser;
+        TextView sub=view.findViewById(R.id.chat_user_sub);
+        //У ботов активности нет
+        boolean hasOnline=!isMe&&user.isJoin&&!user.user.isBot&&user.lastOnline>0;
+        sub.setText(isMe?activity.getString(R.string.uc_you):hasOnline?HalOnline.getText(activity,user.lastOnline):activity.getString(R.string.uc_waiting));
+        sub.setTextColor(ContextCompat.getColor(activity,hasOnline&&HalOnline.isOnline(user.lastOnline)?R.color.halOnline:R.color.halMuted));
+        sub.setVisibility(isMe||hasOnline||!user.isJoin?View.VISIBLE:View.GONE);
+        view.setAlpha(user.isJoin?1f:0.6f);
+        view.setOnClickListener((View v)->activity.showMember(user));
+        loadIcon(view.findViewById(R.id.chat_user_icon),user.user.icon);
+    }
+
+    private void loadIcon(ImageView view,String icon) {
+        //При обновлении статусов та же картинка не мигает
+        if(icon!=null&&icon.equals(view.getTag()))return;
+        Glide.with(activity).clear(view);
+        view.setImageResource(R.drawable.ic_add_people);
+        view.setTag(icon);
+        if(icon==null||icon.isEmpty())return;
+        hc.hd.getFileForView(icon).thenAccept(file->activity.runOnUiThread(()->{
+            if(file==null||!icon.equals(view.getTag())||!HalChatFunctionsLib.isAliveContext(activity))return;
+            Glide.with(activity).load(file).override(150,150).placeholder(R.drawable.ic_add_people).into(view);
+        }));
     }
 }

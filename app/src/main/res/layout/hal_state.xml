@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Общее состояние экрана (блок state прототипов): плитка 56 с иконкой, заголовок 18, текст 14 halMuted, одна кнопка HalGhostButton.
+Подключается через include с своим id (chatError, chatFilterEmpty, searchNothing, joinNotFound, devError…), иконку, тексты и кнопку ставит код
+через stateIcon / stateTitle / stateText / stateAction (кнопка не нужна — gone)-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
+    android:paddingStart="24dp"
+    android:paddingEnd="24dp"
+    android:paddingTop="24dp"
+    android:paddingBottom="16dp">
+    <ImageView
+        android:id="@+id/stateIcon"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_marginBottom="12dp"
+        android:padding="14dp"
+        android:background="@drawable/hal_tile"
+        android:src="@drawable/ic_call_no_net"
+        android:importantForAccessibility="no"
+        app:tint="@color/halMuted"/>
+    <TextView
+        android:id="@+id/stateTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:fontFamily="@font/manrope_extrabold"
+        android:textSize="18sp"
+        android:textColor="@color/halText"
+        tools:text="@string/cl_error"/>
+    <TextView
+        android:id="@+id/stateText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:textSize="@dimen/halSecondaryText"
+        android:textColor="@color/halMuted"
+        android:lineSpacingMultiplier="1.15"
+        tools:text="@string/views_error_hint"/>
+    <Button
+        android:id="@+id/stateAction"
+        style="@style/HalGhostButton"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="16dp"
+        android:text="@string/views_retry"
+        app:icon="@drawable/ic_space_retry"/>
+</LinearLayout>

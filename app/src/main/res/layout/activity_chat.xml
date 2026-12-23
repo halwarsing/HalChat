@@ -76,6 +76,47 @@
                 android:src="@drawable/ic_close"/>
         </LinearLayout>
 
+        <include layout="@layout/hal_call_strip"/>
+
+        <include layout="@layout/hal_relay_banner"/>
+
+        <!--Открытое пространство удалили-->
+        <include layout="@layout/hal_space_removed_banner"/>
+
+        <!--«Чат зашифрован…» — только в первом открытом чате, пока не закончено обучение (onboarding.html 4.1)-->
+        <LinearLayout
+            android:id="@+id/chatE2eePill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="6dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:background="@drawable/hal_pill"
+            android:visibility="gone">
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_lock"
+                app:tint="@color/halOnline"/>
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:fontFamily="@font/manrope_bold"
+                android:textColor="@color/halText2"
+                android:textSize="@dimen/halSmallText"
+                android:text="@string/chat_e2ee_pill"/>
+        </LinearLayout>
+
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -88,6 +129,9 @@
                 android:paddingStart="6dp"
                 android:paddingEnd="6dp"
                 android:clipToPadding="false"/>
+
+            <!--Пустое текстовое пространство поверх списка-->
+            <include layout="@layout/hal_space_empty"/>
 
             <ImageButton
                 android:id="@+id/scrollToBottomButton"
@@ -102,6 +146,27 @@
                 android:padding="16dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/down"
+                android:visibility="gone"/>
+
+            <!--Непрочитанных ниже экрана, правый верхний угол кнопки «вниз» (−6 / −4): низ 12+48+6−22=44, край 14−4=10.
+            Видимость вместе с кнопкой, 0 — gone, больше 99 — «99+», чат без звука — hal_counter_mute-->
+            <TextView
+                android:id="@+id/scrollToBottomCount"
+                android:layout_width="wrap_content"
+                android:layout_height="22dp"
+                android:layout_gravity="bottom|end"
+                android:layout_marginEnd="10dp"
+                android:layout_marginBottom="44dp"
+                android:minWidth="22dp"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp"
+                android:gravity="center"
+                android:background="@drawable/hal_counter"
+                android:elevation="5dp"
+                android:fontFamily="@font/manrope_extrabold"
+                android:textColor="@color/white"
+                android:textSize="@dimen/halSmallText"
+                android:importantForAccessibility="no"
                 android:visibility="gone"/>
 
             <!--Закреплённое сообщение: одна строка 48 под шапкой. Нажатие ведёт к сообщению и переключает на следующее-->
@@ -165,6 +230,7 @@
 
         <!--Нижняя часть: ответ, запись, ввод, вложения, эмодзи, опрос-->
         <LinearLayout
+            android:id="@+id/composer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -504,5 +570,8 @@
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
+
+        <!--Вместо нижней части (composer), когда открытое пространство удалили-->
+        <include layout="@layout/hal_space_removed_footer"/>
     </LinearLayout>
 </FrameLayout>

@@ -1,9 +1,11 @@
 package halwarsing.net.halchatandroid.main;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -55,6 +57,7 @@ import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -64,12 +67,14 @@ import javax.net.ssl.HttpsURLConnection;
 import halwarsing.net.halchatandroid.R;
 import halwarsing.net.halchatandroid.encryption.PasswordGenerator;
 import halwarsing.net.halchatandroid.type.Emoji;
+import halwarsing.net.halchatandroid.type.HCMessage;
 
 //Библиотека всех основных независимых функций для оптимизации часто используемых функций
 public class HalChatFunctionsLib {
     /**
      * Ставит картинку из HalDrive в ImageView. Если файла нет на устройстве, он скачивается, и future завершается
-     * в фоновом потоке, поэтому View меняется только в UI-потоке и только пока экран жив
+     * в фоновом потоке, поэтому View меняется только в UI-потоке и только пока экран жив и View ждёт этот же файл
+     * (строка списка могла уже достаться другому). Вызывать из UI-потока
      *
      * @param activity Экран с ImageView
      * @param hd HalDrive
@@ -78,14 +83,69 @@ public class HalChatFunctionsLib {
      * @return void
      */
     public static void setImageFromHalDrive(Activity activity,HalDrive hd,String fileId,ImageView view) {
+        view.setTag(R.id.halDriveImage,fileId);
         if(fileId==null)return;
-        hd.getFileById(fileId).thenAccept(file->activity.runOnUiThread(()->{
-            if(file==null||!isAliveContext(activity))return;
+        hd.getFileForView(fileId).thenAccept(file->activity.runOnUiThread(()->{
+            if(file==null||!isAliveContext(activity)||!fileId.equals(view.getTag(R.id.halDriveImage)))return;
             view.setImageBitmap(BitmapFactory.decodeFile(file.getAbsolutePath()));
         })).exceptionally(error->{
             Log.e("HCFL","Unable to load image "+fileId,error);
             return null;
         });
+    }
+
+    /**
+     * Скачивает документ из HalDrive (если его нет на устройстве) и открывает как PDF прямо из папки приложения
+     * через HalDriveFileProvider: без копии в Загрузки и без разрешений на память
+     *
+     * @param activity Экран
+     * @param hd HalDrive
+     * @param fileId ID файла в HalDrive
+     * @param name Имя документа без расширения, его видит приложение для PDF
+     * @return void
+     */
+    public static void openPdfFromHalDrive(Activity activity,HalDrive hd,String fileId,String name) {
+        Toast.makeText(activity,"Подождите, идёт загрузка...",Toast.LENGTH_SHORT).show();
+        hd.getFileById(fileId).whenComplete((file,error)->activity.runOnUiThread(()->{
+            if(!isAliveContext(activity))return;
+            if(file==null||!file.exists()) {
+                Log.e("HCFL","Unable to load pdf "+fileId,error);
+                Toast.makeText(activity,"Не удалось загрузить документ, проверьте интернет",Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Intent open=new Intent(Intent.ACTION_VIEW);
+            open.setDataAndType(HalDriveFileProvider.getUri(activity,fileId,name+".pdf"),"application/pdf");
+            open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try {
+                activity.startActivity(Intent.createChooser(open,"Открыть PDF"));
+            } catch(ActivityNotFoundException e) {
+                Toast.makeText(activity,R.string.file_no_app,Toast.LENGTH_SHORT).show();
+            }
+        }));
+    }
+
+    /**
+     * Текст сообщения для уведомления и списка чатов. Без текста - что в сообщении: голосовое, пиксель, опрос, файлы
+     *
+     * @param context Контекст (строки)
+     * @param msg Сообщение (может быть null)
+     * @param text Расшифрованный текст (может быть null)
+     * @return Текст или подпись содержимого
+     */
+    public static String getMessagePreview(Context context,HCMessage msg,String text) {
+        if(text!=null&&!text.trim().isEmpty())return text;
+        if(msg==null)return text==null?"":text;
+        if(msg.recordMic!=null&&!msg.recordMic.equals("-1"))return context.getString(R.string.preview_voice);
+        if(msg.pixelId>0)return context.getString(R.string.preview_pixel);
+        if(msg.type==4)return context.getString(R.string.preview_poll);
+        int files=0;
+        for(int i=0;msg.attachments!=null&&i<msg.attachments.length();i++) {
+            String id=msg.attachments.optString(i,"");
+            if(!id.isEmpty()&&!id.equals("-1"))files++;
+        }
+        if(files==1)return context.getString(R.string.preview_file);
+        if(files>1)return context.getResources().getQuantityString(R.plurals.preview_files,files,files);
+        return text==null?"":text;
     }
 
     //Chat password
@@ -212,20 +272,32 @@ public class HalChatFunctionsLib {
         return jsonBuilder.toString();
     }
 
+    /**
+     * Токен пользователя в запрос. В режиме RELAY ещё и в X-HalChat-Cookie: Cookie Yandex Cloud Functions отбрасывает
+     *
+     * @param connection Соединение до отправки
+     * @param codeUser Токен пользователя
+     * @return void
+     */
+    private static void setAuthHeaders(HttpsURLConnection connection,String codeUser) {
+        connection.setRequestProperty("Cookie","uid="+codeUser);
+        if(NetRoute.isRelay())connection.setRequestProperty("X-HalChat-Cookie","uid="+codeUser);
+    }
+
     //Создание GET запроса
     public static HttpsURLConnection getHTTPSRequest(String urls, String codeUser) throws IOException {
-        URL url=new URL(urls);
+        URL url=new URL(NetRoute.rewrite(urls));
         HttpsURLConnection connection=(HttpsURLConnection)url.openConnection();
         connection.setDoOutput(true);
         connection.setDoInput(true);
         connection.setRequestMethod("GET");
-        connection.setRequestProperty("Cookie","uid="+codeUser);
+        setAuthHeaders(connection,codeUser);
         return connection;
     }
 
     //Создание POST запроса
     public static HttpsURLConnection postHTTPSRequest(String urls,String postData,String codeUser) throws IOException {
-        URL url=new URL(urls);
+        URL url=new URL(NetRoute.rewrite(urls));
         HttpsURLConnection connection=(HttpsURLConnection)url.openConnection();
         connection.setDoOutput(true);
         connection.setDoInput(true);
@@ -233,7 +305,7 @@ public class HalChatFunctionsLib {
         connection.setRequestProperty( "Content-Type", "application/x-www-form-urlencoded");
         connection.setRequestProperty("charset","utf-8");
         connection.setRequestProperty("Content-Length", Integer.toString(postData.length()));
-        connection.setRequestProperty("Cookie","uid="+codeUser);
+        setAuthHeaders(connection,codeUser);
         connection.setUseCaches(false);
         DataOutputStream wr=new DataOutputStream(connection.getOutputStream());
         wr.write(postData.getBytes(StandardCharsets.UTF_8));
@@ -241,12 +313,12 @@ public class HalChatFunctionsLib {
     }
 
     public static HttpsURLConnection postHTTPSRequestWithoutData(String urls, String codeUser) throws IOException {
-        URL url=new URL(urls);
+        URL url=new URL(NetRoute.rewrite(urls));
         HttpsURLConnection connection=(HttpsURLConnection)url.openConnection();
         connection.setDoOutput(true);
         connection.setDoInput(true);
         connection.setRequestMethod("POST");
-        connection.setRequestProperty("Cookie","uid="+codeUser);
+        setAuthHeaders(connection,codeUser);
         connection.setUseCaches(false);
         return connection;
     }
@@ -254,13 +326,13 @@ public class HalChatFunctionsLib {
     public static HttpsURLConnection postJSONHTTPSRequest(String urls, JSONObject postDataJSON, String codeUser) throws IOException {
         byte[] postDataBytes = postDataJSON.toString().getBytes(StandardCharsets.UTF_8);
 
-        URL url = new URL(urls);
+        URL url = new URL(NetRoute.rewrite(urls));
         HttpsURLConnection conn = (HttpsURLConnection) url.openConnection();
         conn.setDoOutput(true);
         conn.setRequestMethod("POST");
         conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
         conn.setRequestProperty("Accept", "application/json");
-        conn.setRequestProperty("Cookie", "uid=" + codeUser);
+        setAuthHeaders(conn,codeUser);
         conn.setUseCaches(false);
         conn.setFixedLengthStreamingMode(postDataBytes.length);
 
@@ -382,6 +454,21 @@ public class HalChatFunctionsLib {
         return fileName;
     }
 
+    /**
+     * Размер файла из системного выбора
+     *
+     * @param contentResolver ContentResolver
+     * @param uri Файл
+     * @return Размер в байтах, 0 - неизвестен
+     */
+    public static long getFileSizeFromUri(ContentResolver contentResolver,Uri uri) {
+        try(Cursor cursor=contentResolver.query(uri,new String[]{OpenableColumns.SIZE},null,null,null)) {
+            if(cursor==null||!cursor.moveToFirst())return 0;
+            int index=cursor.getColumnIndex(OpenableColumns.SIZE);
+            return index<0?0:cursor.getLong(index);
+        }
+    }
+
     public static void copyFile(File src, File dst) throws IOException {
         InputStream in = new FileInputStream(src);
         try {
@@ -432,7 +519,7 @@ public class HalChatFunctionsLib {
 
                 spannableString.setSpan(placeholderSpan, matcher.start(), matcher.end(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
 
-                hc.hd.getFileById(emoji.image).thenAccept(fileIcon->{
+                hc.hd.getFileForView(emoji.image).thenAccept(fileIcon->{
                     new Handler(Looper.getMainLooper()).post(() -> {
                         if(!text.equals(textView.getTag())||!isAliveContext(context))return;
                         Glide.with(context)
@@ -559,6 +646,33 @@ public class HalChatFunctionsLib {
         if(idx<0)return false;
 
         return cursor.getInt(idx)>0;
+    }
+
+    /**
+     * Короткое число просмотров, как formatViews на вебе: до 999 как есть, дальше 1,5К / 12К / 1,2М
+     *
+     * @param n Число просмотров
+     * @return Короткая запись
+     */
+    public static String formatViews(long n) {
+        if(n<1000)return String.valueOf(n);
+        if(n<1000000)return (n<10000?oneDecimal(n/100):String.valueOf(n/1000))+"К";
+        return (n<10000000?oneDecimal(n/100000):String.valueOf(n/1000000))+"М";
+    }
+
+    //tenths - число в десятых: 15 → «1,5», 10 → «1»
+    private static String oneDecimal(long tenths) {
+        return tenths%10==0?String.valueOf(tenths/10):(tenths/10)+","+(tenths%10);
+    }
+
+    /**
+     * Полное число с пробелами между разрядами, как toLocaleString("ru-RU") на вебе: 1 534
+     *
+     * @param n Число
+     * @return Запись числа
+     */
+    public static String formatCount(long n) {
+        return String.format(new Locale("ru"),"%,d",n);
     }
 }
 

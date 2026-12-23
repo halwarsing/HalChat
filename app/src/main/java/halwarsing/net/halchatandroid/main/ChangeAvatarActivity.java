@@ -1,285 +1,228 @@
 package halwarsing.net.halchatandroid.main;
 
-import android.app.Activity;
-import android.content.Intent;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Canvas;
-import android.graphics.Matrix;
-import android.graphics.Point;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
-import android.view.Display;
 import android.view.View;
 import android.widget.Button;
-import android.widget.ImageButton;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.Toolbar;
-import androidx.cardview.widget.CardView;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DataSource;
+import com.bumptech.glide.load.engine.GlideException;
+import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy;
+import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.target.Target;
+import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.slider.Slider;
 
 import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.util.Objects;
-
-import javax.net.ssl.HttpsURLConnection;
 
 import halwarsing.net.halchatandroid.R;
 import halwarsing.net.halchatandroid.type.HCChat;
 import halwarsing.net.halchatandroid.views.ZoomableImageView;
 
+//Обрезка и смена аватара профиля HalNet (без uid чата) или иконки чата
 public class ChangeAvatarActivity extends AppCompatActivity {
+    private static final String TAG="CAA";
+    private static final String KEY_PICKED="picked";
+    //512 - как фото нового чата
+    private static final int ICON_SIZE=512;
+    private static final int MAX_PHOTO_SIDE=2048;
+    private static final int CHAT_RADIUS_DP=66;
+
     private HCChat chat;
-    private long chatId;
     private boolean isProfile;
     private HalChat hc;
     private Button saveBtn,selectBtn;
     private Slider sliderZoom;
     private ZoomableImageView icon;
-    private CardView iconDiv;
-    private Bitmap origAvatar,curAvatar;
-
-    private static final String TAG="CAA";
-    private static final int SELECT_PHOTO=1;
+    private Uri pickedUri;
+    private boolean isSaving=false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_change_avatar);
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main),(v,insets)->{
+            Insets systemBars=insets.getInsets(WindowInsetsCompat.Type.systemBars()|WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(systemBars.left,systemBars.top,systemBars.right,systemBars.bottom);
             return insets;
         });
 
-        Toolbar toolbar=findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
-
-        Objects.requireNonNull(getSupportActionBar()).setDisplayShowTitleEnabled(false);
-
-
-        ImageButton buttonBack;
-
-        HalChatApp app=(HalChatApp)getApplicationContext();
-        hc=app.getHalChat();
-
-        //Variables
-        chatId=getIntent().getLongExtra("uid",-1);
-        //Без uid чата - аватар своего профиля HalNet
+        hc=((HalChatApp)getApplicationContext()).getHalChat();
+        long chatId=getIntent().getLongExtra("uid",-1);
         isProfile=chatId==-1;
-        buttonBack=findViewById(R.id.toolbar_back);
         chat=isProfile?null:hc.chatGroupChats.getChatInfo(chatId);
         if(!isProfile&&chat==null) {
             finish();
             return;
         }
+
         saveBtn=findViewById(R.id.buttonSaveAvatar);
         selectBtn=findViewById(R.id.buttonSelectImage);
         sliderZoom=findViewById(R.id.sliderZoomAvatar);
         icon=findViewById(R.id.icon);
-        iconDiv=findViewById(R.id.iconDiv);
+        if(!isProfile) {
+            ((TextView)findViewById(R.id.avTitle)).setText(R.string.av_title_chat);
+            ((MaterialCardView)findViewById(R.id.iconDiv)).setRadius(CHAT_RADIUS_DP*getResources().getDisplayMetrics().density);
+        }
+        saveBtn.setEnabled(false);
 
-        //Init
-        Display display = getWindowManager().getDefaultDisplay();
-        Point size = new Point();
-        display.getSize(size);
-        int windowWidth = size.x;
-        int windowHeight = size.y;
-        iconDiv.getLayoutParams().width=windowWidth-100;
-        iconDiv.getLayoutParams().height=windowWidth-100;
-        iconDiv.setRadius(windowWidth-100);
-
-        hc.hd.getFileById(isProfile?hc.icon:chat.icon).thenAccept(file->{
-            if(file==null)return;
-            Bitmap avatar=BitmapFactory.decodeFile(file.getAbsolutePath());
-            runOnUiThread(()->{
-                if(isFinishing()||isDestroyed())return;
-                origAvatar=avatar;
-                curAvatar=avatar;
-                icon.setImageBitmap(avatar);
-            });
+        //Photo Picker, без разрешений на память
+        ActivityResultLauncher<PickVisualMediaRequest> photoPickerLauncher=registerForActivityResult(new ActivityResultContracts.PickVisualMedia(),uri->{
+            if(uri==null)return;
+            pickedUri=uri;
+            showPhoto(uri);
         });
-
-
-        icon.getLayoutParams().width=windowWidth-100;
-        icon.getLayoutParams().height=windowWidth-100;
-
-        //ActivityResult
-        ActivityResultLauncher<Intent> photoPickerLauncher = registerForActivityResult(
-                new ActivityResultContracts.StartActivityForResult(),
-                result -> {
-                    if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
-                        Uri imageUri=result.getData().getData();
-                        try {
-                            //Загрузка изображения
-                            InputStream inputStream=getContentResolver().openInputStream(imageUri);
-                            origAvatar=BitmapFactory.decodeStream(inputStream);
-                            icon.setImageBitmap(origAvatar);
-                            //curAvatar=origAvatar;
-                            //icon.setImageBitmap(origAvatar);
-                            icon.post(icon::resetZoom);
-                            sliderZoom.setValue(1.0f);
-                        } catch (IOException e) {
-                            e.printStackTrace();
-                        }
-                    }
-                }
-        );
-
-        //On click
-        buttonBack.setOnClickListener((View v)->{
+        selectBtn.setOnClickListener((View v)->photoPickerLauncher.launch(new PickVisualMediaRequest.Builder()
+                .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build()));
+        findViewById(R.id.toolbar_back).setOnClickListener((View v)->{
             finish();
             overridePendingTransition(R.anim.stay,R.anim.slide_out_up);
         });
+        saveBtn.setOnClickListener((View v)->save());
 
-        selectBtn.setOnClickListener((View v)->{
-            Intent photoPickerIntent = new Intent(Intent.ACTION_PICK);
-            photoPickerIntent.setType("image/*");
-            photoPickerLauncher.launch(photoPickerIntent);
+        //Масштаб: ползунок и щипок двигают друг друга
+        sliderZoom.addOnChangeListener((slider,value,fromUser)->{
+            if(fromUser)icon.setZoom(value);
         });
+        //Шаг ползунка 0.1, другое значение он не принимает
+        icon.setZoomListener(zoom->sliderZoom.setValue(Math.round(zoom*10)/10f));
 
-        saveBtn.setOnClickListener((View v)->{
-            curAvatar=icon.getTransformedBitmap();
-            File file=new File(hc.hd.directory,isProfile?"userIcon.png":"chatIcon"+ chat.chatUID +".png");
-            String filePath=file.getAbsolutePath();
-            try(FileOutputStream out=new FileOutputStream(filePath)) {
-                curAvatar.compress(Bitmap.CompressFormat.PNG, 100, out);
-                TaskExecutorManager.getInstance().submitUpload(isProfile?"changeIcon:user":"changeIcon:chatId:"+chat.chatUID,()->{
-                    //publicType 3 - аватар профиля, как в changeIcon.js на HalNet
-                    String id=hc.hd.uploadHDFileWithoutThread("system",isProfile?3:1,1,file,"image/png",true);
-                    if(id==null) {
-                        toast("Не удалось загрузить фото, попробуйте ещё раз");
-                    } else if(isProfile) {
-                        changeProfileIcon(id);
-                    } else {
-                        try {
-                            HttpsURLConnection connection = HalChatFunctionsLib.getHTTPSRequest("https://halchat.halwarsing.net/api?req=changeIcon&chatId="+chat.chatUID+"&id="+id, hc.codeUser);
-                            connection.connect();
-                            if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
-                                Log.e(TAG, "Server returned HTTP " + connection.getResponseCode() + " " + connection.getResponseMessage());
-                                return null;
-                            }
+        String picked=savedInstanceState==null?null:savedInstanceState.getString(KEY_PICKED);
+        if(picked!=null) {
+            pickedUri=Uri.parse(picked);
+            showPhoto(pickedUri);
+            return;
+        }
+        String iconId=isProfile?hc.icon:chat.icon;
+        if(iconId==null)return;
+        hc.hd.getFileForView(iconId).thenAccept(file->runOnUiThread(()->{
+            if(pickedUri==null&&HalChatFunctionsLib.isAliveContext(this))showPhoto(file);
+        }));
+    }
 
-                            String jsonString = HalChatFunctionsLib.getStringFromConnection(connection);
-                            JSONObject jsonObject = new JSONObject(jsonString);
-                            if (jsonObject.getInt("errorCode") == 0) {
-                                chat.icon=id;
-                                hc.chatGroupChats.updateIcon(id,chat.uid);
-                                runOnUiThread(() -> Toast.makeText(ChangeAvatarActivity.this,"Аватар обновлён",Toast.LENGTH_SHORT).show());
-                            } else {
-                                Log.e(TAG,"Error change icon: "+jsonString);
-                            }
-                        } catch (Exception e) {
-                            Log.e(TAG, "Failed to fetch HalChat API", e);
-                        }
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if(pickedUri!=null)outState.putString(KEY_PICKED,pickedUri.toString());
+    }
+
+    /**
+     * Показывает фото в рамке. Glide уменьшает большое фото при чтении и поворачивает его по EXIF
+     *
+     * @param photo Uri выбранного фото или File текущей иконки
+     * @return void
+     */
+    private void showPhoto(Object photo) {
+        saveBtn.setEnabled(false);
+        icon.resetZoom();
+        sliderZoom.setValue(1f);
+        Glide.with(this)
+                .asBitmap()
+                .load(photo)
+                .downsample(DownsampleStrategy.CENTER_INSIDE)
+                .override(MAX_PHOTO_SIDE)
+                //Аппаратный Bitmap нельзя нарисовать в файл
+                .disallowHardwareConfig()
+                .listener(new RequestListener<Bitmap>() {
+                    @Override
+                    public boolean onLoadFailed(@Nullable GlideException e,@Nullable Object model,@NonNull Target<Bitmap> target,boolean isFirstResource) {
+                        Log.e(TAG,"Unable to open photo",e);
+                        toast("Не удалось открыть фото");
+                        return false;
                     }
-                    return null;
-                });
-            } catch (Exception e) {
-                Log.e(TAG,"Error save file");
-            }
-        });
 
-        //range
-        sliderZoom.addOnChangeListener(new Slider.OnChangeListener() {
-            @Override
-            public void onValueChange(@NonNull Slider slider, float value, boolean fromUser) {
-                //curAvatar=zoomAndOffset(origAvatar,value,0,0);
-                //icon.setImageBitmap(curAvatar);
-                icon.setZoom(value);
+                    @Override
+                    public boolean onResourceReady(@NonNull Bitmap resource,@NonNull Object model,Target<Bitmap> target,@NonNull DataSource dataSource,boolean isFirstResource) {
+                        saveBtn.setEnabled(!isSaving);
+                        return false;
+                    }
+                })
+                .into(icon);
+    }
+
+    private void save() {
+        Bitmap bitmap=icon.getCropped(ICON_SIZE);
+        if(isSaving||bitmap==null)return;
+        setSaving(true);
+        TaskExecutorManager.getInstance().submitUpload(isProfile?"changeIcon:user":"changeIcon:chatId:"+chat.chatUID,()->{
+            String error;
+            try {
+                error=upload(bitmap);
+            } catch (Exception e) {
+                Log.e(TAG,"changeIcon",e);
+                error="Нет связи с сервером, аватар не обновлён";
             }
+            String result=error;
+            toast(result==null?"Аватар обновлён":result);
+            runOnUiThread(()->{
+                if(result==null)finish();
+                else setSaving(false);
+            });
+            return null;
         });
     }
 
     /**
-     * Ставит загруженный файл аватаром профиля HalNet (changeIcon) и обновляет его на устройстве
+     * Загружает картинку в HalDrive и ставит её аватаром профиля или чата (changeIcon). Вызывать не из главного потока
      *
-     * @param id ID файла в HalDrive (publicType 3, systemType 1)
-     * @return void
+     * @param bitmap Квадрат ICON_SIZE
+     * @return null - готово, иначе текст ошибки
+     * @throws Exception Ошибка записи файла или сети
      */
-    private void changeProfileIcon(String id) {
-        try {
-            JSONObject params=new JSONObject();
-            params.put("id",id);
-            JSONObject res=hc.hnapi.apiGet("changeIcon",params).get();
-            if(res.getInt("errorCode")==0) {
-                hc.icon=id;
-                hc.hnUsers.updateIcon(hc.idUser,id);
-                toast("Аватар обновлён");
-            } else {
-                Log.e(TAG,"Error change profile icon: "+res);
-                toast(res.optString("error","Не удалось сменить аватар"));
-            }
-        } catch (Exception e) {
-            Log.e(TAG,"changeProfileIcon",e);
-            toast("Нет связи с сервером, аватар не обновлён");
+    private String upload(Bitmap bitmap) throws Exception {
+        File file=new File(hc.hd.directory,isProfile?"userIcon.png":"chatIcon"+chat.chatUID+".png");
+        try(FileOutputStream out=new FileOutputStream(file)) {
+            bitmap.compress(Bitmap.CompressFormat.PNG,100,out);
         }
+        //publicType 3 - аватар профиля, как в changeIcon.js на HalNet
+        String id=hc.hd.uploadHDFileWithoutThread("system",isProfile?3:1,1,file,"image/png",true);
+        if(id==null)return NetRoute.isUploadBlocked(file.length())?getString(R.string.relay_upload_blocked):"Не удалось загрузить фото, попробуйте ещё раз";
+
+        JSONObject params=new JSONObject();
+        params.put("id",id);
+        if(!isProfile)params.put("chatId",chat.chatUID);
+        JSONObject res=(isProfile?hc.hnapi.apiGet("changeIcon",params):hc.hcapi.apiGet("changeIcon",params)).get();
+        if(res.optInt("errorCode",-1)!=0) {
+            Log.e(TAG,"changeIcon: "+res.optString("error"));
+            return res.optString("error","Не удалось сменить аватар");
+        }
+        if(isProfile) {
+            hc.icon=id;
+            hc.hnUsers.updateIcon(hc.idUser,id);
+        } else {
+            hc.chatGroupChats.updateIcon(id,chat.uid);
+        }
+        return null;
+    }
+
+    private void setSaving(boolean saving) {
+        isSaving=saving;
+        saveBtn.setEnabled(!saving);
+        selectBtn.setEnabled(!saving);
+        saveBtn.setText(saving?R.string.av_saving:R.string.settings_save);
     }
 
     private void toast(String text) {
-        runOnUiThread(()->Toast.makeText(ChangeAvatarActivity.this,text,Toast.LENGTH_SHORT).show());
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-
-        /*if(requestCode==SELECT_PHOTO&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null) {
-            Uri imageUri=data.getData();
-            try {
-                //Загрузка изображения
-                InputStream inputStream=getContentResolver().openInputStream(imageUri);
-                origAvatar=BitmapFactory.decodeStream(inputStream);
-                icon.setImageBitmap(origAvatar);
-                //curAvatar=origAvatar;
-                //icon.setImageBitmap(origAvatar);
-                icon.post(icon::resetZoom);
-                sliderZoom.setValue(1.0f);
-            }catch (IOException e) {
-                e.printStackTrace();
-            }
-        }*/
-    }
-
-    private Bitmap zoomAndOffset(Bitmap sourceBitmap,float zoom,float offsetX,float offsetY) {
-        if(sourceBitmap==null||zoom<=0||zoom>1) {
-            Log.e(TAG,"ERROR ZOOM");
-            return sourceBitmap;
-        }
-
-        int width=sourceBitmap.getWidth();
-        int height=sourceBitmap.getHeight();
-
-
-        Bitmap result=Bitmap.createBitmap((int)(width*zoom),(int)(height*zoom),sourceBitmap.getConfig());
-
-        float translateX=offsetX*width*zoom;
-        float translateY=offsetY*height*zoom;
-
-        Matrix matrix=new Matrix();
-        matrix.postScale(zoom,zoom);
-        matrix.postTranslate(-translateX,-translateY);
-
-        Canvas canvas=new Canvas(result);
-        canvas.drawBitmap(sourceBitmap,matrix,null);
-        return result;
+        runOnUiThread(()->Toast.makeText(getApplicationContext(),text,Toast.LENGTH_SHORT).show());
     }
 }

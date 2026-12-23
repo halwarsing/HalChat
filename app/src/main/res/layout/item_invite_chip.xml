@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Выбранный человек над списком: капсула 36 halSelected + halSelLine, аватар 28, ник, ✕ (нажатие на чип — убрать из выбранных)-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="36dp"
+    android:layout_marginEnd="8dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="4dp"
+    android:paddingEnd="8dp"
+    android:background="@drawable/hal_tag_admin"
+    android:foreground="@drawable/hal_row"
+    android:clickable="true"
+    android:focusable="true">
+    <com.google.android.material.imageview.ShapeableImageView
+        android:id="@+id/inviteChipIcon"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:scaleType="centerCrop"
+        android:importantForAccessibility="no"
+        app:shapeAppearanceOverlay="@style/HalAvatarShape.Round"/>
+    <TextView
+        android:id="@+id/inviteChipName"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:layout_marginEnd="6dp"
+        android:fontFamily="@font/manrope_extrabold"
+        android:textSize="@dimen/halCaptionText"
+        android:textColor="@color/halText"
+        android:maxLines="1"
+        tools:text="~alina"/>
+    <ImageView
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:src="@drawable/ic_close"
+        android:importantForAccessibility="no"
+        app:tint="@color/halMuted"/>
+</LinearLayout>

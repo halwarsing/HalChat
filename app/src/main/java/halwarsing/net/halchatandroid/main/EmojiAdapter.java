@@ -62,9 +62,10 @@ public class EmojiAdapter extends BaseAdapter {
         Emoji emoji=emojiList.get(position);
 
         ImageView emojiImage = convertView.findViewById(R.id.emoji_image);
-        hc.hd.getFileById(emoji.image).thenAccept(fileIcon->{
+        emojiImage.setTag(R.id.halDriveImage,emoji.image);
+        hc.hd.getFileForView(emoji.image).thenAccept(fileIcon->{
             new Handler(Looper.getMainLooper()).post(() -> {
-                if(!HalChatFunctionsLib.isAliveContext(context))return;
+                if(!emoji.image.equals(emojiImage.getTag(R.id.halDriveImage))||!HalChatFunctionsLib.isAliveContext(context))return;
                 Glide.with(context)
                         .asDrawable()
                         .load(fileIcon)

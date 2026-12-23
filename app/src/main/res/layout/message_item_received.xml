@@ -28,6 +28,39 @@
             android:textSize="@dimen/halSmallText"
             android:text="01.01.1001"/>
     </LinearLayout>
+    <!--Полоска над первым непрочитанным при открытии чата: линия с подписью (не плашка, чтобы не путать с датой), обе линии accent2-->
+    <LinearLayout
+        android:id="@+id/unreadDivider"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="8dp"
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:visibility="gone">
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1"
+            android:background="@drawable/hal_unread_line_start"/>
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="10dp"
+            android:fontFamily="@font/manrope_extrabold"
+            android:textColor="@color/halUnreadText"
+            android:textSize="@dimen/halSmallText"
+            android:maxLines="1"
+            android:text="@string/chat_unread_divider"/>
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1"
+            android:background="@drawable/hal_unread_line_end"/>
+    </LinearLayout>
     <!--RelativeLayout, а не LinearLayout: иначе длинный пузырь занимает всю ширину до аватара и обрезается слева-->
     <RelativeLayout
         android:layout_width="match_parent"

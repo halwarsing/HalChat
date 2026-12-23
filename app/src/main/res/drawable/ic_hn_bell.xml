@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Колокольчик контуром: пустой список уведомлений HalNet и плитка неизвестного уведомления (tint по месту)-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M6,16V11a6,6 0,0 1,12 0v5l1.5,2h-15zM10,21h4"
+        android:strokeColor="@color/accientBackground"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+</vector>

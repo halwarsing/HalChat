@@ -186,7 +186,7 @@ public class HalChatPlugins {
     }
 
     public List<HCMessage> getLastMessages(int count) {
-        return hc.chatGroupChats.getChatLastMessages(chatId,-1,count,true);
+        return hc.chatGroupChats.getChatLastMessages(chatId,0,-1,count,true);
     }
 
     public void setStorageData(String pluginId, String key, String value) {

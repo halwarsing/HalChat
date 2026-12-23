@@ -1,116 +1,201 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!--Регистрация (RegActivity, auth.html 3.1–3.2). Почта, ник с приставкой «~» и правилами по мере ввода (regNickRules: regNickFree / regNickFormat —
+галочка halOnline, когда выполнено; занятость через 500 мс), пароль с «глазом». Согласия — тексты reg_confirm и reg_confirm_notifs как есть
+(textViewConfirm — Html + LinkMovementMethod, как сейчас; textViewConfirmNotifs — обычный текст), нажатие на текст вне ссылок ставит галочку.
+Обязательная не отмечена — checkBoxConfirm.setActivated(true) (обводка halDanger), regConfirmError visible, прокрутка к нему.
+Низ: regButton (спиннер reg_wait), regAuthButton «У меня есть аккаунт»-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background"
-    android:fitsSystemWindows="true"
+    android:orientation="vertical"
     tools:context=".main.RegActivity">
-    <include
+    <androidx.appcompat.widget.Toolbar
         android:id="@+id/toolbar"
-        layout="@layout/back_toolbar_layout"/>
+        style="@style/HalBackToolbar">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <ImageButton
+                android:id="@+id/toolbar_back"
+                style="@style/HalIconButton"
+                android:padding="13dp"
+                android:contentDescription="@string/hal_back"
+                android:src="@drawable/ic_back"/>
+            <TextView
+                style="@style/HalHeaderTitle"
+                android:text="@string/reg_title"/>
+        </LinearLayout>
+    </androidx.appcompat.widget.Toolbar>
 
+    <!--Прокрутка всей формы: длинные тексты согласий не влезают на маленьких экранах и при крупном шрифте-->
+    <ScrollView
+        android:id="@+id/regScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="16dp">
+            <TextView
+                style="@style/HalFormLabel"
+                android:layout_marginTop="4dp"
+                android:labelFor="@id/editTextEmail"
+                android:text="@string/auth_email"/>
+            <EditText
+                android:id="@+id/editTextEmail"
+                style="@style/HalInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="50dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:hint="@string/auth_email_hint"
+                android:autofillHints="emailAddress"
+                android:inputType="textEmailAddress"/>
+            <TextView
+                android:id="@+id/regEmailError"
+                style="@style/HalFormError"
+                android:visibility="gone"/>
+
+            <TextView
+                style="@style/HalFormLabel"
+                android:labelFor="@id/editTextNickname"
+                android:text="@string/reg_nick_label"/>
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <EditText
+                    android:id="@+id/editTextNickname"
+                    style="@style/HalInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="50dp"
+                    android:paddingStart="30dp"
+                    android:paddingEnd="44dp"
+                    android:autofillHints="username"
+                    android:inputType="text"
+                    android:maxLines="1"/>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="start|center_vertical"
+                    android:layout_marginStart="14dp"
+                    android:textSize="@dimen/standardText"
+                    android:textColor="@color/halMuted"
+                    android:text="@string/reg_nick_prefix"
+                    android:importantForAccessibility="no"/>
+                <ImageView
+                    android:id="@+id/regNickOk"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="end|center_vertical"
+                    android:layout_marginEnd="14dp"
+                    android:src="@drawable/ic_hn_done"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone"/>
+            </FrameLayout>
+            <LinearLayout
+                android:id="@+id/regNickRules"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/regNickFree"
+                    style="@style/HalRule"
+                    android:text="@string/reg_nick_free"
+                    android:visibility="gone"/>
+                <TextView
+                    android:id="@+id/regNickFormat"
+                    style="@style/HalRule"
+                    android:text="@string/reg_nick_rules"/>
+            </LinearLayout>
+
+            <TextView
+                style="@style/HalFormLabel"
+                android:labelFor="@id/editTextPassword"
+                android:text="@string/auth_password"/>
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/regPasswordLayout"
+                style="@style/HalPasswordLayout">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/editTextPassword"
+                    style="@style/HalPasswordInput"
+                    android:autofillHints="newPassword"/>
+            </com.google.android.material.textfield.TextInputLayout>
+            <TextView
+                style="@style/HalFormHint"
+                android:layout_marginTop="6dp"
+                android:text="@string/reg_psw_hint"/>
+
+            <!--baselineAligned=false: иначе текст сдвигается вниз под отметку, а его последняя строка обрезается-->
+            <LinearLayout
+                android:id="@+id/regConfirmRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+                <CheckBox
+                    android:id="@+id/checkBoxConfirm"
+                    style="@style/HalCheck"
+                    android:contentDescription="@string/reg_confirm_desc"/>
+                <TextView
+                    android:id="@+id/textViewConfirm"
+                    style="@style/HalConsentText"
+                    android:text="@string/reg_confirm"/>
+            </LinearLayout>
+            <TextView
+                android:id="@+id/regConfirmError"
+                style="@style/HalFormError"
+                android:layout_marginStart="48dp"
+                android:text="@string/reg_confirm_required"
+                android:visibility="gone"/>
+
+            <LinearLayout
+                android:id="@+id/regNotifsRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+                <CheckBox
+                    android:id="@+id/checkBoxConfirmNotifs"
+                    style="@style/HalCheck"
+                    android:contentDescription="@string/reg_confirm_notifs"/>
+                <TextView
+                    android:id="@+id/textViewConfirmNotifs"
+                    style="@style/HalConsentText"
+                    android:text="@string/reg_confirm_notifs"/>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
 
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        android:gravity="center_horizontal">
-
-        <EditText
-            android:id="@+id/editTextEmail"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:ems="12"
-            android:hint="@string/reg_email"
-            android:autofillHints="emailAddress"
-            android:layout_marginTop="10dp"
-            android:inputType="textEmailAddress"/>
-
-        <EditText
-            android:id="@+id/editTextNickname"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:ems="12"
-            android:hint="@string/reg_nickname"
-            android:layout_marginTop="10dp"
-            android:inputType="text"/>
-
-        <EditText
-            android:id="@+id/editTextPassword"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:ems="12"
-            android:hint="@string/reg_password"
-            android:layout_marginTop="10dp"
-            android:autofillHints="password"
-            android:inputType="textPassword"/>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="horizontal"
-            android:layout_marginTop="10dp">
-
-            <CheckBox
-                android:id="@+id/checkBoxConfirm"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="" />
-
-            <TextView
-                android:id="@+id/textViewConfirm"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/reg_confirm"
-                android:layout_gravity="center"
-                android:textSize="10sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="horizontal"
-            android:layout_marginTop="5dp">
-
-            <CheckBox
-                android:id="@+id/checkBoxConfirmNotifs"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="" />
-
-            <TextView
-                android:id="@+id/textViewConfirmNotifs"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/reg_confirm_notifs"
-                android:layout_gravity="center"
-                android:textSize="10sp" />
-        </LinearLayout>
-
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="8dp"
+        android:background="@drawable/hal_footer_bg">
         <Button
             android:id="@+id/regButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/reg_btn"
-            android:layout_marginTop="10dp"
-            />
-
+            style="@style/HalMainButton"
+            android:text="@string/auth_create"/>
         <Button
             android:id="@+id/regAuthButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/reg_auth"
-            android:layout_marginTop="10dp"
-            />
-
-
+            style="@style/HalLinkButton"
+            android:layout_marginTop="2dp"
+            android:text="@string/auth_have"/>
     </LinearLayout>
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+</LinearLayout>

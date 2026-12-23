@@ -22,7 +22,8 @@ public class HalPushService extends FirebaseMessagingService {
     /**
      * Push от сервера (data, priority high). Выполняется в фоновом потоке FCM, на работу около 10-20 с, поэтому
      * всё загружается синхронно. Типы: msg - новое сообщение (chatId, msgId): догружаются все пропущенные во всех чатах,
-     * act - новые действия (приглашение, удаление): список чатов, действия и сообщения, psw - пришёл или запрошен пароль чата
+     * act - новые действия (приглашение, удаление): список чатов, действия и сообщения, psw - пришёл или запрошен пароль чата,
+     * call - личный звонок (uid, e: ring или end), ntf - уведомление HalNet (uid)
      *
      * @param message Push
      * @return void
@@ -34,6 +35,10 @@ public class HalPushService extends FirebaseMessagingService {
         Map<String,String> data=message.getData();
         String type=data.get("t");
         logDelivery(message,type);
+        if(NetRoute.IGNORE_PUSH) {
+            Log.w(TAG,"Push пропущен (IGNORE_PUSH, проверка без FCM): "+type);
+            return;
+        }
         try {
             if("msg".equals(type)) {
                 hc.onPushMessage(Long.parseLong(data.get("chatId")),Long.parseLong(data.get("msgId")));
@@ -41,6 +46,10 @@ public class HalPushService extends FirebaseMessagingService {
                 hc.onPushSync();
             } else if("psw".equals(type)) {
                 hc.passwordSync.runAll();
+            } else if("call".equals(type)) {
+                HalCall.onPush(getApplicationContext(),data.get("uid"),data.get("e"));
+            } else if("ntf".equals(type)) {
+                HalNotifications.onPush(getApplicationContext(),hc,Long.parseLong(data.get("uid")));
             }
         } catch(Exception e) {
             Log.e(TAG,"onMessageReceived",e);
@@ -76,6 +85,6 @@ public class HalPushService extends FirebaseMessagingService {
     @Override
     public void onDeletedMessages() {
         HalChat hc=((HalChatApp)getApplicationContext()).getHalChat();
-        if(hc.isLogIn)hc.onPushSync();
+        if(hc.isLogIn&&!NetRoute.IGNORE_PUSH)hc.onPushSync();
     }
 }

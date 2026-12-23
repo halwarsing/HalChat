@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Темы QR-карточки, как на вебе (hcQrTheme 0–4): начало и конец градиента фона. Цвет QR — первый цвет темы-->
+<resources>
+    <color name="qrTheme0Start">#ff2fb9</color>
+    <color name="qrTheme0End">#6a5cff</color>
+    <color name="qrTheme1Start">#4ad1ff</color>
+    <color name="qrTheme1End">#3a01ff</color>
+    <color name="qrTheme2Start">#ff8a3d</color>
+    <color name="qrTheme2End">#fe007e</color>
+    <color name="qrTheme3Start">#2fd38a</color>
+    <color name="qrTheme3End">#0f8f9e</color>
+    <color name="qrTheme4Start">#8e9aaf</color>
+    <color name="qrTheme4End">#2b2f3f</color>
+</resources>

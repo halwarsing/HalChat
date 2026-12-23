@@ -68,7 +68,7 @@ public class ChatInfoList {
     public long getSecTime(){return secTime;}
 
     /**
-     * Личный чат (chatType 1 или 3): аватар человека круглый
+     * Личный чат (chatType 1 или 3)
      *
      * @return true - личный чат
      */

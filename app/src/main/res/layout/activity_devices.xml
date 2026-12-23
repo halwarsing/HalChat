@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--«Устройства» (DevicesActivity, scanner.html 4.1–4.3): Профиль → «Устройства», из успеха входа на ПК. Данные — getSessions (BACKEND-REQUESTS (sessions-ответ)):
+id (uid сессии), isCurrent, useragent, ip (целиком, '' — не определён), created. Города и последней активности сервер не отдаёт.
+devThis — текущий сеанс (item_device, плитка градиентная, метка «сейчас», без стрелки и не нажимается). devOthers — остальные новые сверху,
+нажатие — sheet_device. devOnlyThis — других нет (devOthersLabel, devOthersGroup, devLogoutAll gone). devLoading / devError — вместо всего списка.
+devLogoutAll — HalDialog dev_logout_all_q → removeOtherSessions (POST). removeSession и removeOtherSessions — только POST-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/toolbar"
+        style="@style/HalBackToolbar">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <ImageButton
+                android:id="@+id/toolbar_back"
+                style="@style/HalIconButton"
+                android:padding="13dp"
+                android:contentDescription="@string/hal_back"
+                android:src="@drawable/ic_back"/>
+            <TextView
+                style="@style/HalHeaderTitle"
+                android:text="@string/dev_title"/>
+        </LinearLayout>
+    </androidx.appcompat.widget.Toolbar>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/devContent"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="16dp">
+                <TextView
+                    style="@style/HalSectionLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="6dp"
+                    android:text="@string/dev_this"/>
+                <LinearLayout
+                    android:id="@+id/devThisGroup"
+                    style="@style/HalGroup">
+                    <include
+                        android:id="@+id/devThis"
+                        layout="@layout/item_device"/>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/devOthersLabel"
+                    style="@style/HalSectionLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="6dp"
+                    tools:text="Другие устройства · 2"/>
+                <!--Строки item_device добавляет код (сеансов немного, без RecyclerView); между строками — линия halStroke (hal_perm_divider)-->
+                <LinearLayout
+                    android:id="@+id/devOthersGroup"
+                    style="@style/HalGroup"
+                    android:showDividers="middle"
+                    android:divider="@drawable/hal_perm_divider"/>
+                <TextView
+                    android:id="@+id/devOnlyThis"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginBottom="12dp"
+                    android:textSize="@dimen/halSecondaryText"
+                    android:textColor="@color/halMuted"
+                    android:text="@string/dev_only_this"
+                    android:visibility="gone"/>
+
+                <TextView
+                    style="@style/HalNote"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="12dp"
+                    android:drawableStart="@drawable/ic_shield"
+                    android:drawableTint="@color/halMuted"
+                    android:text="@string/dev_hint"/>
+
+                <LinearLayout
+                    android:id="@+id/devLogoutAllGroup"
+                    style="@style/HalGroup"
+                    android:layout_marginTop="12dp">
+                    <LinearLayout
+                        android:id="@+id/devLogoutAll"
+                        style="@style/HalMenuRow"
+                        android:minHeight="56dp">
+                        <ImageView
+                            style="@style/HalMenuIcon"
+                            android:src="@drawable/ic_exit"
+                            android:tint="@color/halDanger"/>
+                        <TextView
+                            style="@style/HalMenuText"
+                            android:textColor="@color/halDanger"
+                            android:text="@string/dev_logout_all"/>
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+
+        <LinearLayout
+            android:id="@+id/devLoading"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="12dp"
+            android:importantForAccessibility="noHideDescendants"
+            android:visibility="gone">
+            <include layout="@layout/hal_chats_skeleton_row"/>
+            <include layout="@layout/hal_chats_skeleton_row"/>
+            <include layout="@layout/hal_chats_skeleton_row"/>
+        </LinearLayout>
+        <include
+            android:id="@+id/devError"
+            layout="@layout/hal_state"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="40dp"
+            android:visibility="gone"/>
+    </FrameLayout>
+</LinearLayout>
