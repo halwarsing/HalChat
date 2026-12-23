@@ -5,16 +5,27 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <!-- Только «Сохранить в Загрузки» на Android 8–9, с 10 - MediaStore без разрешений. Фото и файлы - системный выбор -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Звонки HalVoice (PLAN.md): сервис с микрофоном и входящий на весь экран -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- CAMERA делает камеру обязательной для Google Play: без этого приложение пропадёт у устройств без камеры -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <!-- То же с BLUETOOTH, его добавляет LiveKit -->
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <!-- Добавляет LiveKit для показа своего экрана. Приложение свой экран не показывает, а Google Play требует декларацию -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove" />
 
     <application
         android:name=".main.HalChatApp"
@@ -33,6 +44,11 @@
             android:name=".main.AIListActivity"
             android:exported="false"
             android:theme="@style/MeetTheme" />
+        <activity
+            android:name=".main.AiCreateActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".main.MarketActivity"
             android:exported="false"
@@ -60,15 +76,41 @@
             android:name=".main.JoinChatByLinkActivity"
             android:exported="false" />
         <activity
-            android:name=".main.AuthActivity"
+            android:name=".main.StartActivity"
             android:exported="false" />
         <activity
-            android:name=".main.ConfirmRegActivity"
+            android:name=".main.OnboardingActivity"
             android:exported="false" />
+        <!--Сканер QR: всегда тёмный. Поворот не пересоздаёт экран, чтобы не потерять ответ на «Подтвердить вход»-->
+        <activity
+            android:name=".main.ScannerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="false"
+            android:theme="@style/HalCallTheme" />
+        <activity
+            android:name=".main.QrCardActivity"
+            android:exported="false" />
+        <!--Поворот не пересоздаёт экран: ключ входа живёт только в нём-->
+        <activity
+            android:name=".main.QrLoginActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="false" />
+        <activity
+            android:name=".main.DevicesActivity"
+            android:exported="false" />
+        <activity
+            android:name=".main.AuthActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".main.ConfirmRegActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".main.RegActivity"
             android:exported="false"
-            android:theme="@style/AppTheme" />
+            android:theme="@style/AppTheme"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".main.CreatePrivateChatActivity"
             android:exported="false" />
@@ -76,8 +118,9 @@
             android:name=".main.UserActivity"
             android:exported="false" />
         <activity
-            android:name=".main.SearchPeopleActivity"
-            android:exported="false" />
+            android:name=".main.SearchActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
         <activity
             android:name=".EndOprosActivity"
             android:exported="false" />
@@ -114,6 +157,25 @@
             android:name=".main.ProfileActivity"
             android:exported="false" />
         <activity
+            android:name=".main.PermissionsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".main.NotificationsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".main.CallActivity"
+            android:theme="@style/HalCallTheme"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:exported="false" />
+        <!--Групповой голосовой (пространства): тёмный, как звонок-->
+        <activity
+            android:name=".main.VoiceRoomActivity"
+            android:theme="@style/HalCallTheme"
+            android:launchMode="singleTop"
+            android:exported="false" />
+        <activity
             android:name=".main.ChangeAvatarActivity"
             android:exported="false" />
         <activity
@@ -135,8 +197,13 @@
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".main.VideoPlayerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"
             android:theme="@style/AppTheme" />
+        <activity
+            android:name=".main.ImageViewerActivity"
+            android:exported="false"
+            android:theme="@style/HalViewerTheme" />
         <activity
             android:name=".main.CreatePasswordChatActivity"
             android:exported="false"
@@ -172,6 +239,22 @@
                 <data android:scheme="https" />
                 <data android:host="halchat.halwarsing.net" />
                 <data android:pathPrefix="/joinChatLink" />
+                <data android:pathPrefix="/join/" />
+                <data android:pathPrefix="/call/" />
+            </intent-filter>
+            <!--Личные ссылки halch.at/~ник и /@ник-->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="halch.at" />
+                <data android:host="halchat.halwarsing.net" />
+                <data android:pathPrefix="/~" />
+                <data android:pathPrefix="/@" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -187,6 +270,18 @@
 
         <service
             android:name=".main.WebSocketService"
+            android:exported="false" />
+
+        <service
+            android:name=".main.CallService"
+            android:foregroundServiceType="microphone|camera"
+            android:exported="false" />
+        <service
+            android:name="io.livekit.android.room.track.screencapture.ScreenCaptureService"
+            tools:node="remove" />
+
+        <receiver
+            android:name=".main.CallActionReceiver"
             android:exported="false" />
 
         <service

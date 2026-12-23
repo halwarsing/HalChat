@@ -2,6 +2,8 @@ package halwarsing.net.halchatandroid.main;
 
 import static halwarsing.net.halchatandroid.main.HalChatFunctionsLib.getTimeFromSeconds;
 
+import android.annotation.SuppressLint;
+import android.content.res.ColorStateList;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -11,6 +13,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
@@ -18,43 +21,147 @@ import com.google.android.material.imageview.ShapeableImageView;
 import com.google.android.material.shape.RelativeCornerSize;
 import com.google.android.material.shape.ShapeAppearanceModel;
 
-import java.util.Collections;
-import java.util.Comparator;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import halwarsing.net.halchatandroid.R;
 import halwarsing.net.halchatandroid.type.HCChat;
 import halwarsing.net.halchatandroid.type.HCMessage;
 
+/* filter - чипы над списком
+0 - все
+1 - личные (без ИИ)
+2 - группы и каналы
+3 - ИИ
+*/
+
 //Список чатов в интерфейсе
 public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatListViewHolder> {
+    protected static final int FILTER_ALL=0;
+    protected static final int FILTER_DM=1;
+    protected static final int FILTER_GROUPS=2;
+    protected static final int FILTER_AI=3;
+    private static final int TYPE_CHAT=0;
+    private static final int TYPE_SUPPORT=1;
+    private static final int TYPE_BANNER=2;
+    private static final Object PAYLOAD_ONLINE=new Object();
+
     private List<ChatInfoList> chatList;
+    //Часть chatList, которая проходит фильтр
+    private final List<ChatInfoList> shownList=new ArrayList<>();
+    //Строка «Техподдержка» после всех чатов, пока такого чата нет
+    private boolean hasSupportRow;
+    //«Уведомления выключены» над чатами
+    private boolean hasBanner=false;
+    private int filter;
     private MainActivity mainActivity;
     private HalChat hc;
     private static final String TAG = "CLA";
+    //Круглый аватар - только у людей, у чатов скруглённый квадрат из разметки
     protected static final ShapeAppearanceModel ROUND_SHAPE=ShapeAppearanceModel.builder().setAllCornerSizes(new RelativeCornerSize(0.5f)).build();
+    //chatId => непрочитанные в пространствах (HalChatSpaces.getUnreadTotals)
+    private Map<Long,Integer> spacesUnread=new HashMap<>();
 
-    public ChatListAdapter(List<ChatInfoList> chatList,MainActivity mainActivity, HalChat hc) {
+    public ChatListAdapter(List<ChatInfoList> chatList,int filter,MainActivity mainActivity, HalChat hc) {
         this.chatList=chatList;
+        this.filter=filter;
         this.mainActivity=mainActivity;
         this.hc=hc;
-        Collections.sort(chatList, (c1, c2) -> -Long.compare(c2.getSecTime(), c1.getSecTime()));
+        refresh();
+    }
+
+    /**
+     * Меняет фильтр списка. Вызывать из UI-потока
+     *
+     * @param filter FILTER_*
+     * @return void
+     */
+    protected void setFilter(int filter) {
+        if(this.filter==filter)return;
+        this.filter=filter;
+        refresh();
+    }
+
+    /**
+     * Сколько чатов всего, без учёта фильтра
+     *
+     * @return Количество
+     */
+    protected int getTotalCount() {
+        return chatList.size();
+    }
+
+    private boolean isShown(ChatInfoList chat) {
+        if(filter==FILTER_DM)return chat.isPrivate()&&!chat.isAI();
+        if(filter==FILTER_GROUPS)return !chat.isPrivate();
+        if(filter==FILTER_AI)return chat.isAI();
+        return true;
+    }
+
+    /**
+     * Сортирует чаты (новые сверху), применяет фильтр и обновляет список. Вызывать из UI-потока после любого изменения chatList
+     *
+     * @return void
+     */
+    @SuppressLint("NotifyDataSetChanged")
+    private void refresh() {
+        chatList.sort((c1,c2)->Long.compare(c1.getSecTime(),c2.getSecTime()));
+        shownList.clear();
+        for(ChatInfoList chat:chatList)if(isShown(chat))shownList.add(chat);
+        //Сервер не отмечает чат поддержки, веб тоже узнаёт его по названию
+        String support=mainActivity.getString(R.string.cl_support);
+        hasSupportRow=filter==FILTER_ALL&&chatList.stream().noneMatch(chat->support.equals(chat.getName()));
+        notifyDataSetChanged();
+    }
+
+    /**
+     * Показывает или убирает плашку «Уведомления выключены» над чатами. Вызывать из UI-потока
+     *
+     * @param hasBanner Показать
+     * @return void
+     */
+    @SuppressLint("NotifyDataSetChanged")
+    protected void setBanner(boolean hasBanner) {
+        if(this.hasBanner==hasBanner)return;
+        this.hasBanner=hasBanner;
+        notifyDataSetChanged();
+    }
+
+    //Номер чата в shownList по месту в списке: над чатами может быть плашка
+    private int chatIndex(int position) {
+        return position-(hasBanner?1:0);
+    }
+
+    @Override
+    public int getItemViewType(int position) {
+        int index=chatIndex(position);
+        return index<0?TYPE_BANNER:index<shownList.size()?TYPE_CHAT:TYPE_SUPPORT;
     }
 
     @NonNull
     @Override
     public ChatListViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view= LayoutInflater.from(parent.getContext()).inflate(R.layout.item_chat,parent,false);
+        View view= LayoutInflater.from(parent.getContext()).inflate(viewType==TYPE_BANNER?R.layout.hal_notify_banner:R.layout.item_chat,parent,false);
         return new ChatListViewHolder(view);
     }
 
     @Override
     public void onBindViewHolder(@NonNull ChatListViewHolder holder, int position) {
+        if(getItemViewType(position)==TYPE_SUPPORT) {
+            mainActivity.setupSupportRow(holder.itemView);
+            return;
+        }
+        if(getItemViewType(position)==TYPE_BANNER) {
+            mainActivity.setupNotifyBanner(holder.itemView);
+            return;
+        }
 
-        ChatInfoList chat=chatList.get(position);
+        ChatInfoList chat=shownList.get(chatIndex(position));
+        bindOnline(holder,chat);
         holder.chatName.setText(chat.getName());
         holder.iconChat.setImageResource(R.drawable.ic_add_people);
-        holder.iconChat.setShapeAppearanceModel(chat.isPrivate()?ROUND_SHAPE:holder.chatShape);
         HalChatGroupChats.HCEncryptedMessage lmsg=chat.getLastMessage();
         bindMyStatus(holder,lmsg.msg);
         holder.aiTag.setVisibility(chat.isAI()?View.VISIBLE:View.GONE);
@@ -62,6 +169,18 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
         holder.unreadCount.setText(formatCounter(chat.getUnread()));
         holder.unreadCount.setBackgroundResource(chat.isMuted()?R.drawable.hal_counter_mute:R.drawable.hal_counter);
         holder.muteIcon.setVisibility(chat.isMuted()?View.VISIBLE:View.GONE);
+        //Метка пространств - только когда в основном чате непрочитанных нет
+        Integer spaces=spacesUnread.get(chat.getUid());
+        boolean showSpaces=chat.getUnread()==0&&spaces!=null&&spaces>0;
+        holder.spacesUnread.setVisibility(showSpaces?View.VISIBLE:View.GONE);
+        if(showSpaces) {
+            int color=ContextCompat.getColor(mainActivity,chat.isMuted()?R.color.halMuted:R.color.halText);
+            holder.spacesUnread.setText(formatCounter(spaces));
+            holder.spacesUnread.setTextColor(color);
+            holder.spacesUnread.setCompoundDrawableTintList(ColorStateList.valueOf(color));
+            holder.spacesUnread.setBackgroundResource(chat.isMuted()?R.drawable.hal_counter_outline_mute:R.drawable.hal_counter_outline);
+            holder.spacesUnread.setContentDescription(mainActivity.getString(R.string.spaces_unread,spaces));
+        }
 
         if(lmsg.msg!=null&&lmsg.msg.type==2) {
             hc.hnUsers.getUserByUserId(lmsg.msg.fromId).thenAccept(fromUser-> {
@@ -81,14 +200,14 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
                 });
             });
         } else {
-            String text=lmsg.getMessage(hc);
+            String text=HalChatFunctionsLib.getMessagePreview(mainActivity,lmsg.msg,lmsg.getMessage(hc));
             if(lmsg.msg!=null&&lmsg.msg.isFrom)text=mainActivity.getString(R.string.hal_you_prefix,text);
             holder.lastMessage.setText(HalChatFunctionsLib.replaceEmojis(mainActivity.getApplicationContext(),holder.lastMessage,hc,text),TextView.BufferType.SPANNABLE);
         }
 
         holder.timeChat.setText(chat.getTime());
 
-        hc.hd.getFileById(chat.getIcon()).thenAccept(fileIcon->{
+        hc.hd.getFileForView(chat.getIcon()).thenAccept(fileIcon->{
             new Handler(Looper.getMainLooper()).post(() -> {
                 if(isHolderBoundTo(holder,chat.getUid())&&HalChatFunctionsLib.isAliveContext(mainActivity)) {
                     Glide.with(mainActivity)
@@ -109,15 +228,62 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
     }
 
     @Override
+    public void onBindViewHolder(@NonNull ChatListViewHolder holder,int position,@NonNull List<Object> payloads) {
+        if(payloads.isEmpty()) {
+            onBindViewHolder(holder,position);
+        } else if(getItemViewType(position)==TYPE_CHAT) {
+            bindOnline(holder,shownList.get(chatIndex(position)));
+        }
+    }
+
+    private void bindOnline(ChatListViewHolder holder,ChatInfoList chat) {
+        boolean isOnline=chat.isPrivate()&&!chat.isAI()&&hc.chatGroupChats.isChatOnline(chat.getUid());
+        holder.onlineDot.setVisibility(isOnline?View.VISIBLE:View.GONE);
+    }
+
+    /**
+     * Обновляет только точки «в сети», остальное в строках не перерисовывается. Вызывать из UI-потока
+     *
+     * @return void
+     */
+    protected void updateOnline() {
+        notifyItemRangeChanged(hasBanner?1:0,shownList.size(),PAYLOAD_ONLINE);
+    }
+
+    /**
+     * Строки без плашки: чаты, прошедшие фильтр, и «Техподдержка»
+     *
+     * @return Количество
+     */
+    protected int getRowCount() {
+        return shownList.size()+(hasSupportRow?1:0);
+    }
+
+    @Override
     public int getItemCount() {
-        return chatList.size();
+        return getRowCount()+(hasBanner?1:0);
+    }
+
+    /**
+     * Непрочитанные в пространствах по чатам. Вызывать из UI-потока
+     *
+     * @param counts chatId => количество
+     * @return void
+     */
+    @SuppressLint("NotifyDataSetChanged")
+    protected void setSpacesUnread(Map<Long,Integer> counts) {
+        if(counts.equals(spacesUnread))return;
+        spacesUnread=counts;
+        notifyDataSetChanged();
     }
 
     private boolean isHolderBoundTo(ChatListViewHolder holder,long chatId) {
         int position=holder.getAdapterPosition();
+        int index=chatIndex(position);
         return position!=RecyclerView.NO_POSITION
-                && position<chatList.size()
-                && chatList.get(position).getUid()==chatId;
+                && index>=0
+                && index<shownList.size()
+                && shownList.get(index).getUid()==chatId;
     }
 
     /**
@@ -168,13 +334,13 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
         TextView lastMessage;
         TextView timeChat;
         ShapeableImageView iconChat;
-        //Форма аватара группы из разметки, у личных чатов - круг
-        ShapeAppearanceModel chatShape;
         TextView status;
         View unreadDot;
         TextView aiTag;
         TextView unreadCount;
+        TextView spacesUnread;
         View muteIcon;
+        View onlineDot;
 
         public ChatListViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -182,20 +348,20 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
             lastMessage=itemView.findViewById(R.id.chatLastMsg);
             timeChat=itemView.findViewById(R.id.chatLastMsgTime);
             iconChat=itemView.findViewById(R.id.chatIcon);
-            chatShape=iconChat.getShapeAppearanceModel();
             status=itemView.findViewById(R.id.chatStatus);
             unreadDot=itemView.findViewById(R.id.chatUnreadDot);
             aiTag=itemView.findViewById(R.id.chatAiTag);
             unreadCount=itemView.findViewById(R.id.chatUnreadCount);
+            spacesUnread=itemView.findViewById(R.id.chatSpacesUnread);
             muteIcon=itemView.findViewById(R.id.chatMuteIcon);
+            onlineDot=itemView.findViewById(R.id.chatOnlineDot);
         }
 
     }
 
     protected void addChat(ChatInfoList chatInfoList) {
         this.chatList.add(chatInfoList);
-
-        notifyItemInserted(this.chatList.size()-1);
+        refresh();
     }
 
     protected void addNewChat(HCChat chat, HCMessage lastMsg) {
@@ -211,16 +377,7 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
         time/=1000;
 
         chatList.add(newChatInfo(chat,lastMsg,(int)time));
-        notifyItemInserted(chatList.size()-1);
-        // Сортировка по времени (сначала самые новые)
-        Collections.sort(chatList, new Comparator<ChatInfoList>() {
-            @Override
-            public int compare(ChatInfoList c1, ChatInfoList c2) {
-                return -Long.compare(c2.getSecTime(), c1.getSecTime());
-            }
-        });
-
-        notifyDataSetChanged(); // Полное обновление списка
+        refresh();
     }
 
     protected void updateChat(HCChat chat,HCMessage lastMsg) {
@@ -239,18 +396,7 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
         time/=1000;
 
         chatList.set(z,newChatInfo(chat,lastMsg,(int)time));
-        //notifyItemInserted(z);
-        // Сортировка по времени (сначала самые новые)
-        Collections.sort(chatList, new Comparator<ChatInfoList>() {
-            @Override
-            public int compare(ChatInfoList c1, ChatInfoList c2) {
-                return -Long.compare(c2.getSecTime(), c1.getSecTime());
-            }
-        });
-
-        mainActivity.runOnUiThread(()->{
-            notifyDataSetChanged();
-        });
+        refresh();
     }
 
     protected void deleteChat(HCChat chat) {
@@ -258,7 +404,7 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
             ChatInfoList chatInfoList=chatList.get(i);
             if(chatInfoList.getUid()==chat.chatUID) {
                 chatList.remove(i);
-                notifyItemRemoved(i);
+                refresh();
                 return;
             }
         }
@@ -270,17 +416,7 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
             if(chatInfoList.getUid()==chat.chatUID) {
                 int time=Math.max((int)((System.currentTimeMillis()-message.time*1000)/1000),0);
                 chatList.set(i,newChatInfo(chat,message,time));
-
-                notifyItemChanged(i);
-
-                Collections.sort(chatList, new Comparator<ChatInfoList>() {
-                    @Override
-                    public int compare(ChatInfoList c1, ChatInfoList c2) {
-                        return -Long.compare(c2.getSecTime(), c1.getSecTime());
-                    }
-                });
-
-                notifyDataSetChanged(); // Полное обновление списка
+                refresh();
                 break;
             }
         }

@@ -1,16 +1,17 @@
 package halwarsing.net.halchatandroid.type;
 
-import java.io.File;
+import android.net.Uri;
+
 import java.util.ArrayList;
 
 public class ShareDataFiles extends ShareData {
-    private ArrayList<File> files;
+    private ArrayList<Uri> files;
 
-    public ShareDataFiles(ArrayList<File> files) {
+    public ShareDataFiles(ArrayList<Uri> files) {
         this.files=files;
     }
 
-    public ArrayList<File> getFiles() {
+    public ArrayList<Uri> getFiles() {
         return files;
     }
 }

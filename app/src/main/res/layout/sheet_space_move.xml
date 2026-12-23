@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Выбор места (BottomSheetDialog, высота как у sheet_spaces): три режима.
+Перенести: «Перенести «Название»», «Вместе с вложенными: n ур.», поиск, строки item_space с spaceCheck, недоступные — alpha 0.4, внизу подсказка и «Перенести».
+Где (из sheet_space_edit): то же, заголовок «Где», кнопка «Готово».
+Порядок: «Порядок» / «Перетащите за ≡», справа spaceMoveDone, поиска, подсказки и кнопки нет, у строк spaceDrag; «Основной чат» и «Голосовой канал» — alpha 0.4-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingTop="8dp"
+    android:paddingBottom="12dp">
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/hal_sheet_grip"/>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="20dp"
+        android:paddingEnd="@dimen/halEdgeWide">
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/spaceMoveTitle"
+                style="@style/HalTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                tools:text="Перенести «Android»"/>
+            <TextView
+                android:id="@+id/spaceMoveSub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="@dimen/halCaptionText"
+                android:textColor="@color/halMuted"
+                tools:text="Вместе с вложенными: 3 ур."/>
+        </LinearLayout>
+        <Button
+            android:id="@+id/spaceMoveDone"
+            style="@style/HalGhostButton"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/halTouch"
+            android:minHeight="@dimen/halTouch"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:fontFamily="@font/manrope_extrabold"
+            android:textSize="@dimen/halSecondaryText"
+            android:text="@string/space_sort_done"
+            android:visibility="gone"/>
+    </LinearLayout>
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/spaceMoveSearchBox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/halEdgeWide"
+        android:layout_marginEnd="@dimen/halEdgeWide"
+        android:layout_marginBottom="8dp"
+        app:boxBackgroundMode="none"
+        app:hintEnabled="false"
+        app:endIconMode="clear_text"
+        app:endIconTint="@color/halMuted">
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/spaceMoveSearch"
+            style="@style/HalInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/halTouch"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:paddingEnd="48dp"
+            android:drawableStart="@drawable/ic_space_search"
+            android:drawablePadding="10dp"
+            android:textSize="@dimen/halBodyText"
+            android:hint="@string/space_move_search"
+            android:inputType="text"
+            android:imeOptions="actionSearch"
+            android:maxLines="1"
+            android:importantForAutofill="no"/>
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/spaceMoveList"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:clipToPadding="false"
+        tools:listitem="@layout/item_space"/>
+
+    <TextView
+        android:id="@+id/spaceMoveHint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="4dp"
+        android:textSize="@dimen/halCaptionText"
+        android:textColor="@color/halMuted"
+        android:lineSpacingMultiplier="1.15"
+        android:text="@string/space_move_hint"/>
+    <Button
+        android:id="@+id/spaceMoveConfirm"
+        style="@style/HalMainButton"
+        android:layout_marginStart="@dimen/halEdgeWide"
+        android:layout_marginEnd="@dimen/halEdgeWide"
+        android:layout_marginTop="10dp"
+        android:text="@string/space_move"/>
+</LinearLayout>

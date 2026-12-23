@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Уведомления HalNet по колокольчику (HalBottomSheetDialog): последние 5 из getNotifications.
+Высоту ограничивает код — behavior.setMaxHeight(80 % экрана), список (weight 1) тогда прокручивается, ntfFooter остаётся внизу.
+Видно одно из: ntfLoading / ntfList / ntfEmpty / ntfError. ntfFooter — только если уведомления есть.
+После показа — checkNotifications, счётчик на колокольчике 0; подсветка новых остаётся, пока панель открыта-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingTop="8dp">
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/hal_sheet_grip"/>
+
+    <!--Шапка: «Уведомления» и «N новых» (plurals hn_ntf_new, только если есть)-->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="10dp">
+        <TextView
+            style="@style/HalTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:accessibilityHeading="true"
+            android:text="@string/hn_ntf_title"
+            tools:targetApi="p"/>
+        <TextView
+            android:id="@+id/ntfNewCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textSize="@dimen/halCaptionText"
+            android:textColor="@color/halMuted"
+            android:visibility="gone"
+            tools:text="3 новых"
+            tools:visibility="visible"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/ntfLoading"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="12dp">
+        <include layout="@layout/item_hn_notification_skeleton"/>
+        <include layout="@layout/item_hn_notification_skeleton"/>
+        <include layout="@layout/item_hn_notification_skeleton"/>
+    </LinearLayout>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/ntfList"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="8dp"
+        android:clipToPadding="false"
+        android:visibility="gone"
+        tools:visibility="visible"
+        tools:itemCount="5"
+        tools:listitem="@layout/item_hn_notification"/>
+
+    <include layout="@layout/hal_hn_ntf_empty"/>
+    <include layout="@layout/hal_hn_ntf_error"/>
+
+    <FrameLayout
+        android:id="@+id/ntfFooter"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="12dp"
+        android:background="@drawable/hal_footer_bg"
+        android:visibility="gone"
+        tools:visibility="visible">
+        <!--Открывает экран «Уведомления» (NotificationsActivity), панель закрывается-->
+        <Button
+            android:id="@+id/ntfAll"
+            style="@style/HalGhostButton"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:text="@string/hn_ntf_all"
+            app:icon="@drawable/ic_hn_chevron"
+            app:iconGravity="textEnd"
+            app:iconSize="20dp"/>
+    </FrameLayout>
+</LinearLayout>

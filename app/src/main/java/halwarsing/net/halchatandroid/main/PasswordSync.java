@@ -542,7 +542,7 @@ public class PasswordSync {
 
     //Event on receive password in ws
     public void onReceivePassword(JSONObject data) {
-        Log.e(TAG,"onReceivePassword: "+data.toString());
+        Log.e(TAG,"onReceivePassword");
         try {
             TaskExecutorManager.getInstance().submitPasswordT("receivepassword:chatId"+data.getLong("chatId")+":"+data.getLong("reqId"),
                     ()->{
@@ -563,7 +563,7 @@ public class PasswordSync {
 
     //Event on check password in ws (to send available password)
     public void onCheckPassword(JSONObject data) {
-        Log.e(TAG,"onCheckPassword: "+data.toString());
+        Log.e(TAG,"onCheckPassword");
         try {
             TaskExecutorManager.getInstance().submitPasswordT("checkpassword:chatId"+data.getLong("chatId")+":"+data.getLong("reqId"),
                     ()->{

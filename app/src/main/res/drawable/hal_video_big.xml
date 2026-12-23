@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Большая ▶/❚❚ 72 по центру видео: круг 45 % чёрного-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33FFFFFF">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="#73000000"/>
+        </shape>
+    </item>
+</ripple>

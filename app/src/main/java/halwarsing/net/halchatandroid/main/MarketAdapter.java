@@ -80,7 +80,7 @@ public class MarketAdapter extends RecyclerView.Adapter<MarketAdapter.MarketView
         if(HalChatFunctionsLib.isAliveContext(activity))Glide.with(activity).clear(holder.icon);
         holder.icon.setImageResource(R.drawable.ic_market);
         if(item.icon.isEmpty())return;
-        hc.hd.getFileById(item.icon).thenAccept(file->new Handler(Looper.getMainLooper()).post(()->{
+        hc.hd.getFileForView(item.icon).thenAccept(file->new Handler(Looper.getMainLooper()).post(()->{
             if(file==null||holder.boundId!=item.id||!HalChatFunctionsLib.isAliveContext(activity))return;
             Glide.with(activity)
                     .load(file)

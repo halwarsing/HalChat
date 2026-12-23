@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Запрос в друзья: значок у аватара (tint белый)-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M14,8a4,4 0,1 1,-8 0a4,4 0,1 1,8 0zM3,20a7,7 0,0 1,14 0M19,8v6M16,11h6"
+        android:strokeColor="@color/accientBackground"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+</vector>

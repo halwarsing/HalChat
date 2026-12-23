@@ -9,6 +9,7 @@ import android.os.IBinder;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.util.Arrays;
@@ -27,11 +28,21 @@ public class WebSocketService extends Service {
     private Runnable scheduledReconnect;
     private int connectionGeneration;
     private boolean destroyed;
+    //Столько ждём подключения и авторизации, прежде чем открытый экран начнёт подключение заново
+    private static final long CONNECT_WAIT_MS=20_000;
+    private long connectStartedMs;
 
     private PowerManager.WakeLock wakeLock;
     private static final String WEBSOCKET_URL = "wss://halchat.halwarsing.net/ws/";
     private static final String TAG="WSS";
     private HalChat hc;
+
+    //Запасной канал: опрос вместо WebSocket
+    private HalChatPoll poll;
+    //Переподключаемся, только если способ связи не совпал с режимом: после switchNetwork он уже верный
+    private final Runnable routeListener=()->reconnectHandler.post(()->{
+        if(!destroyed&&(poll!=null)!=NetRoute.isRelay())connectWebSocket();
+    });
 
     /**
      * Запускает (или будит уже запущенный) сервис WebSocket. Обычный сервис: Android 8+ запрещает запуск из фона
@@ -60,6 +71,7 @@ public class WebSocketService extends Service {
             return;
         }
         acquireWakeLock();
+        NetRoute.addListener(routeListener);
         connectivityManager=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
         registerNetworkCallback();
         switchNetwork(connectivityManager.getActiveNetwork());
@@ -73,8 +85,8 @@ public class WebSocketService extends Service {
     }
 
     /**
-     * Повторный запуск (открыли приложение): если сеть сменилась без колбэка или соединения нет и переподключение
-     * не запланировано, подключается заново
+     * Повторный запуск (открыли любой экран): если сеть сменилась без колбэка или соединения нет и переподключение
+     * не запланировано, подключается заново. Идущее подключение не прерывает CONNECT_WAIT_MS
      *
      * @return void
      */
@@ -83,7 +95,8 @@ public class WebSocketService extends Service {
         Network activeNetwork=connectivityManager.getActiveNetwork();
         if(!Objects.equals(currentNetwork,activeNetwork)) {
             switchNetwork(activeNetwork);
-        } else if(hc.chatWS==null&&scheduledReconnect==null&&activeNetwork!=null) {
+        } else if(hc.chatWS==null&&scheduledReconnect==null&&activeNetwork!=null&&poll==null
+                &&SystemClock.elapsedRealtime()-connectStartedMs>=CONNECT_WAIT_MS) {
             connectWebSocket();
         }
     }
@@ -123,9 +136,11 @@ public class WebSocketService extends Service {
 
     private void switchNetwork(Network network) {
         if(destroyed)return;
+        NetRoute.onNetworkChanged();
         currentNetwork=network;
         cancelReconnect();
         cancelSocket();
+        stopPoll();
         shutdownClient();
         client=buildClient(network);
         if(network==null) {
@@ -137,10 +152,19 @@ public class WebSocketService extends Service {
 
     private void connectWebSocket() {
         if(destroyed||client==null||currentNetwork==null)return;
+        stopPoll();
+        if(NetRoute.isRelay()) {
+            cancelReconnect();
+            cancelSocket();
+            poll=new HalChatPoll(hc,client);
+            poll.start();
+            return;
+        }
         cancelReconnect();
         cancelSocket();
-        client.connectionPool().evictAll();
+        evictPool(client);
 
+        connectStartedMs=SystemClock.elapsedRealtime();
         int generation=++connectionGeneration;
         Log.e(TAG,"Start connection on network "+currentNetwork);
         Request request = new Request.Builder()
@@ -177,11 +201,29 @@ public class WebSocketService extends Service {
         }
     }
 
+    private void stopPoll() {
+        if(poll!=null) {
+            poll.stop();
+            poll=null;
+        }
+    }
+
     private void shutdownClient() {
         if(client==null)return;
-        client.connectionPool().evictAll();
+        evictPool(client);
         client.dispatcher().executorService().shutdown();
         client=null;
+    }
+
+    /**
+     * Закрывает простаивающие соединения не в главном потоке: закрытие TLS пишет в сокет (NetworkOnMainThreadException)
+     *
+     * @param c Клиент
+     * @return void
+     */
+    private static void evictPool(OkHttpClient c) {
+        ConnectionPool pool=c.connectionPool();
+        new Thread(pool::evictAll,"WSSEvict").start();
     }
 
     private void acquireWakeLock() {
@@ -193,6 +235,7 @@ public class WebSocketService extends Service {
     @Override
     public void onDestroy() {
         destroyed=true;
+        NetRoute.removeListener(routeListener);
         cancelReconnect();
         reconnectHandler.removeCallbacksAndMessages(null);
         if(connectivityManager!=null&&networkCallback!=null) {
@@ -201,6 +244,7 @@ public class WebSocketService extends Service {
             } catch(Exception ignored) {}
         }
         cancelSocket();
+        stopPoll();
         shutdownClient();
         if (wakeLock != null && wakeLock.isHeld()) {
             wakeLock.release();

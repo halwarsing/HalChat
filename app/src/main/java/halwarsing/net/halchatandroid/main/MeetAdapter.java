@@ -120,7 +120,7 @@ public class MeetAdapter extends RecyclerView.Adapter<MeetAdapter.MeetViewHolder
         if(HalChatFunctionsLib.isAliveContext(activity))Glide.with(activity).clear(holder.icon);
         holder.icon.setImageResource(R.drawable.ic_robot);
         if(m.icon==null||m.icon.isEmpty())return;
-        hc.hd.getFileById(m.icon).thenAccept(file->new Handler(Looper.getMainLooper()).post(()->{
+        hc.hd.getFileForView(m.icon).thenAccept(file->new Handler(Looper.getMainLooper()).post(()->{
             if(file==null||holder.boundUid!=m.uid||!HalChatFunctionsLib.isAliveContext(activity))return;
             Glide.with(activity)
                     .load(file)

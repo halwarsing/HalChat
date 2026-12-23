@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Рамка сканера 240: четыре уголка 44×4 (радиус 24). Код нашёл QR — tint halOnline-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="240dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+    <path
+        android:pathData="M2,44V26A24,24 0,0 1,26 2h18M196,2h18a24,24 0,0 1,24 24v18M238,196v18a24,24 0,0 1,-24 24h-18M44,238H26A24,24 0,0 1,2 214v-18"
+        android:strokeColor="@color/white"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"/>
+</vector>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Полоска-скелет на месте текста, пока идёт загрузка-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/halSkeleton"/>
+    <corners android:radius="9dp"/>
+</shape>

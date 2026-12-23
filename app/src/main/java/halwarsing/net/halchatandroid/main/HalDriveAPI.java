@@ -4,6 +4,7 @@ import android.util.Log;
 
 import org.json.JSONObject;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.Iterator;
 import java.util.concurrent.CompletableFuture;
@@ -90,6 +91,19 @@ public class HalDriveAPI {
         return future;
     }
 
+    /**
+     * Загружает вложение чата напрямую в S3 (HalDriveUploader). В режиме RELAY недоступно
+     *
+     * @param file Файл
+     * @param contentType MIME-тип
+     * @param chatId ID чата
+     * @param listener Прогресс в процентах, вызывается не в UI-потоке
+     * @return Future с данными файла HalDrive (id, name), отмена прерывает загрузку
+     */
+    protected CompletableFuture<JSONObject> uploadChatFile(File file,String contentType,long chatId,ProgressRequestBody.ProgressCallback listener) {
+        return new HalDriveUploader(client,codeUser,file,contentType,listener).start(chatId);
+    }
+
     protected void executeRequest(Request request, CompletableFuture<JSONObject> future) {
         client.newCall(request).enqueue(new Callback() {
             @Override
@@ -111,7 +125,6 @@ public class HalDriveAPI {
                     }
 
                     String responseData = response.body() != null ? response.body().string() : "{}";
-                    Log.e(TAG,"RES DATA: "+responseData);
                     JSONObject jsonResponse = new JSONObject(responseData);
                     future.complete(jsonResponse);
 

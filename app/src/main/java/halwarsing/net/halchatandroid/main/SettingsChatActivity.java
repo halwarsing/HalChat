@@ -2,164 +2,334 @@ package halwarsing.net.halchatandroid.main;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
-import android.widget.ArrayAdapter;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ImageButton;
-import android.widget.Spinner;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.Toolbar;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.recyclerview.widget.RecyclerView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 import halwarsing.net.halchatandroid.R;
 import halwarsing.net.halchatandroid.type.HCChat;
 
+//«Настройки чата» для тех, кому их разрешает менять сервер (canManageChat). Всё, кроме иконки, сохраняется одной кнопкой
 public class SettingsChatActivity extends AppCompatActivity {
-    private RecyclerView usersRecyclerView;
-    private UserChatAdapter userAdapter;
+    private static final String TAG="HCASETCHAT";
+
     private HalChat hc;
     private HCChat chat;
     private long chatId;
+    private int members=0;
+    private boolean isSaving=false;
+    //Выбранные карточки, до «Сохранить» могут отличаться от chat
+    private boolean isPublic,isChannel;
 
-    private Button changeAvatar,saveButton;
-    private EditText editTextName,editTextId;
-    private Spinner spinnerPublic,spinnerType;
-
-    private static final String[] listPublic={"Публичный","Приватный"};
-    private static final String[] listType={"Обычный","С постами"};
-
-    protected void setValues() {
-        //Set values
-        editTextName.setText(chat.name);
-        editTextId.setText(chat.id);
-        spinnerPublic.setSelection(chat.publicType==1?0:1);
-        spinnerType.setSelection(chat.chatType==2?1:0);
-    }
-
-    protected Void onUpdateSettings(HCChat nc) {
-        runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                chat=nc;
-                setValues();
-                Toast.makeText(SettingsChatActivity.this,"Настройки обновлены", Toast.LENGTH_SHORT).show();
-            }
-        });
-        return null;
-    }
+    private EditText nameInput,idInput;
+    private TextView idHint,idError;
+    private Button saveBtn;
+    private View meetRow;
+    private ActivityResultLauncher<Intent> meetLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
-        setContentView(R.layout.activity_settings_chat);
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+        setContentView(R.layout.activity_chat_settings);
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main),(v,insets)->{
+            Insets bars=insets.getInsets(WindowInsetsCompat.Type.systemBars()|WindowInsetsCompat.Type.displayCutout()|WindowInsetsCompat.Type.ime());
+            v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
             return insets;
         });
 
-        Toolbar toolbar=findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
-
-        Objects.requireNonNull(getSupportActionBar()).setDisplayShowTitleEnabled(false);
-
-        ImageButton buttonBack;
-
         HalChatApp app=(HalChatApp)getApplicationContext();
         hc=app.getHalChat();
-
-        //Variables
         chatId=getIntent().getLongExtra("uid",-1);
-        buttonBack=findViewById(R.id.toolbar_back);
-        chat=hc.chatGroupChats.getChatInfo(chatId);
-        changeAvatar=(Button)findViewById(R.id.buttonChangeAvatar);
-        editTextName=(EditText)findViewById(R.id.editTextNameChat);
-        editTextId=(EditText)findViewById(R.id.editTextIdChat);
-        spinnerPublic=(Spinner)findViewById(R.id.selectPublicChat);
-        spinnerType=(Spinner)findViewById(R.id.selectTypeChat);
-        saveButton=(Button)findViewById(R.id.buttonSaveSettings);
-
-        //Init lists
-        ArrayAdapter<String> adapterPublic = new ArrayAdapter(this, android.R.layout.simple_spinner_item, listPublic);
-        ArrayAdapter<String> adapterType = new ArrayAdapter(this, android.R.layout.simple_spinner_item, listType);
-        adapterPublic.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        adapterType.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinnerPublic.setAdapter(adapterPublic);
-        spinnerType.setAdapter(adapterType);
-
-        setValues();
-
-        buttonBack.setOnClickListener((View v)->{
+        chat=hc.isLogIn?hc.chatGroupChats.getChatInfo(chatId):null;
+        if(!HalChatGroupChats.canManageChat(chat)) {
             finish();
-            overridePendingTransition(R.anim.stay,R.anim.slide_out_up);
+            return;
+        }
+
+        nameInput=findViewById(R.id.csName);
+        idInput=findViewById(R.id.csId);
+        idHint=findViewById(R.id.csIdHint);
+        idError=findViewById(R.id.csIdError);
+        saveBtn=findViewById(R.id.csSave);
+        meetRow=findViewById(R.id.csMeet);
+
+        isPublic=chat.publicType==1;
+        isChannel=chat.chatType==2;
+        if(savedInstanceState!=null) {
+            isPublic=savedInstanceState.getBoolean("isPublic",isPublic);
+            isChannel=savedInstanceState.getBoolean("isChannel",isChannel);
+        }
+        nameInput.setText(chat.name);
+        idInput.setText(chat.id);
+        HalLogin.onText(nameInput,this::update);
+        HalLogin.onText(idInput,()->{
+            showIdError(null);
+            update();
         });
 
-        saveButton.setOnClickListener((View v)->{
-            List<UpdateChatSetting> updateChatSettingList=new ArrayList<>();
-            String strValue;
-            int intValue;
-            UpdateChatSetting updateChatSetting;
+        //Методов смены описания и удаления чата на сервере пока нет
+        findViewById(R.id.csDescLabel).setVisibility(View.GONE);
+        findViewById(R.id.csDesc).setVisibility(View.GONE);
+        findViewById(R.id.csDescCount).setVisibility(View.GONE);
+        findViewById(R.id.csDeleteGroup).setVisibility(View.GONE);
 
-            strValue=editTextName.getText().toString().trim();
-            if(!strValue.isEmpty()&&!strValue.equals(chat.name)) {
-                updateChatSetting=new UpdateChatSetting("name");
-                updateChatSetting.setValue(strValue);
-                updateChatSettingList.add(updateChatSetting);
+        findViewById(R.id.toolbar_back).setOnClickListener((View v)->close());
+        getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                close();
             }
-
-            strValue=editTextId.getText().toString().trim();
-            if(!strValue.isEmpty()&&!strValue.equals(chat.id)) {
-                updateChatSetting=new UpdateChatSetting("id");
-                updateChatSetting.setValue(strValue);
-                updateChatSettingList.add(updateChatSetting);
-            }
-
-            intValue=spinnerPublic.getSelectedItemPosition()==0?1:0;
-            if(intValue!=chat.publicType) {
-                updateChatSetting=new UpdateChatSetting("public");
-                updateChatSetting.setValue(intValue);
-                updateChatSettingList.add(updateChatSetting);
-            }
-
-            intValue=spinnerType.getSelectedItemPosition()==0?0:2;
-            if(intValue!=chat.publicType) {
-                updateChatSetting=new UpdateChatSetting("type");
-                updateChatSetting.setValue(intValue);
-                updateChatSettingList.add(updateChatSetting);
-            }
-
-            hc.chatGroupChats.updateChatSettings(chat,updateChatSettingList,this::onUpdateSettings);
         });
-
-        changeAvatar.setOnClickListener((View v)->{
-            Intent intent=new Intent(SettingsChatActivity.this,ChangeAvatarActivity.class);
-            intent.putExtra("uid",chatId);
-            startActivity(intent);
+        findViewById(R.id.csAvatar).setOnClickListener((View v)->{
+            startActivity(new Intent(this,ChangeAvatarActivity.class).putExtra("uid",chatId));
             overridePendingTransition(R.anim.slide_in_down,R.anim.stay);
         });
+        findViewById(R.id.csPublic).setOnClickListener((View v)->setPublic(true));
+        findViewById(R.id.csPrivate).setOnClickListener((View v)->setPublic(false));
+        findViewById(R.id.csTypeGroup).setOnClickListener((View v)->setChannel(false));
+        findViewById(R.id.csTypeChannel).setOnClickListener((View v)->setChannel(true));
+        saveBtn.setOnClickListener((View v)->save(false));
+
+        meetLauncher=registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),r->{
+            if(r.getResultCode()==RESULT_OK)toast("Отправлено на проверку");
+        });
+        meetRow.setOnClickListener((View v)->openMeet());
+
+        members=hc.chatUsers.getCountUsers(chatId);
+        showPlugins();
+        update();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        //Иконку меняет другой экран, а чат за это время могли удалить
+        HCChat fresh=isFinishing()?null:hc.chatGroupChats.getChatInfo(chatId);
+        if(fresh==null) {
+            finish();
+            return;
+        }
+        chat.icon=fresh.icon;
+        HalChatFunctionsLib.setImageFromHalDrive(this,hc.hd,chat.icon,findViewById(R.id.csAvatarImg));
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean("isPublic",isPublic);
+        outState.putBoolean("isChannel",isChannel);
+    }
+
+    //Fields
+
+    private void update() {
+        idHint.setText(getString(R.string.cs_id_hint,idInput.getText().toString().trim()));
+        findViewById(R.id.csPublic).setSelected(isPublic);
+        findViewById(R.id.csPrivate).setSelected(!isPublic);
+        findViewById(R.id.csTypeGroup).setSelected(!isChannel);
+        findViewById(R.id.csTypeChannel).setSelected(isChannel);
+        saveBtn.setText(isSaving?R.string.cs_saving:R.string.cs_save);
+        saveBtn.setEnabled(!isSaving&&!getChanges().isEmpty());
+    }
+
+    private void showIdError(String text) {
+        idInput.setBackgroundResource(text==null?R.drawable.hal_input:R.drawable.hal_input_error);
+        idHint.setVisibility(text==null?View.VISIBLE:View.GONE);
+        idError.setVisibility(text==null?View.GONE:View.VISIBLE);
+        idError.setText(text);
+    }
+
+    private void setPublic(boolean value) {
+        choose(value==isPublic,value==(chat.publicType==1),getString(value?R.string.cs_access_public_q:R.string.cs_access_private_q),
+                getString(value?R.string.cs_access_public_text:R.string.cs_access_private_text),
+                value?R.string.cs_access_public_btn:R.string.cs_access_private_btn,()->isPublic=value);
+    }
+
+    private void setChannel(boolean value) {
+        choose(value==isChannel,value==(chat.chatType==2),getString(value?R.string.cs_type_channel_q:R.string.cs_type_group_q,chat.name),
+                getString(value?R.string.cs_type_channel_text:R.string.cs_type_group_text,members),
+                value?R.string.cs_type_channel_btn:R.string.cs_type_group_btn,()->isChannel=value);
+    }
+
+    /**
+     * Выбор карточки: новое значение - после диалога с последствиями, возврат к сохранённому - сразу
+     *
+     * @param isSelected Карточка уже выбрана
+     * @param isCurrent Так сейчас на сервере
+     * @param title Заголовок диалога
+     * @param text Что изменится
+     * @param button Подпись кнопки
+     * @param onChoose Меняет выбор
+     * @return void
+     */
+    private void choose(boolean isSelected,boolean isCurrent,String title,String text,int button,Runnable onChoose) {
+        if(isSelected||isSaving)return;
+        if(isCurrent) {
+            onChoose.run();
+            update();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(text)
+                .setPositiveButton(button,(d,w)->{
+                    onChoose.run();
+                    update();
+                })
+                .setNegativeButton(R.string.hdw_no,null)
+                .show();
+    }
+
+    //Save
+
+    private List<UpdateChatSetting> getChanges() {
+        List<UpdateChatSetting> out=new ArrayList<>();
+        String name=nameInput.getText().toString().trim();
+        String id=idInput.getText().toString().trim();
+        if(!name.isEmpty()&&!name.equals(chat.name))addChange(out,"name").setValue(name);
+        if(!id.isEmpty()&&!id.equals(chat.id))addChange(out,"id").setValue(id);
+        if(isPublic!=(chat.publicType==1))addChange(out,"public").setValue(isPublic?1:0);
+        if(isChannel!=(chat.chatType==2))addChange(out,"type").setValue(isChannel?2:0);
+        return out;
+    }
+
+    private static UpdateChatSetting addChange(List<UpdateChatSetting> list,String name) {
+        UpdateChatSetting setting=new UpdateChatSetting(name);
+        list.add(setting);
+        return setting;
+    }
+
+    /**
+     * Сохраняет изменения
+     *
+     * @param isClose Закрыть экран, если сохранилось всё
+     * @return void
+     */
+    private void save(boolean isClose) {
+        List<UpdateChatSetting> changes=getChanges();
+        if(isSaving||changes.isEmpty())return;
+        String id=idInput.getText().toString().trim();
+        if(!id.isEmpty()&&!id.equals(chat.id)&&!id.matches("[A-Za-z0-9]+")) {
+            showIdError(getString(R.string.cs_id_bad));
+            return;
+        }
+        isSaving=true;
+        update();
+        hc.chatGroupChats.updateChatSettings(chat,changes,nc->{
+            runOnUiThread(()->onSaved(changes,isClose));
+            return null;
+        });
+    }
+
+    private void onSaved(List<UpdateChatSetting> changes,boolean isClose) {
+        if(!HalChatFunctionsLib.isAliveContext(this))return;
+        isSaving=false;
+        update();
+        boolean isAll=true;
+        String error=null;
+        for(UpdateChatSetting change:changes) {
+            if(change.isSaved)continue;
+            isAll=false;
+            if(change.name.equals("id")&&change.error!=null) {
+                showIdError(change.error.isEmpty()?getString(R.string.cs_id_taken):change.error);
+            } else if(error==null) {
+                error=change.error==null||change.error.isEmpty()?getString(R.string.views_error_hint):change.error;
+            }
+        }
+        //Правила для названия длинные, в тост не помещаются
+        if(error!=null)new AlertDialog.Builder(this).setMessage(error).setPositiveButton(android.R.string.ok,null).show();
+        if(!isAll)return;
+        toast(getString(R.string.cs_saved));
+        if(isClose)finish();
+    }
+
+    private void close() {
+        if(isSaving||getChanges().isEmpty()) {
+            finish();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.cs_unsaved_q)
+                .setPositiveButton(R.string.cs_unsaved_save,(d,w)->save(true))
+                .setNegativeButton(R.string.cs_unsaved_discard,(d,w)->finish())
+                .show();
+    }
+
+    //Meet, plugins
+
+    /**
+     * Публикация чата в Meet. Возраст не подтверждён - открывает сам Meet, там его спросят
+     *
+     * @return void
+     */
+    private void openMeet() {
+        meetRow.setEnabled(false);
+        new HalChatMeet(hc).getConfig().whenComplete((res,error)->runOnUiThread(()->{
+            if(!HalChatFunctionsLib.isAliveContext(this))return;
+            meetRow.setEnabled(true);
+            if(error!=null||!HalChatMeet.isOk(res)) {
+                Log.e(TAG,"getConfig",error);
+                toast(res==null?getString(R.string.views_error_hint):res.optString("error"));
+            } else if(!"adult".equals(res.optString("age"))) {
+                startActivity(new Intent(this,MeetActivity.class));
+            } else if(!hasChat(res.optJSONArray("chats"))) {
+                toast(getString(R.string.cs_meet_no));
+            } else {
+                meetLauncher.launch(new Intent(this,MeetEditorActivity.class).putExtra("config",res.toString()).putExtra("chatId",chatId));
+            }
+        }));
+    }
+
+    private boolean hasChat(JSONArray chats) {
+        for(int i=0;chats!=null&&i<chats.length();i++) {
+            JSONObject c=chats.optJSONObject(i);
+            if(c!=null&&c.optLong("uid")==chatId)return true;
+        }
+        return false;
+    }
+
+    private void showPlugins() {
+        //Списка плагинов пока нет, строка только показывает количество
+        ViewGroup row=findViewById(R.id.csPlugins);
+        row.setClickable(false);
+        row.setFocusable(false);
+        row.getChildAt(row.getChildCount()-1).setVisibility(View.GONE);
+        TextView value=findViewById(R.id.csPluginsValue);
+        hc.chatGroupChats.getPluginsChat(chatId).thenAccept(plugins->runOnUiThread(()->{
+            if(!HalChatFunctionsLib.isAliveContext(this))return;
+            int count=plugins.size();
+            value.setText(count==0?getString(R.string.cs_plugins_none):getResources().getQuantityString(R.plurals.cs_plugins_count,count,count));
+        }));
+    }
+
+    private void toast(String text) {
+        Toast.makeText(this,text,Toast.LENGTH_SHORT).show();
     }
 
     @Override
     public void finish() {
         super.finish();
         overridePendingTransition(R.anim.stay,R.anim.slide_out_up);
-    }
-
-    @Override
-    public void onBackPressed() {
-        super.onBackPressed();
-        overridePendingTransition(R.anim.stay, R.anim.slide_out_up);
     }
 }

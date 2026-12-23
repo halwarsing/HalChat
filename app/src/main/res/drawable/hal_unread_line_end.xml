@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Правая линия полоски «Непрочитанные»: того же цвета, гаснет к краю экрана-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="0"
+        android:startColor="@color/halUnreadLine"
+        android:endColor="@color/halUnreadLineFade"/>
+</shape>

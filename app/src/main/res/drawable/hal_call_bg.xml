@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Фон экрана звонка: фон окна и свечение accent2 за аватаром, accent1 слева сверху. Радиус в % от ширины экрана-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="linear"
+                android:angle="270"
+                android:startColor="@color/halBgTop"
+                android:endColor="@color/halBgBottom"/>
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="80%"
+                android:centerX="0.5"
+                android:centerY="0.36"
+                android:startColor="@color/halCallGlowBlue"
+                android:endColor="#006A5CFF"/>
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="70%"
+                android:centerX="0.12"
+                android:centerY="0.08"
+                android:startColor="@color/halCallGlowPink"
+                android:endColor="#00FF2FB9"/>
+        </shape>
+    </item>
+</layer-list>

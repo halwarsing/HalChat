@@ -29,7 +29,6 @@ import halwarsing.net.halchatandroid.type.HCMarketItem;
 //Чат с ИИ: рекомендуемые и приобретённые ИИ (getAIList, как createAIChat.php)
 public class AIListActivity extends AppCompatActivity {
     private static final String TAG="HCAAILIST";
-    private static final String CREATE_PERSON_URL="https://halchat.halwarsing.net/market/create_person_ai";
     //1000 - как maxlength описания персонажа на сайте
     private static final int PROMPT_MAX=1000;
 
@@ -116,8 +115,8 @@ public class AIListActivity extends AppCompatActivity {
         int recommended=fillList(recommendedList,res.optJSONArray("recommended"));
         recommendedTitle.setVisibility(recommended>0?View.VISIBLE:View.GONE);
         fillList(mineList,res.optJSONArray("mine"));
-        HalChatMarket.addRow(this,hc.hd,mineList,"","Создать персонажа","Свой ИИ с характером и аватаркой — на сайте",
-                ()->HalChatMarket.openSite(this,CREATE_PERSON_URL));
+        HalChatMarket.addRow(this,hc.hd,mineList,"","Создать персонажа","Свой ИИ с характером и аватаркой",
+                ()->startActivity(new Intent(this,AiCreateActivity.class)));
     }
 
     /**

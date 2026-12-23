@@ -1,5 +1,7 @@
 package halwarsing.net.halchatandroid.main;
 
+import android.os.SystemClock;
+
 import okhttp3.MediaType;
 import okhttp3.RequestBody;
 import okio.BufferedSink;
@@ -14,8 +16,11 @@ public class ProgressRequestBody extends RequestBody {
     private final ProgressCallback listener;
 
     public interface ProgressCallback {
-        void onProgressUpdate(int percentage);
+        void onProgressUpdate(long loaded,long total);
     }
+
+    //Не чаще 2 раз в секунду, но конец файла сообщается всегда
+    private static final long PROGRESS_MS=500;
 
     public ProgressRequestBody(File file, String contentType, ProgressCallback listener) {
         this.file = file;
@@ -36,17 +41,17 @@ public class ProgressRequestBody extends RequestBody {
     @Override
     public void writeTo(BufferedSink sink) throws IOException {
         long fileLength = file.length();
-        byte[] buffer = new byte[4096];
+        byte[] buffer = new byte[65536];
         try (FileInputStream in = new FileInputStream(file)) {
-            long uploaded = 0;
+            long uploaded=0,lastTime=0;
             int read;
             while ((read = in.read(buffer)) != -1) {
                 uploaded += read;
                 sink.write(buffer, 0, read);
-                // Вычисляем и отправляем прогресс
-                if (listener != null && fileLength > 0) {
-                    int progress = (int) ((uploaded * 100) / fileLength);
-                    listener.onProgressUpdate(progress);
+                long now=SystemClock.elapsedRealtime();
+                if(listener!=null&&(uploaded>=fileLength||now-lastTime>=PROGRESS_MS)) {
+                    listener.onProgressUpdate(uploaded,fileLength);
+                    lastTime=now;
                 }
             }
         }

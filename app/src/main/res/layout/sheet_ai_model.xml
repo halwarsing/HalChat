@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Выбор ИИ-модели (HalBottomSheetDialog, ai-create.html 3.4). aiModelList — строки item_ai_model (пока заглушка с веба: Bonsai-27b, Bonsai-8b «для телефона»).
+Тот же лист — выбор LoRA (aiModelTitle ai_lora, первой строкой «Не использовать»). Пусто — aiModelEmpty. aiModelSheetFind — HalNetMarket-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/halEdgeWide"
+    android:paddingEnd="@dimen/halEdgeWide"
+    android:paddingTop="8dp"
+    android:paddingBottom="12dp">
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/hal_sheet_grip"/>
+    <TextView
+        android:id="@+id/aiModelTitle"
+        style="@style/HalTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:layout_marginBottom="8dp"
+        android:text="@string/ai_model_sheet"/>
+    <LinearLayout
+        android:id="@+id/aiModelList"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"/>
+    <TextView
+        android:id="@+id/aiModelEmpty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:textSize="@dimen/halSecondaryText"
+        android:textColor="@color/halMuted"
+        android:text="@string/ai_model_empty"
+        android:visibility="gone"/>
+    <Button
+        android:id="@+id/aiModelSheetFind"
+        style="@style/HalLinkButton"
+        android:layout_marginTop="4dp"
+        android:textColor="@color/halLink"
+        android:text="@string/ai_model_find"/>
+</LinearLayout>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--«✓ Вы вступили в чат» вместо кнопок уведомления после успешного действия-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M5,12.5l4.5,4.5L19,7.5"
+        android:strokeColor="@color/halOnline"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+</vector>

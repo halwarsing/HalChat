@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Затемнение видео сверху и снизу, чтобы шапка и подписи читались на любой картинке-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:gravity="top" android:height="180dp">
+        <shape>
+            <gradient android:angle="270" android:startColor="@color/halCallShadeTop" android:endColor="#00000000"/>
+        </shape>
+    </item>
+    <item android:gravity="bottom" android:height="300dp">
+        <shape>
+            <gradient android:angle="90" android:startColor="@color/halCallShadeBottom" android:endColor="#00000000"/>
+        </shape>
+    </item>
+</layer-list>

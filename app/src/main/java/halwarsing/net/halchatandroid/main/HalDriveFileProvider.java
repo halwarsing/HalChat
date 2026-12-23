@@ -33,8 +33,20 @@ public class HalDriveFileProvider extends ContentProvider {
      * @return content:// URI
      */
     public static Uri getUri(Context context,HDFile hdFile) {
+        return getUri(context,hdFile.id,HalDrive.getSaveFileName(hdFile));
+    }
+
+    /**
+     * URI для открытия файла в другом приложении по ID и своему имени (документы, у которых нет HDFile в базе)
+     *
+     * @param context Контекст
+     * @param id ID файла HalDrive (скачанного)
+     * @param name Имя с расширением: по нему определяется MIME-тип и его видит другое приложение
+     * @return content:// URI
+     */
+    public static Uri getUri(Context context,String id,String name) {
         return new Uri.Builder().scheme("content").authority(context.getPackageName()+AUTHORITY_SUFFIX)
-                .appendPath(hdFile.id).appendPath(HalDrive.getSaveFileName(hdFile)).build();
+                .appendPath(id).appendPath(name).build();
     }
 
     /**

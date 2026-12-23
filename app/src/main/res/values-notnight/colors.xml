@@ -55,4 +55,22 @@
     <color name="halNick6">#14806F</color>
     <color name="halNick7">#94700F</color>
     <color name="meetError">#C9264A</color>
+    <color name="halUnreadText">#4B3BE8</color>
+    <color name="halSkeleton">#12151722</color>
+    <color name="halNtfNew1">#12FE007E</color>
+    <color name="halNtfNew2">#123A01FF</color>
+    <color name="halTourScrim">#8C141622</color>
+    <color name="halTourLine">#6A5CFF</color>
+    <color name="halOnlineBg">#1417A86B</color>
+    <color name="halOnlineStroke">#7317A86B</color>
+    <color name="halAccentText">#4B3BE8</color>
+    <color name="halNyPink">#F0287F</color>
+    <color name="halNyBlue">#2F80E0</color>
+    <color name="halNyViolet">#6A5CFF</color>
+    <color name="halNyGlowPink">#66FF2F95</color>
+    <color name="halNyGlowBlue">#664A90E2</color>
+    <color name="halNyGlowViolet">#666A5CFF</color>
+    <color name="halNyWire">#8A90A8</color>
+    <color name="halNyOff">#B9BED0</color>
+    <color name="halNySnow">#A67F9BD6</color>
 </resources>

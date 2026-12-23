@@ -39,7 +39,9 @@ import javax.net.ssl.HttpsURLConnection;
 import halwarsing.net.halchatandroid.encryption.HalChatCipher;
 import halwarsing.net.halchatandroid.type.ChatListI;
 import halwarsing.net.halchatandroid.type.HCAction;
+import halwarsing.net.halchatandroid.R;
 import halwarsing.net.halchatandroid.type.HCChat;
+import halwarsing.net.halchatandroid.type.HCSpace;
 import halwarsing.net.halchatandroid.type.HCMessage;
 import halwarsing.net.halchatandroid.type.HalChatI;
 import halwarsing.net.halchatandroid.type.HNUser;
@@ -59,6 +61,8 @@ public class HalChat {
     protected HalChatUsers chatUsers;
     protected HalChatGroupChats chatGroupChats;
     protected HalChatGroupChatsMessages chatGroupChatsMessages;
+    protected HalChatSpaces chatSpaces;
+    protected HalChatHistory chatHistory;
     protected long idUser;
     protected String nickname;
     protected String icon;
@@ -129,6 +133,8 @@ public class HalChat {
                 .retryOnConnectionFailure(true)
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(30,TimeUnit.SECONDS)
+                .addInterceptor(HalDevice::addUserAgent)
+                .addInterceptor(new RelayInterceptor())
                 .build();
 
         this.events=new HashMap<>();
@@ -140,6 +146,7 @@ public class HalChat {
         this.events.put("onReceivePassword",new CopyOnWriteArrayList<>());
         this.events.put("onCheckPassword",new CopyOnWriteArrayList<>());
         this.events.put("onNewChat",new CopyOnWriteArrayList<>());
+        this.events.put("onChatsChecked",new CopyOnWriteArrayList<>());
 
         addEventListener("onNewAction",onNewActionEvent);
         addEventListener("onNewMessage",onNewMessageEvent);
@@ -206,6 +213,8 @@ public class HalChat {
                 chatUsers=new HalChatUsers(db,this);
                 chatGroupChats=new HalChatGroupChats(db,codeUser,idUser,this);
                 chatGroupChatsMessages=new HalChatGroupChatsMessages(db);
+                chatSpaces=new HalChatSpaces(db,this);
+                chatHistory=new HalChatHistory(db,this);
                 passwordSync=new PasswordSync(this);
                 chatSettingsApp=new HalChatSettingsApp(this);
                 uidSystem=new HalChatUIDSystem(db);
@@ -229,6 +238,7 @@ public class HalChat {
                         if(lastNetwork!=null&&!lastNetwork.equals(network))sharedClient.dispatcher().cancelAll();
                         lastNetwork=network;
                         sharedClient.connectionPool().evictAll();
+                        hd.onNetworkAvailable();
                         chatGroupChats.onNetworkAvailable();
                         chatGroupChats.checkChats();
                         hcActions.syncActions();
@@ -596,7 +606,9 @@ public class HalChat {
     /**
      * Передаёт новое сообщение списку чатов, открытому чату, а если чат не открыт — в уведомления.
      * Уведомление только если сообщение удалось расшифровать (пароль чата известен).
-     * Если чата нет в БД (удалён во время загрузки), ничего не делает
+     * Если чата нет в БД (удалён во время загрузки), ничего не делает.
+     * Список чатов получает только основной чат (fromSpace=0). Открытый чат сам решает, его ли это место (пространство, комментарии).
+     * Сообщение пространства всегда увеличивает его непрочитанные: если оно на экране, экран сразу поднимет позицию (setLastReaded)
      *
      * @param msg Сообщение, уже сохранённое в БД
      * @param silent true - уведомление без звука
@@ -607,8 +619,12 @@ public class HalChat {
         // Чат не загружаем заново: getChat отдаёт и удалённые чаты, и удалённый чат вернулся бы в список
         if(chat==null)return;
         msg=chatGroupChats.decryptMessage(msg,chatGroupChats.getPasswordChat(msg.chatId));
-        if(chatListI!=null)chatListI.onNewMessage(chat,msg);
-
+        if(msg.fromSpace==0) {
+            if(chatListI!=null)chatListI.onNewMessage(chat,msg);
+        } else {
+            chatSpaces.onNewMessage(msg);
+        }
+        //true - открыт этот чат в том же пространстве, уведомление не нужно
         HalChatI ci=chatInterface;
         if(ci!=null&&ci.onNewMessage(msg))return;
         // Без пароля (или с неверным) текст не расшифрован — уведомление с шифротекстом не показываем
@@ -642,10 +658,13 @@ public class HalChat {
             HCChat chat=chatGroupChats.getChatInfo(msg.chatId);
             if(chat==null||chat.notifyMode==2)return;
             boolean isSilent=silent||chat.notifyMode==1;
-            String text=EPSystem.replaceEmojisToText(msg.decryptedMessage);
+            String text=HalChatFunctionsLib.getMessagePreview(context,msg,EPSystem.replaceEmojisToText(msg.decryptedMessage));
+            //Пространство: заголовок «Чат · Название» (дерево ещё не загружалось - просто чат)
+            HCSpace space=msg.fromSpace==0?null:chatSpaces.getSpace(msg.chatId,msg.fromSpace);
+            String spaceTitle=msg.fromSpace==0?null:space==null?chat.name:context.getString(R.string.space_notify_title,chat.name,space.name);
             if(chat.chatType==2) {
                 iconPathOrNull(chat.icon).thenAccept(chatIcon->
-                        NotificationHelper.showChatNotification(context,msg,text,chat,chatIcon,isSilent));
+                        NotificationHelper.showChatNotification(context,msg,text,chat,chatIcon,spaceTitle,isSilent));
             } else {
                 hnUsers.getUserByUserId(msg.fromId,true).thenAccept(fromUser->{
                     HNUser user=fromUser!=null?fromUser:new HNUser(-1,msg.fromId,String.valueOf(msg.fromId),null,false,null);
@@ -653,7 +672,7 @@ public class HalChat {
                         if(userIcon!=null)user.loadIcon(BitmapFactory.decodeFile(userIcon));
                         return iconPathOrNull(chat.icon);
                     }).thenAccept(chatIcon->
-                            NotificationHelper.showNotification(context,msg,text,chat,user,chatIcon,isSilent));
+                            NotificationHelper.showNotification(context,msg,text,chat,user,chatIcon,spaceTitle,isSilent));
                 });
             }
         } catch (Exception e) {

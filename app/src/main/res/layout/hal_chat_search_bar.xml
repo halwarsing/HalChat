@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Поле-кнопка «Поиск» под шапкой списка чатов: не EditText, нажатие открывает activity_search (режим поиска)-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/chatSearch"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:layout_marginStart="12dp"
+    android:layout_marginEnd="12dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="14dp"
+    android:paddingEnd="14dp"
+    android:background="@drawable/hal_input"
+    android:foreground="@drawable/hal_row"
+    android:clickable="true"
+    android:focusable="true"
+    android:contentDescription="@string/cl_search">
+    <ImageView
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:src="@drawable/ic_search"
+        android:importantForAccessibility="no"
+        android:tint="@color/halMuted"/>
+    <TextView
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="10dp"
+        android:textSize="@dimen/standardText"
+        android:textColor="@color/halMuted"
+        android:maxLines="1"
+        android:text="@string/cl_search"
+        android:importantForAccessibility="no"/>
+</LinearLayout>

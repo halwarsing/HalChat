@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Строка «Кто смотрел»: аватар, ~ник, время просмотра (сегодня ЧЧ:ММ / views_yesterday / дата). Нажатие — профиль-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="56dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp"
+    android:background="@drawable/hal_row"
+    android:clickable="true"
+    android:focusable="true">
+    <com.google.android.material.imageview.ShapeableImageView
+        android:id="@+id/viewIcon"
+        android:layout_width="@dimen/halAvatarHeader"
+        android:layout_height="@dimen/halAvatarHeader"
+        android:scaleType="centerCrop"
+        android:importantForAccessibility="no"
+        android:src="@drawable/testicon"
+        app:shapeAppearanceOverlay="@style/HalAvatarShape.Round"/>
+    <TextView
+        android:id="@+id/viewNickname"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:fontFamily="@font/manrope_extrabold"
+        android:textColor="@color/halText"
+        android:textSize="@dimen/halBodyText"
+        android:maxLines="1"
+        android:ellipsize="end"
+        tools:text="~alina"/>
+    <TextView
+        android:id="@+id/viewTime"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFeatureSettings="tnum"
+        android:textColor="@color/halMuted"
+        android:textSize="@dimen/halCaptionText"
+        tools:text="вчера, 23:10"/>
+</LinearLayout>

@@ -12,6 +12,7 @@ import java.util.Map;
 
 import halwarsing.net.halchatandroid.halsm.HalSMExecutable;
 import halwarsing.net.halchatandroid.halsm.HalSMNative;
+import halwarsing.net.halchatandroid.type.HCChat;
 import halwarsing.net.halchatandroid.type.HCMessage;
 import kotlin.jvm.functions.Function3;
 
@@ -146,6 +147,8 @@ public class HalChatModule {
 
         long userId=(long)nargs.get("userId");
         HalChatPlugins plugins=HalChatPlugins.Main;
+        HCChat chat=plugins.hc.chatGroupChats.getChatInfo(plugins.chatId);
+        if(chat==null||chat.isPrivate())return plugins.hsme.falseVar;
 
         if(userId>0) {
             plugins.hc.hnUsers.getUserByUserId(userId).thenAccept(user->{

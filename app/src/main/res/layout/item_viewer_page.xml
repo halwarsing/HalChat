@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Страница просмотра фото: ZoomableImageView (тот же, что в обрезке аватара). Пока грузится оригинал — превью из пузыря и тонкое кольцо viewerPageLoading-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <halwarsing.net.halchatandroid.views.ZoomableImageView
+        android:id="@+id/viewerPageImage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:contentDescription="@string/iv_photo"/>
+    <ProgressBar
+        android:id="@+id/viewerPageLoading"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_gravity="center"
+        android:indeterminateTint="@color/white"
+        android:visibility="gone"/>
+</FrameLayout>

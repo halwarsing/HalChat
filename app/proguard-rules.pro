@@ -33,6 +33,8 @@
 -keep class halwarsing.net.halchatandroid.halsm.HalSMExecutable { *; }
 -keep class halwarsing.net.halchatandroid.halsm.HalSMExecutable$* { *; }
 -keep class halwarsing.net.halchatandroid.halsm.HalSMException { *; }
+# HalChatCore/halvoice_jni.c вызывает onNativeSend / onNativeReady по имени
+-keep class halwarsing.net.halchatandroid.main.HalVoiceE2EE { *; }
 
 # HalSM modules: HalSMExecutable.addModule() registers their static methods, nested classes and initializeVars() by name
 -keepattributes InnerClasses,EnclosingMethod

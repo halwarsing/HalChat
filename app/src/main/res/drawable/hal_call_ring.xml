@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Кольцо вокруг аватара, пока звонит (анимация animator/hal_call_ring)-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <stroke android:width="2dp" android:color="#8C9B84FF"/>
+</shape>

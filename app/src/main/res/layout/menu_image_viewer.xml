@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Меню «⋮» просмотра фото (ImageViewerActivity): к сообщению, копировать фото, удалить (только своё, красным, последним)-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:minWidth="230dp"
+    android:orientation="vertical"
+    android:padding="6dp"
+    android:background="@drawable/menu_background">
+
+    <LinearLayout
+        android:id="@+id/viewerMenuGoto"
+        style="@style/HalMenuRow">
+        <ImageView
+            style="@style/HalMenuIcon"
+            android:src="@drawable/ic_search"/>
+        <TextView
+            style="@style/HalMenuText"
+            android:text="@string/iv_goto"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/viewerMenuCopy"
+        style="@style/HalMenuRow">
+        <ImageView
+            style="@style/HalMenuIcon"
+            android:src="@drawable/ic_copy"/>
+        <TextView
+            style="@style/HalMenuText"
+            android:text="@string/scan_copy"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/viewerMenuDelete"
+        style="@style/HalMenuRow">
+        <ImageView
+            style="@style/HalMenuIcon"
+            android:src="@drawable/ic_delete_menu"/>
+        <TextView
+            style="@style/HalMenuText"
+            android:textColor="@color/halDanger"
+            android:text="@string/delete_msg"/>
+    </LinearLayout>
+</LinearLayout>

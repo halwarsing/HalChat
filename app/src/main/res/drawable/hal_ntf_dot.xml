@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Точка «новое» у уведомления HalNet-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:angle="315"
+        android:startColor="@color/accent1"
+        android:endColor="@color/accent2"/>
+    <size android:width="8dp" android:height="8dp"/>
+</shape>

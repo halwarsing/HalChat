@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Бегущая линия сканера 2: прозрачный → accent1 → accent2 → прозрачный. Движение сверху вниз 2 с — ObjectAnimator translationY-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="0"
+        android:startColor="@color/transparent"
+        android:centerColor="@color/accent1"
+        android:endColor="@color/accent2"/>
+    <corners android:radius="1dp"/>
+</shape>

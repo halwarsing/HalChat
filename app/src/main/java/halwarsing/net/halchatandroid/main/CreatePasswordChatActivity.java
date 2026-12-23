@@ -96,7 +96,7 @@ public class CreatePasswordChatActivity extends AppCompatActivity {
                             long chatId=res.getLong("chatId");
 
                             hc.chatGroupChats.addChat(chatId,p).thenAccept(n->{
-                                hc.db.execSQL("UPDATE `groupChats` SET `password`=? WHERE `chatUID`=?", new String[]{p, String.valueOf(chatId)});
+                                hc.chatGroupChats.setPasswordChat(chatId,p);
                                 runOnUiThread(()->ChatActivity.openOverChatList(this,chatId));
                             });
                         } else {

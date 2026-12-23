@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Подсказка «Это код для входа на компьютере» над кнопками сканера: стекло 92 %, обводка halWarn 40 %-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#EB16181F"/>
+    <stroke android:width="1dp" android:color="#66FFC266"/>
+    <corners android:radius="@dimen/halRadius"/>
+</shape>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Кольцо вокруг аватара, пока звонит: 1 → 1.7, прозрачность 0.9 → 0, 2.2 с. Второму кольцу setStartDelay(1100)-->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:ordering="together">
+    <objectAnimator
+        android:propertyName="scaleX"
+        android:valueFrom="1"
+        android:valueTo="1.7"
+        android:duration="2200"
+        android:repeatCount="infinite"
+        android:interpolator="@android:interpolator/decelerate_quad"/>
+    <objectAnimator
+        android:propertyName="scaleY"
+        android:valueFrom="1"
+        android:valueTo="1.7"
+        android:duration="2200"
+        android:repeatCount="infinite"
+        android:interpolator="@android:interpolator/decelerate_quad"/>
+    <objectAnimator
+        android:propertyName="alpha"
+        android:valueFrom="0.9"
+        android:valueTo="0"
+        android:duration="2200"
+        android:repeatCount="infinite"
+        android:interpolator="@android:interpolator/decelerate_quad"/>
+</set>

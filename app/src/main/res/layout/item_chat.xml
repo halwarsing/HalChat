@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--Строка чата, как sc-row на вебе. chatAiTag, chatMuteIcon, chatStatus, chatUnreadCount заполняет ChatListAdapter-->
+<!--Строка чата, как sc-row на вебе. chatAiTag, chatMuteIcon, chatStatus, chatUnreadCount, chatSpacesUnread заполняет ChatListAdapter-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -13,14 +13,28 @@
     android:padding="10dp"
     android:background="@drawable/hal_row">
 
-    <com.google.android.material.imageview.ShapeableImageView
-        android:id="@+id/chatIcon"
-        android:layout_width="@dimen/halAvatar"
-        android:layout_height="@dimen/halAvatar"
-        android:scaleType="centerCrop"
-        android:importantForAccessibility="no"
-        android:src="@drawable/ic_add_people"
-        app:shapeAppearanceOverlay="@style/HalAvatarShape"/>
+    <FrameLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content">
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/chatIcon"
+            android:layout_width="@dimen/halAvatar"
+            android:layout_height="@dimen/halAvatar"
+            android:scaleType="centerCrop"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_add_people"
+            app:shapeAppearanceOverlay="@style/HalAvatarShape"/>
+        <!--Собеседник в сети, только личные чаты-->
+        <View
+            android:id="@+id/chatOnlineDot"
+            android:layout_width="15dp"
+            android:layout_height="15dp"
+            android:layout_gravity="bottom|end"
+            android:background="@drawable/hal_online_dot"
+            android:contentDescription="@string/user_status_online"
+            android:visibility="gone"
+            tools:visibility="visible"/>
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="0dp"
@@ -130,6 +144,23 @@
                 android:visibility="gone"
                 tools:text="3"
                 tools:visibility="visible"/>
+            <!--Непрочитанное только в пространствах (space_read), когда chatUnreadCount скрыт. Без звука — hal_counter_outline_mute и halMuted-->
+            <TextView
+                android:id="@+id/chatSpacesUnread"
+                android:layout_width="wrap_content"
+                android:layout_height="22dp"
+                android:layout_marginStart="8dp"
+                android:paddingStart="6dp"
+                android:paddingEnd="8dp"
+                android:gravity="center_vertical"
+                android:background="@drawable/hal_counter_outline"
+                android:drawableStart="@drawable/ic_spaces_small"
+                android:drawablePadding="4dp"
+                android:fontFamily="@font/manrope_extrabold"
+                android:textColor="@color/halText"
+                android:textSize="@dimen/halTimeText"
+                android:visibility="gone"
+                tools:text="22"/>
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

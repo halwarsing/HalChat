@@ -1,57 +1,129 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--Вход (AuthActivity, auth.html 2.1–2.2). Подписи над полями, пароль с «глазом», «Забыли пароль?» (authForgot — Custom Tab recoveryPassword).
+authReset — плашка halWarn, когда пароль сброшен (текст сервера + «Задайте новый»). Ошибка данных — authError под паролем (поле — hal_input_error).
+Сеть — тост. Входа через соцсети нет, ниже только «Войти по QR с компьютера» (authQr). Соглашений при входе нет.
+Низ над клавиатурой (adjustResize): authButton (спиннер auth_wait), authToReg «Нет аккаунта? Создать»-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background"
-    android:fitsSystemWindows="true"
-    tools:context=".main.RegActivity">
-    <include
+    android:orientation="vertical"
+    tools:context=".main.AuthActivity">
+    <androidx.appcompat.widget.Toolbar
         android:id="@+id/toolbar"
-        layout="@layout/back_toolbar_layout"/>
+        style="@style/HalBackToolbar">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <ImageButton
+                android:id="@+id/toolbar_back"
+                style="@style/HalIconButton"
+                android:padding="13dp"
+                android:contentDescription="@string/hal_back"
+                android:src="@drawable/ic_back"/>
+            <TextView
+                style="@style/HalHeaderTitle"
+                android:text="@string/auth_title"/>
+        </LinearLayout>
+    </androidx.appcompat.widget.Toolbar>
 
-
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        android:gravity="center_horizontal">
-
-        <EditText
-            android:id="@+id/editTextEmail"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:ems="12"
-            android:hint="@string/reg_email"
-            android:autofillHints="emailAddress"
-            android:layout_marginTop="10dp"
-            android:inputType="textEmailAddress"/>
-
-        <EditText
-            android:id="@+id/editTextPassword"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:ems="12"
-            android:hint="@string/reg_password"
-            android:layout_marginTop="10dp"
-            android:autofillHints="password"
-            android:inputType="textPassword"/>
-
-        <Button
-            android:id="@+id/authButton"
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/auth_btn"
-            android:layout_marginTop="10dp"
-            />
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="12dp">
+            <TextView
+                android:id="@+id/authReset"
+                style="@style/HalNote.Warn"
+                android:layout_marginTop="6dp"
+                android:drawableStart="@drawable/ic_shield"
+                android:drawableTint="@color/halWarn"
+                android:text="@string/auth_err_reset"
+                android:visibility="gone"/>
 
+            <TextView
+                style="@style/HalFormLabel"
+                android:layout_marginTop="4dp"
+                android:labelFor="@id/editTextEmail"
+                android:text="@string/auth_email"/>
+            <EditText
+                android:id="@+id/editTextEmail"
+                style="@style/HalInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="50dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:hint="@string/auth_email_hint"
+                android:autofillHints="emailAddress"
+                android:inputType="textEmailAddress"/>
 
+            <TextView
+                style="@style/HalFormLabel"
+                android:labelFor="@id/editTextPassword"
+                android:text="@string/auth_password"/>
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/authPasswordLayout"
+                style="@style/HalPasswordLayout">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/editTextPassword"
+                    style="@style/HalPasswordInput"
+                    android:autofillHints="password"/>
+            </com.google.android.material.textfield.TextInputLayout>
+            <TextView
+                android:id="@+id/authError"
+                style="@style/HalFormError"
+                android:text="@string/auth_err_wrong"
+                android:visibility="gone"/>
+            <Button
+                android:id="@+id/authForgot"
+                style="@style/HalLinkButton"
+                android:layout_width="wrap_content"
+                android:layout_gravity="end"
+                android:textColor="@color/halAccentText"
+                android:fontFamily="@font/manrope_extrabold"
+                android:text="@string/auth_forgot"/>
+
+            <include
+                android:id="@+id/authOr"
+                layout="@layout/hal_or_line"/>
+            <Button
+                android:id="@+id/authQr"
+                style="@style/HalLinkButton"
+                android:text="@string/auth_qr"
+                app:icon="@drawable/ic_qr"
+                app:iconGravity="textStart"
+                app:iconTint="@null"/>
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="8dp"
+        android:background="@drawable/hal_footer_bg">
+        <Button
+            android:id="@+id/authButton"
+            style="@style/HalMainButton"
+            android:text="@string/auth_btn"/>
+        <Button
+            android:id="@+id/authToReg"
+            style="@style/HalLinkButton"
+            android:layout_marginTop="2dp"
+            android:text="@string/auth_no_account"/>
     </LinearLayout>
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+</LinearLayout>

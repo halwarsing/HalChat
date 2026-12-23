@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Поле ссылки 52 (одна строка с «…») и «Копировать» справа: личная ссылка, ссылка на чат, короткая ссылка. Тост inv_copied-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="52dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="14dp"
+    android:paddingEnd="2dp"
+    android:background="@drawable/hal_input">
+    <TextView
+        android:id="@+id/linkText"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:fontFamily="@font/manrope_bold"
+        android:textSize="@dimen/halBodyText"
+        android:textColor="@color/halText"
+        android:maxLines="1"
+        android:ellipsize="middle"
+        android:textIsSelectable="true"
+        tools:text="halch.at/~halwarsing"/>
+    <ImageButton
+        android:id="@+id/linkCopy"
+        style="@style/HalIconButton"
+        android:contentDescription="@string/inv_copy"
+        android:src="@drawable/ic_copy"/>
+</LinearLayout>

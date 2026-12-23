@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Чатов нет совсем (фильтр «Все»): «Добро пожаловать!» и 4 карточки, как на вебе (onboarding.html 2.1–2.2).
+emptyFriend — открыть поиск, emptyInvite — sheet_invite_friends, emptyGroup — activity_add_chat, emptyAi — каталог ИИ (там «Создать своего ИИ»).
+emptySupport — «Техподдержка» обычной строкой чата (item_chat), чат создаётся по нажатию (createSystemChat), в обеих темах-->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:paddingBottom="@dimen/halListBottom">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginTop="14dp"
+            android:fontFamily="@font/manrope_extrabold"
+            android:textSize="20sp"
+            android:textColor="@color/halText"
+            android:text="@string/cl_empty_title"
+            android:accessibilityHeading="true"
+            tools:targetApi="p"/>
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginBottom="8dp"
+            android:textSize="@dimen/halSecondaryText"
+            android:textColor="@color/halMuted"
+            android:text="@string/cl_empty_text"/>
+
+        <LinearLayout
+            android:id="@+id/emptyFriend"
+            style="@style/HalWelcomeCard">
+            <ImageView
+                style="@style/HalOptionIcon"
+                android:src="@drawable/ic_search"/>
+            <LinearLayout style="@style/HalOptionText">
+                <TextView
+                    style="@style/HalOptionTitle"
+                    android:text="@string/cl_empty_friend"/>
+                <TextView
+                    style="@style/HalOptionDesc"
+                    android:text="@string/cl_empty_friend_desc"/>
+            </LinearLayout>
+            <TextView style="@style/HalChevron"/>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/emptyInvite"
+            style="@style/HalWelcomeCard">
+            <ImageView
+                style="@style/HalOptionIcon"
+                android:src="@drawable/ic_user_plus"/>
+            <LinearLayout style="@style/HalOptionText">
+                <TextView
+                    style="@style/HalOptionTitle"
+                    android:text="@string/cl_empty_invite"/>
+                <TextView
+                    style="@style/HalOptionDesc"
+                    android:text="@string/cl_empty_invite_desc"/>
+            </LinearLayout>
+            <TextView style="@style/HalChevron"/>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/emptyGroup"
+            style="@style/HalWelcomeCard">
+            <ImageView
+                style="@style/HalOptionIcon"
+                android:src="@drawable/ic_pluschat"/>
+            <LinearLayout style="@style/HalOptionText">
+                <TextView
+                    style="@style/HalOptionTitle"
+                    android:text="@string/cl_empty_group"/>
+                <TextView
+                    style="@style/HalOptionDesc"
+                    android:text="@string/cl_empty_group_desc"/>
+            </LinearLayout>
+            <TextView style="@style/HalChevron"/>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/emptyAi"
+            style="@style/HalWelcomeCard">
+            <ImageView
+                style="@style/HalOptionIcon"
+                android:src="@drawable/ic_robot"/>
+            <LinearLayout style="@style/HalOptionText">
+                <TextView
+                    style="@style/HalOptionTitle"
+                    android:text="@string/cl_empty_ai"/>
+                <TextView
+                    style="@style/HalOptionDesc"
+                    android:text="@string/cl_empty_ai_desc"/>
+            </LinearLayout>
+            <TextView style="@style/HalChevron"/>
+        </LinearLayout>
+
+        <include
+            android:id="@+id/emptySupport"
+            layout="@layout/item_chat"/>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

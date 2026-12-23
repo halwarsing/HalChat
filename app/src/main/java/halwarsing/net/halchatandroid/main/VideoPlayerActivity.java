@@ -1,10 +1,14 @@
 package halwarsing.net.halchatandroid.main;
 
+import android.content.pm.ActivityInfo;
+import android.graphics.Color;
 import android.media.MediaPlayer;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.ImageButton;
 import android.widget.SeekBar;
@@ -12,8 +16,13 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
 
+import androidx.activity.EdgeToEdge;
+import androidx.activity.SystemBarStyle;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import java.util.Locale;
 
@@ -23,6 +32,10 @@ import halwarsing.net.halchatandroid.R;
 public class VideoPlayerActivity extends AppCompatActivity {
     private static final String TAG="HCAVIDEO";
     public static final String EXTRA_PATH="path";
+    //ID файла HalDrive для «Скачать» и имя для шапки
+    public static final String EXTRA_ID="id";
+    public static final String EXTRA_NAME="name";
+    private static final int SKIP_MS=10_000;
     private static final String KEY_POSITION="position";
     private static final String KEY_PLAYING="playing";
     private static final long UPDATE_MS=250;
@@ -31,8 +44,10 @@ public class VideoPlayerActivity extends AppCompatActivity {
     private VideoView videoView;
     private SeekBar seekBar;
     private TextView timeText,durationText;
-    private ImageButton playPauseBtn;
-    private View controls,closeBtn;
+    private ImageButton playPauseBtn,bigBtn;
+    private View root,controls;
+    private boolean isFull=false;
+    private final FileSaver saver=new FileSaver(this);
     private final Handler handler=new Handler(Looper.getMainLooper());
     private int position=0;
     private boolean isPlaying=true;
@@ -62,6 +77,8 @@ public class VideoPlayerActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this,SystemBarStyle.dark(Color.TRANSPARENT),SystemBarStyle.dark(Color.TRANSPARENT));
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR);
         setContentView(R.layout.activity_video_player);
         if(savedInstanceState!=null) {
             position=savedInstanceState.getInt(KEY_POSITION,0);
@@ -77,7 +94,16 @@ public class VideoPlayerActivity extends AppCompatActivity {
         durationText=findViewById(R.id.videoDuration);
         playPauseBtn=findViewById(R.id.videoPlayPause);
         controls=findViewById(R.id.videoControls);
-        closeBtn=findViewById(R.id.videoClose);
+        bigBtn=findViewById(R.id.videoBig);
+        root=findViewById(R.id.videoRoot);
+        View closeBtn=findViewById(R.id.videoClose);
+        ImageViewerActivity.padBars(root,(View)closeBtn.getParent(),(View)seekBar.getParent());
+
+        ((TextView)findViewById(R.id.videoTitle)).setText(getIntent().getStringExtra(EXTRA_NAME));
+        String id=getIntent().getStringExtra(EXTRA_ID);
+        View downloadBtn=findViewById(R.id.videoDownload);
+        downloadBtn.setVisibility(id==null?View.GONE:View.VISIBLE);
+        downloadBtn.setOnClickListener((View v)->saver.save(id));
 
         // После сворачивания VideoView готовит видео заново: продолжаем с сохранённой позиции
         videoView.setOnPreparedListener(mp->{
@@ -110,17 +136,11 @@ public class VideoPlayerActivity extends AppCompatActivity {
         });
         videoView.setVideoPath(path);
 
-        playPauseBtn.setOnClickListener((View v)->{
-            if(videoView.isPlaying()) {
-                videoView.pause();
-                isPlaying=false;
-            } else {
-                videoView.start();
-                isPlaying=true;
-            }
-            updatePlayPause();
-            scheduleHideControls();
-        });
+        playPauseBtn.setOnClickListener((View v)->togglePlay());
+        bigBtn.setOnClickListener((View v)->togglePlay());
+        findViewById(R.id.videoBack10).setOnClickListener((View v)->skip(-SKIP_MS));
+        findViewById(R.id.videoFwd10).setOnClickListener((View v)->skip(SKIP_MS));
+        findViewById(R.id.videoFull).setOnClickListener((View v)->toggleFull());
 
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
@@ -143,9 +163,51 @@ public class VideoPlayerActivity extends AppCompatActivity {
             }
         });
 
-        findViewById(R.id.videoRoot).setOnClickListener((View v)->toggleControls());
-        videoView.setOnClickListener((View v)->toggleControls());
+        //Касание - панели, двойное слева и справа - назад и вперёд
+        GestureDetector taps=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onSingleTapConfirmed(@NonNull MotionEvent e) {
+                return root.performClick();
+            }
+
+            @Override
+            public boolean onDoubleTap(@NonNull MotionEvent e) {
+                skip(e.getX()<root.getWidth()/2f?-SKIP_MS:SKIP_MS);
+                return true;
+            }
+        });
+        root.setOnClickListener((View v)->toggleControls());
+        root.setOnTouchListener((v,e)->{
+            taps.onTouchEvent(e);
+            return true;
+        });
         closeBtn.setOnClickListener((View v)->finish());
+    }
+
+    private void togglePlay() {
+        isPlaying=!videoView.isPlaying();
+        if(isPlaying)videoView.start(); else videoView.pause();
+        updatePlayPause();
+        scheduleHideControls();
+    }
+
+    private void skip(int ms) {
+        int duration=videoView.getDuration();
+        if(duration<=0)return;
+        //От полосы, а не от плеера: при нескольких нажатиях подряд он ещё на старом месте
+        seekToExact(Math.max(0,Math.min(seekBar.getProgress()+ms,duration)));
+        scheduleHideControls();
+    }
+
+    //Без системных панелей, широкое видео ещё и поворачивается
+    private void toggleFull() {
+        isFull=!isFull;
+        WindowInsetsControllerCompat bars=WindowCompat.getInsetsController(getWindow(),root);
+        bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        if(isFull)bars.hide(WindowInsetsCompat.Type.systemBars()); else bars.show(WindowInsetsCompat.Type.systemBars());
+        boolean isWide=videoView.getWidth()>videoView.getHeight();
+        setRequestedOrientation(isFull&&isWide?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_SENSOR);
+        scheduleHideControls();
     }
 
     @Override
@@ -197,7 +259,9 @@ public class VideoPlayerActivity extends AppCompatActivity {
     }
 
     private void updatePlayPause() {
-        playPauseBtn.setImageResource(isPlaying?R.drawable.ic_file_pause:R.drawable.ic_file_play);
+        int icon=isPlaying?R.drawable.ic_file_pause:R.drawable.ic_file_play;
+        playPauseBtn.setImageResource(icon);
+        bigBtn.setImageResource(icon);
     }
 
     private void toggleControls() {
@@ -206,9 +270,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
     }
 
     private void setControlsVisible(boolean visible) {
-        int visibility=visible?View.VISIBLE:View.GONE;
-        controls.setVisibility(visibility);
-        closeBtn.setVisibility(visibility);
+        controls.setVisibility(visible?View.VISIBLE:View.GONE);
     }
 
     private void scheduleHideControls() {

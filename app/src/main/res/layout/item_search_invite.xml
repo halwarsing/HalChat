@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--«Не нашли друга? Отправьте ему ссылку-приглашение»: вся строка — кнопка (sheet_invite_friends). Вторая часть — halAccentText 800 (код собирает Spannable из cl_search_invite + cl_search_invite_link)-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/searchInvite"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="48dp"
+    android:gravity="center_vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:background="@drawable/hal_row"
+    android:textSize="@dimen/halCaptionText"
+    android:textColor="@color/halMuted"
+    android:text="@string/cl_search_invite"/>

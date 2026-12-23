@@ -49,10 +49,10 @@ public class MessageHistoryTest {
 
     private static HCMessage message(long msgId,int type) {
         return new HCMessage(
-                -1,msgId,1,2,3,-1,-1,"",
+                -1,msgId,1,2,3,-1,-1,0,"",
                 null,"-1",null,"-1",new byte[0],
                 false,true,true,type,false,false,
-                null,0,0,false,1
+                null,0,0,false,1,0
         );
     }
 }

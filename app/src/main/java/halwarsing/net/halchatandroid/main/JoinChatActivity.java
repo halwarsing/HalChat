@@ -12,6 +12,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.graphics.Insets;
@@ -53,6 +54,8 @@ public class JoinChatActivity extends AppCompatActivity {
 
         TextView titleMenu=findViewById(R.id.toolbar_title);
         titleMenu.setText(getIntent().getStringExtra("name"));
+        findViewById(R.id.toolbar_scan).setVisibility(View.GONE);
+        findViewById(R.id.toolbar_notification).setVisibility(View.GONE);
 
         chatUid=getIntent().getLongExtra("uid",-1);
         if (chatUid==-1) {
@@ -85,7 +88,7 @@ public class JoinChatActivity extends AppCompatActivity {
         } else {
             descChat.setText(chat.description);
         }
-        hc.hd.getFileById(chat.icon).thenAccept(file->runOnUiThread(()->{
+        hc.hd.getFileForView(chat.icon).thenAccept(file->runOnUiThread(()->{
             if(isFinishing()||isDestroyed())return;
             Glide.with(this)
                     .load(file)
@@ -95,32 +98,60 @@ public class JoinChatActivity extends AppCompatActivity {
         }));
 
         //Events
+        HalLogin.onText(inputPass,()->showError(0));
         enterButton.setOnClickListener(v->{
             String password=inputPass.getText().toString();
-            //FUC проверка на длину и др. параметров пароля
-            if (!password.isEmpty()) {
-                //Проверка подходит ли пароль, если правильный, то входит в чат
-                TaskExecutorManager.getInstance().submitChatSync("enterChat:"+chatUid,()->{
-                    String origPassword=hc.hh.Str2Hash(password,100,10,100000);
-                    hc.chatGroupChats.enterChatWithoutThread(chatUid, origPassword,hc.hh.Str2Hash(origPassword,100,10,100000)).thenAccept(a->{
-                        if (a) {
-                            runOnUiThread(()->{
-                                Toast.makeText(this, "Пароль подошёл", Toast.LENGTH_SHORT).show();
-                                ChatActivity.openOverChatList(this,chatUid);
-                            });
-                        } else {
-                            runOnUiThread(()->Toast.makeText(this, "Неправильный пароль", Toast.LENGTH_SHORT).show());
-                        }
-                    });
-                    return null;
-                });
-            }
-        });
-
-        exitChatButton.setOnClickListener((View v) ->{
-            hc.chatGroupChats.exitChat(chatUid).thenAccept(d->{
-                if(d)runOnUiThread(()->startActivity(MainActivity.getChatListIntent(JoinChatActivity.this)));
+            if(password.isEmpty())return;
+            enterButton.setEnabled(false);
+            //Проверка подходит ли пароль, если правильный, то входит в чат
+            TaskExecutorManager.getInstance().submitChatSync("enterChat:"+chatUid,()->{
+                String origPassword=hc.hh.Str2Hash(password,100,10,100000);
+                hc.chatGroupChats.enterChatWithoutThread(chatUid, origPassword,hc.hh.Str2Hash(origPassword,100,10,100000)).whenComplete((isOk,error)->runOnUiThread(()->{
+                    if(!HalChatFunctionsLib.isAliveContext(this))return;
+                    enterButton.setEnabled(true);
+                    if(error!=null) {
+                        Log.e(TAG,"enterChat",error);
+                        showError(R.string.views_error_hint);
+                    } else if(isOk) {
+                        ChatActivity.openOverChatList(this,chatUid);
+                    } else {
+                        showError(R.string.join_psw_wrong);
+                    }
+                }));
+                return null;
             });
         });
+
+        exitChatButton.setOnClickListener((View v)->new AlertDialog.Builder(this)
+                .setTitle(R.string.jc_exit_q)
+                .setMessage(R.string.jc_exit_text)
+                .setPositiveButton(R.string.exit_chat_menu,(d,w)->exitChat())
+                .setNegativeButton(R.string.hdw_no,null)
+                .show());
+    }
+
+    /**
+     * Ошибка под полем пароля
+     *
+     * @param text Строка, 0 - убрать ошибку
+     * @return void
+     */
+    private void showError(int text) {
+        TextView error=findViewById(R.id.joinChatError);
+        findViewById(R.id.editTextPassword).setBackgroundResource(text==0?R.drawable.hal_input:R.drawable.hal_input_error);
+        error.setVisibility(text==0?View.GONE:View.VISIBLE);
+        if(text!=0)error.setText(text);
+    }
+
+    private void exitChat() {
+        hc.chatGroupChats.exitChat(chatUid).whenComplete((isOk,error)->runOnUiThread(()->{
+            if(!HalChatFunctionsLib.isAliveContext(this))return;
+            if(error==null&&isOk) {
+                startActivity(MainActivity.getChatListIntent(this));
+                finish();
+            } else {
+                Toast.makeText(this,"Не получилось выйти из чата",Toast.LENGTH_SHORT).show();
+            }
+        }));
     }
 }

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Кнопка шкалы опроса (радиус 9): выбранная — градиент, иначе halInput с обводкой halStroke2-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/halStroke2">
+    <item>
+        <selector>
+            <item android:state_selected="true">
+                <shape>
+                    <gradient
+                        android:angle="315"
+                        android:startColor="@color/accent1"
+                        android:endColor="@color/accent2"/>
+                    <corners android:radius="9dp"/>
+                </shape>
+            </item>
+            <item>
+                <shape>
+                    <solid android:color="@color/halInput"/>
+                    <stroke android:width="1dp" android:color="@color/halStroke2"/>
+                    <corners android:radius="9dp"/>
+                </shape>
+            </item>
+        </selector>
+    </item>
+</ripple>

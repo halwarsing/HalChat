@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Найденное сообщение (только локальная БД): иконка чата 40, «Чат · дата», текст 2 строки с «~ник:» и подсветкой halSpaceMark.
+Нажатие — чат с прокруткой к сообщению и подсветкой halSelected 1,5 с-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="6dp"
+    android:layout_marginEnd="6dp"
+    android:orientation="horizontal"
+    android:padding="10dp"
+    android:background="@drawable/hal_row">
+    <com.google.android.material.imageview.ShapeableImageView
+        android:id="@+id/searchMsgIcon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:scaleType="centerCrop"
+        android:importantForAccessibility="no"
+        app:shapeAppearanceOverlay="@style/HalAvatarShape.Header"
+        tools:src="@drawable/ic_add_people"/>
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/searchMsgChat"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/manrope_extrabold"
+                android:textSize="@dimen/halSecondaryText"
+                android:textColor="@color/halText"
+                android:maxLines="1"
+                android:ellipsize="end"
+                tools:text="Разработка Hal"/>
+            <TextView
+                android:id="@+id/searchMsgDate"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textSize="@dimen/halSmallText"
+                android:textColor="@color/halMuted"
+                tools:text="вчера"/>
+        </LinearLayout>
+        <TextView
+            android:id="@+id/searchMsgText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:textSize="@dimen/halSecondaryText"
+            android:textColor="@color/halText2"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:lineSpacingMultiplier="1.1"
+            tools:text="~kostya: скинь alias для сборки"/>
+    </LinearLayout>
+</LinearLayout>

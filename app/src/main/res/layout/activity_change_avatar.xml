@@ -1,52 +1,133 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--Обрезка аватара и иконки чата (ChangeAvatarActivity, old-screens.html 9.1–9.2). Шапка: avTitle — av_title_me «Аватар» или av_title_chat «Иконка чата».
+Область avCrop (радиус 20, тёмная), внутри рамка iconDiv 240 с обводкой 2 белой: свой аватар — круг (cornerRadius 120, как в разметке),
+иконка чата — скруглённый квадрат (код ставит radius 66dp). Фото icon двигается пальцем, масштаб — щипком и sliderZoomAvatar.
+Большое фото уменьшается при загрузке (inSampleSize). Низ: buttonSaveAvatar (спиннер av_saving, ошибка — тост), buttonSelectImage «Выбрать другое фото»-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    tools:context=".main.ChangeAvatarActivity"
     android:orientation="vertical"
-    android:gravity="center_horizontal">
-    <include layout="@layout/back_toolbar_layout"/>
-    <androidx.cardview.widget.CardView
-        android:id="@+id/iconDiv"
-        android:layout_width="300dp"
-        android:layout_height="300dp"
-        android:layout_marginTop="10dp"
-        app:cardCornerRadius="300dp"
-        android:focusable="true"
-        android:clickable="true">
-        <halwarsing.net.halchatandroid.views.ZoomableImageView
-            android:id='@+id/icon'
+    tools:context=".main.ChangeAvatarActivity">
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/toolbar"
+        style="@style/HalBackToolbar">
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:scaleType="centerCrop"
-            android:src="@drawable/testicon" />
-    </androidx.cardview.widget.CardView>
-    <Button
-        android:layout_width="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <ImageButton
+                android:id="@+id/toolbar_back"
+                style="@style/HalIconButton"
+                android:padding="13dp"
+                android:contentDescription="@string/hal_back"
+                android:src="@drawable/ic_back"/>
+            <TextView
+                android:id="@+id/avTitle"
+                style="@style/HalHeaderTitle"
+                android:text="@string/av_title_me"/>
+        </LinearLayout>
+    </androidx.appcompat.widget.Toolbar>
+
+    <FrameLayout
+        android:id="@+id/avCrop"
+        android:layout_width="match_parent"
+        android:layout_height="330dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/hal_crop_area">
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/iconDiv"
+            android:layout_width="240dp"
+            android:layout_height="240dp"
+            android:layout_gravity="center"
+            android:clickable="true"
+            android:focusable="true"
+            app:cardCornerRadius="120dp"
+            app:cardElevation="0dp"
+            app:cardBackgroundColor="@color/black"
+            app:strokeColor="@color/white"
+            app:strokeWidth="2dp">
+            <halwarsing.net.halchatandroid.views.ZoomableImageView
+                android:id="@+id/icon"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="centerCrop"
+                android:contentDescription="@string/av_preview"/>
+        </com.google.android.material.card.MaterialCardView>
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textSize="@dimen/standardText"
-        android:text="@string/settings_select"
-        android:id="@+id/buttonSelectImage"
-        android:layout_marginTop="10dp"/>
-    <Button
-        android:layout_width="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="12dp">
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:src="@drawable/ic_image"
+            android:importantForAccessibility="no"
+            app:tint="@color/halMuted"/>
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sliderZoomAvatar"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
+            android:valueFrom="1"
+            android:valueTo="5"
+            android:stepSize="0.1"
+            android:value="1"
+            android:contentDescription="@string/av_zoom"
+            app:trackColorActive="@color/accent2"
+            app:trackColorInactive="@color/halStroke2"
+            app:thumbColor="@color/halText"
+            app:labelBehavior="gone"/>
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/ic_image"
+            android:importantForAccessibility="no"
+            app:tint="@color/halMuted"/>
+    </LinearLayout>
+    <TextView
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textSize="@dimen/standardText"
-        android:text="@string/settings_save"
-        android:id="@+id/buttonSaveAvatar"
-        android:layout_marginTop="10dp"/>
-    <com.google.android.material.slider.Slider
-        android:layout_width="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:textSize="@dimen/halSmallText"
+        android:textColor="@color/halMuted"
+        android:text="@string/av_hint"/>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"/>
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:layout_marginStart="30dp"
-        android:layout_marginEnd="30dp"
-        android:valueFrom="1"
-        android:valueTo="5"
-        android:stepSize="0.1"
-        android:value="1"
-        android:id="@+id/sliderZoomAvatar"/>
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="8dp"
+        android:background="@drawable/hal_footer_bg">
+        <Button
+            android:id="@+id/buttonSaveAvatar"
+            style="@style/HalMainButton"
+            android:text="@string/settings_save"/>
+        <Button
+            android:id="@+id/buttonSelectImage"
+            style="@style/HalLinkButton"
+            android:layout_marginTop="2dp"
+            android:text="@string/av_pick_other"/>
+    </LinearLayout>
 </LinearLayout>

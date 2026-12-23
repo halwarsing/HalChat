@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Режим поиска (SearchActivity, chat-list.html 2.1–2.4): «назад» + поле, клавиатура сразу открыта.
+Пустой запрос — searchHint. Результаты — searchList с разделами: item_search_label, item_search_row (свои чаты, люди, открытые группы),
+item_search_message, item_search_loading, item_search_invite («Не нашли друга?» в конце). Ничего — searchNothing (hal_state, кнопка «Пригласить друга»).
+Ник с «~», «@» или без, ссылку halch.at/~ник тоже понимаем как ник-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/searchRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/halHeader"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="4dp"
+        android:paddingEnd="12dp">
+        <ImageButton
+            android:id="@+id/searchBack"
+            style="@style/HalIconButton"
+            android:contentDescription="@string/hal_back"
+            android:src="@drawable/ic_back"/>
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1">
+            <EditText
+                android:id="@+id/searchInput"
+                style="@style/HalInput"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingStart="14dp"
+                android:paddingEnd="48dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="0dp"
+                android:hint="@string/cl_search_hint"
+                android:inputType="text"
+                android:imeOptions="actionSearch"
+                android:maxLines="1"
+                android:importantForAutofill="no"/>
+            <ImageButton
+                android:id="@+id/searchClear"
+                style="@style/HalIconButton"
+                android:layout_gravity="end|center_vertical"
+                android:contentDescription="@string/cl_search_clear"
+                android:src="@drawable/ic_close"
+                android:visibility="gone"
+                app:tint="@color/halMuted"/>
+        </FrameLayout>
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/searchList"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingBottom="16dp"
+            android:clipToPadding="false"
+            android:visibility="gone"/>
+
+        <!--Пустой запрос: подсказка и ссылка-приглашение (searchHintInvite → sheet_invite_friends)-->
+        <LinearLayout
+            android:id="@+id/searchHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="16dp">
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="@dimen/halCaptionText"
+                android:textColor="@color/halMuted"
+                android:lineSpacingMultiplier="1.15"
+                android:text="@string/cl_search_empty_hint"/>
+            <include
+                android:id="@+id/searchHintInvite"
+                layout="@layout/item_search_invite"/>
+        </LinearLayout>
+
+        <include
+            android:id="@+id/searchNothing"
+            layout="@layout/hal_state"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="50dp"
+            android:visibility="gone"/>
+    </FrameLayout>
+</LinearLayout>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--Шапка чата 60: назад, аватар 40, имя и статус, поиск, меню. Стекло, как .menuChat на вебе-->
+<!--Шапка чата 60: назад, аватар 40, имя и статус, поиск, звонок (личный чат), пространства (группы и каналы), меню. Стекло, как .menuChat на вебе.-->
 <androidx.appcompat.widget.Toolbar xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -81,6 +81,47 @@
             style="@style/HalIconButton"
             android:contentDescription="@string/message_search"
             android:src="@drawable/ic_search"/>
+
+        <!--Звонок: только в личном чате и не во время своего звонка (показывает код)-->
+        <ImageButton
+            android:id="@+id/toolbar_call"
+            style="@style/HalIconButton"
+            android:contentDescription="@string/call_user"
+            android:src="@drawable/ic_call"
+            android:visibility="gone"/>
+
+        <!--Пространства: только группы и каналы. Счётчик — сумма getTree.unread без space 0, у чата без звука фон hal_counter_mute-->
+        <FrameLayout
+            android:id="@+id/toolbar_spaces_box"
+            android:layout_width="@dimen/halTouch"
+            android:layout_height="@dimen/halTouch"
+            android:visibility="gone"
+            tools:visibility="visible">
+            <ImageButton
+                android:id="@+id/toolbar_spaces"
+                style="@style/HalIconButton"
+                android:contentDescription="@string/spaces_open"
+                android:src="@drawable/ic_spaces"/>
+            <TextView
+                android:id="@+id/toolbar_spaces_count"
+                android:layout_width="wrap_content"
+                android:layout_height="18dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="4dp"
+                android:layout_marginEnd="2dp"
+                android:minWidth="18dp"
+                android:paddingStart="5dp"
+                android:paddingEnd="5dp"
+                android:gravity="center"
+                android:background="@drawable/hal_counter"
+                android:fontFamily="@font/manrope_extrabold"
+                android:textColor="@color/white"
+                android:textSize="@dimen/halTimeText"
+                android:importantForAccessibility="no"
+                android:visibility="gone"
+                tools:text="22"
+                tools:visibility="visible"/>
+        </FrameLayout>
 
         <ImageButton
             android:id="@+id/toolbar_menu"

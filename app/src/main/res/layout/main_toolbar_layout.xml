@@ -26,10 +26,40 @@
             android:layout_weight="1"
             android:text="@string/service_name"/>
 
+        <!--Сканер QR (activity_scanner): вход на ПК, приглашения, визитки. На экранах, где сканер не нужен, код ставит gone-->
         <ImageButton
-            android:id="@+id/toolbar_notification"
+            android:id="@+id/toolbar_scan"
             style="@style/HalIconButton"
-            android:contentDescription="@string/notification_ic_desc"
-            android:src="@drawable/ic_notification"/>
+            android:contentDescription="@string/scan_desc"
+            android:src="@drawable/ic_scan"/>
+
+        <!--Уведомления HalNet: открывает sheet_hn_notifications. toolbar_notification_count — непрочитанные (count), больше 9 — «9+», 0 — gone.
+        contentDescription кнопки код меняет на hn_ntf_desc с числом-->
+        <FrameLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content">
+            <ImageButton
+                android:id="@+id/toolbar_notification"
+                style="@style/HalIconButton"
+                android:contentDescription="@string/hn_ntf_title"
+                android:src="@drawable/ic_notification"/>
+            <TextView
+                android:id="@+id/toolbar_notification_count"
+                android:layout_width="wrap_content"
+                android:layout_height="18dp"
+                android:minWidth="18dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="6dp"
+                android:layout_marginEnd="4dp"
+                android:paddingStart="5dp"
+                android:paddingEnd="5dp"
+                android:gravity="center"
+                android:background="@drawable/hal_counter_bell"
+                android:fontFamily="@font/manrope_extrabold"
+                android:textSize="11sp"
+                android:textColor="@color/white"
+                android:importantForAccessibility="no"
+                android:visibility="gone"/>
+        </FrameLayout>
     </LinearLayout>
 </androidx.appcompat.widget.Toolbar>

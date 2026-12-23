@@ -152,6 +152,9 @@ public class MeetEditorActivity extends AppCompatActivity {
         ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,names);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         sourceSpinner.setAdapter(adapter);
+        //Из настроек чата - сразу этот чат
+        int at=sourceIds.indexOf(getIntent().getLongExtra("chatId",-1));
+        if(at>0)sourceSpinner.setSelection(at);
     }
 
     private void updateDescCount() {

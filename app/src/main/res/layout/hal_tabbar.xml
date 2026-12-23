@@ -11,11 +11,15 @@
     android:paddingEnd="6dp"
     android:paddingTop="6dp"
     android:paddingBottom="4dp"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:background="@drawable/hal_tabbar_bg">
 
+    <!--clipChildren=false: счётчик выступает за иконку, иначе его обрезает-->
     <LinearLayout
         android:id="@+id/tabChats"
         style="@style/HalTab"
+        android:clipChildren="false"
         android:contentDescription="@string/hal_tab_chats">
         <FrameLayout
             android:layout_width="wrap_content"

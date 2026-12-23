@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Просто текст из QR (Wi-Fi, номер, заметка — без автодействий): до 6 строк, дальше прокрутка внутри поля. «Копировать», «Сканировать снова»-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/halEdgeWide"
+    android:paddingEnd="@dimen/halEdgeWide"
+    android:paddingTop="8dp"
+    android:paddingBottom="12dp">
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/hal_sheet_grip"/>
+    <TextView
+        style="@style/HalTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:text="@string/scan_text_title"/>
+    <TextView
+        android:id="@+id/scanText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:padding="12dp"
+        android:background="@drawable/hal_input"
+        android:maxLines="6"
+        android:scrollbars="vertical"
+        android:textSize="@dimen/halBodyText"
+        android:textColor="@color/halText"
+        android:lineSpacingMultiplier="1.15"
+        android:textIsSelectable="true"
+        tools:text="Wi-Fi: HalOffice_5G · пароль на стойке у входа"/>
+    <Button
+        android:id="@+id/scanTextCopy"
+        style="@style/HalMainButton"
+        android:layout_marginTop="14dp"
+        android:text="@string/scan_copy"
+        app:icon="@drawable/ic_copy"
+        app:iconGravity="textStart"
+        app:iconTint="@color/white"/>
+    <Button
+        android:id="@+id/scanTextAgain"
+        style="@style/HalLinkButton"
+        android:text="@string/scan_again"/>
+</LinearLayout>

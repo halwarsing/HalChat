@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Первый запуск без кэша: строки-скелеты 72 (иконка 52 — скруглённый квадрат, две полоски). Код дублирует hal_chats_skeleton_row до 6-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingTop="4dp"
+    android:importantForAccessibility="noHideDescendants">
+    <include layout="@layout/hal_chats_skeleton_row"/>
+    <include layout="@layout/hal_chats_skeleton_row"/>
+    <include layout="@layout/hal_chats_skeleton_row"/>
+    <include layout="@layout/hal_chats_skeleton_row"/>
+    <include layout="@layout/hal_chats_skeleton_row"/>
+    <include layout="@layout/hal_chats_skeleton_row"/>
+</LinearLayout>

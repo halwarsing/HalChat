@@ -68,6 +68,62 @@
     <color name="halNick6">#7FE3D0</color>
     <color name="halNick7">#E8C26A</color>
 
+    <!--Звонки HalVoice. Экран звонка всегда тёмный (setLocalNightMode), поэтому в values-notnight этих цветов нет-->
+    <color name="halCallGlowBlue">#4D6A5CFF</color>
+    <color name="halCallGlowPink">#24FF2FB9</color>
+    <color name="halCallBtn">#1AFFFFFF</color>
+    <color name="halCallOnIcon">#151722</color>
+    <color name="halCallCode">#0FFFFFFF</color>
+    <color name="halCallGlass">#8C0E0F14</color>
+    <color name="halCallShadeTop">#8C000000</color>
+    <color name="halCallShadeBottom">#B3000000</color>
+    <color name="halDangerBg">#1FFF4D6D</color>
+    <color name="halDangerStroke">#57FF4D6D</color>
+    <color name="halDangerText">#FF8FA3</color>
+
+    <!--Пространства. halSpaceMark — подсветка совпадения в поиске, одна на обе темы-->
+    <color name="halSpaceMark">#479B84FF</color>
+    <!--Групповой голосовой: экран всегда тёмный, в values-notnight этих цветов нет-->
+    <color name="halSpeaking">#9B84FF</color>
+    <color name="halSpeakingGlow">#2E6A5CFF</color>
+    <color name="halE2eeBg">#1A3DDC97</color>
+    <color name="halE2eeStroke">#473DDC97</color>
+    <color name="halSoloBg">#296A5CFF</color>
+    <color name="halSoloStroke">#6B9B84FF</color>
+    <color name="halSoloText">#B9ADFF</color>
+    <color name="halVoiceBadge">#73000000</color>
+
+    <!--Просмотры и непрочитанное. Линии полоски — accent2 60 %, гаснут к краям, одни на обе темы-->
+    <color name="halUnreadText">#B9ADFF</color>
+    <color name="halUnreadLine">#996A5CFF</color>
+    <color name="halUnreadLineFade">#006A5CFF</color>
+    <!--Строки-скелеты при загрузке: 7 % текста-->
+    <color name="halSkeleton">#12E8EAF2</color>
+    <!--Уведомления HalNet: фон нового (не прочитанного до открытия), accent1→accent2 на 12 %-->
+    <color name="halNtfNew1">#1FFE007E</color>
+    <color name="halNtfNew2">#1F3A01FF</color>
+    <!--Обучение: затемнение 74 % с вырезом и обводка выреза-->
+    <color name="halTourScrim">#BD06070A</color>
+    <color name="halTourLine">#9B84FF</color>
+    <!--Сканер (всегда тёмный): затемнение вне рамки 45 %. Плеер и просмотр фото: затемнение шапки и низа-->
+    <color name="halScanMask">#73000000</color>
+    <color name="halViewerBar">#A6000000</color>
+    <!--Метка «сейчас» / «для телефона»: halOnline 8 % и обводка 45 %-->
+    <color name="halOnlineBg">#143DDC97</color>
+    <color name="halOnlineStroke">#733DDC97</color>
+    <!--Текст меток «админ» и кнопки «Создать промпт» на halSelected-->
+    <color name="halAccentText">#B9ADFF</color>
+    <!--Новогоднее оформление (NewYearView): лампочки, центр свечения, провод, погасшая лампочка, снег-->
+    <color name="halNyPink">#FF4FA6</color>
+    <color name="halNyBlue">#6DB0FF</color>
+    <color name="halNyViolet">#9388FF</color>
+    <color name="halNyGlowPink">#B3FF2F95</color>
+    <color name="halNyGlowBlue">#B34A90E2</color>
+    <color name="halNyGlowViolet">#B36A5CFF</color>
+    <color name="halNyWire">#596080</color>
+    <color name="halNyOff">#353A50</color>
+    <color name="halNySnow">#99FFFFFF</color>
+
     <!--Старые имена: ссылаются на HalDesign, чтобы все экраны меняли тему вместе-->
     <color name="background">@color/halBg</color>
     <color name="backgroundToolbar">@color/halPanel</color>

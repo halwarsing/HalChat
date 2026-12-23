@@ -89,5 +89,15 @@ public class UserActivity extends AppCompatActivity {
             intent.putExtra("toId",userId);
             startActivity(intent);
         });
+
+        //Звонок идёт без личного чата; в своём профиле кнопки нет
+        TextView chatUserId=findViewById(R.id.chatUserId);
+        chatUserId.setText(getString(R.string.call_user_id,userId));
+        chatUserId.setVisibility(View.VISIBLE);
+        if(userId!=hc.idUser) {
+            Button callUser=findViewById(R.id.buttonCallUser);
+            callUser.setVisibility(View.VISIBLE);
+            callUser.setOnClickListener((View v)->CallActivity.startCall(this,userId,user==null?null:user.nickname));
+        }
     }
 }

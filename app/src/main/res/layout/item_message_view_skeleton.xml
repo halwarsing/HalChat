@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Строка-скелет «Кто смотрел», пока идёт getMessageViews. Размеры как у item_message_view, чтобы панель не прыгала-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="56dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:importantForAccessibility="no">
+    <View
+        android:layout_width="@dimen/halAvatarHeader"
+        android:layout_height="@dimen/halAvatarHeader"
+        android:background="@drawable/hal_skeleton_round"/>
+    <View
+        android:layout_width="120dp"
+        android:layout_height="14dp"
+        android:layout_marginStart="12dp"
+        android:background="@drawable/hal_skeleton"/>
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"/>
+    <View
+        android:layout_width="44dp"
+        android:layout_height="12dp"
+        android:background="@drawable/hal_skeleton"/>
+</LinearLayout>

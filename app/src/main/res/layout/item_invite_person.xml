@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Человек в «Пригласить в чат» 56: аватар 40 круг, ник, справа квадратная отметка (invitePersonCheck, выбран — setChecked) или статус
+«В чате» / «Приглашён» (invitePersonStatus visible, отметка gone, строка alpha 0.55 и не нажимается)-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="56dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp"
+    android:background="@drawable/hal_row">
+    <com.google.android.material.imageview.ShapeableImageView
+        android:id="@+id/invitePersonIcon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:scaleType="centerCrop"
+        android:importantForAccessibility="no"
+        app:shapeAppearanceOverlay="@style/HalAvatarShape.Round"
+        tools:src="@drawable/ic_add_people"/>
+    <TextView
+        android:id="@+id/invitePersonName"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:fontFamily="@font/manrope_extrabold"
+        android:textSize="@dimen/halBodyText"
+        android:textColor="@color/halText"
+        android:maxLines="1"
+        android:ellipsize="end"
+        tools:text="~alina"/>
+    <TextView
+        android:id="@+id/invitePersonStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="@dimen/halCaptionText"
+        android:textColor="@color/halMuted"
+        android:visibility="gone"
+        tools:text="@string/inv_status_in"/>
+    <CheckBox
+        android:id="@+id/invitePersonCheck"
+        style="@style/HalCheck"
+        android:clickable="false"
+        android:focusable="false"/>
+</LinearLayout>

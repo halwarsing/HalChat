@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Кнопка 52 на камере сканера («Мой QR», «Из галереи»): стекло 72 % и обводка 14 % белого-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33FFFFFF">
+    <item>
+        <shape>
+            <solid android:color="#B816181F"/>
+            <stroke android:width="1dp" android:color="#24FFFFFF"/>
+            <corners android:radius="@dimen/halRadiusTile"/>
+        </shape>
+    </item>
+</ripple>

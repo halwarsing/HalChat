@@ -38,11 +38,19 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 import javax.net.ssl.HttpsURLConnection;
 
 import halwarsing.net.halchatandroid.R;
 import halwarsing.net.halchatandroid.type.HDFile;
+
+/* queue - очередь скачивания
+0 - нужен сейчас (аватарки, эмодзи, голосовые на экране)
+1 - вложение чата
+2 - впрок (наборы эмодзи, аватарки не на экране)
+*/
 
 //Класс для взаимодействия с API HalDrive и всеми файлами экосистемы и мессенджера
 public class HalDrive {
@@ -58,10 +66,38 @@ public class HalDrive {
     //Downloads
     private static final int CONNECT_TIMEOUT_MS=15000;
     private static final int READ_TIMEOUT_MS=30000; // на одно чтение, не на весь файл
-    private final ConcurrentHashMap<String,CompletableFuture<File>> downloadPromises=new ConcurrentHashMap<>();
+    private static final int QUEUE_VIEW=0;
+    private static final int QUEUE_ATTACHMENT=1;
+    private static final int QUEUE_PREFETCH=2;
+    private final AtomicLong downloadCounter=new AtomicLong();
+    private final ConcurrentHashMap<String,Download> downloadPromises=new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String,List<HDDownloadFileEvent>> downloadListeners=new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String,long[]> downloadProgress=new ConcurrentHashMap<>(); // {loaded,total}
     private final Set<String> cancelledDownloads=ConcurrentHashMap.newKeySet();
+
+    //View retries
+    private static final long[] VIEW_RETRY_MS={2000,5000,15000,30000,60000}; // дальше - при появлении сети или новом показе
+    private final Handler retryHandler=new Handler(Looper.getMainLooper());
+    private final ConcurrentHashMap<String,CompletableFuture<File>> viewPromises=new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String,Runnable> viewRetries=new ConcurrentHashMap<>();
+
+    //Одно скачивание файла. Может стоять в нескольких очередях, качает та, что дошла первой
+    private static class Download {
+        private final long num;
+        private final CompletableFuture<File> result=new CompletableFuture<>();
+        private final AtomicBoolean isStarted=new AtomicBoolean();
+
+        private Download(long num) {
+            this.num=num;
+        }
+    }
+
+    //Файла нет или нет доступа: повторять скачивание бесполезно
+    private static class FileUnavailableException extends IOException {
+        private FileUnavailableException(String message) {
+            super(message);
+        }
+    }
 
     /**
      * Свой отправленный файл: кладётся в HalDriveFiles как уже скачанный, без повторного скачивания.
@@ -103,6 +139,21 @@ public class HalDrive {
     }
 
     /**
+     * Проверяет HTTP-код ответа HalDrive
+     *
+     * @param connection Соединение после connect
+     * @return void
+     * @throws IOException Код не 200. FileUnavailableException - файла нет или нет доступа (403, 404, 410)
+     */
+    private static void checkResponse(HttpsURLConnection connection) throws IOException {
+        int code=connection.getResponseCode();
+        if(code==HttpURLConnection.HTTP_OK)return;
+        String message="Server returned HTTP "+code+" "+connection.getResponseMessage();
+        if(code==HttpURLConnection.HTTP_FORBIDDEN||code==HttpURLConnection.HTTP_NOT_FOUND||code==HttpURLConnection.HTTP_GONE)throw new FileUnavailableException(message);
+        throw new IOException(message);
+    }
+
+    /**
      * Запрашивает информацию о файле в HalDrive (getInfo) и сохраняет её в `files`
      *
      * @param id ID файла
@@ -114,12 +165,10 @@ public class HalDrive {
         connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
         connection.setReadTimeout(READ_TIMEOUT_MS);
         connection.connect();
-        if(connection.getResponseCode()!=HttpURLConnection.HTTP_OK) {
-            throw new IOException("Server returned HTTP "+connection.getResponseCode()+" "+connection.getResponseMessage());
-        }
+        checkResponse(connection);
         JSONObject jsonObject=new JSONObject(HalChatFunctionsLib.getStringFromConnection(connection));
         if(jsonObject.getInt("errorCode")!=0) {
-            throw new IOException("Error getInfo: "+jsonObject.getInt("errorCode")+";"+jsonObject.getString("error"));
+            throw new FileUnavailableException("Error getInfo: "+jsonObject.getInt("errorCode")+";"+jsonObject.getString("error"));
         }
         JSONObject data=jsonObject.getJSONObject("data");
         saveFileInfo(id,data);
@@ -183,9 +232,7 @@ public class HalDrive {
         // Без gzip: иначе Android скрывает Content-Length и прогресс не посчитать
         connection.setRequestProperty("Accept-Encoding","identity");
         connection.connect();
-        if(connection.getResponseCode()!=HttpURLConnection.HTTP_OK) {
-            throw new IOException("Server returned HTTP "+connection.getResponseCode()+" "+connection.getResponseMessage());
-        }
+        checkResponse(connection);
 
         File saveFile=new File(directory,id+".hdf");
         File partFile=new File(directory,id+".hdf.part");
@@ -247,50 +294,111 @@ public class HalDrive {
     }
 
     /**
-     * Запускает скачивание файла, одно на ID (повторный вызов возвращает ту же загрузку)
+     * Запускает скачивание файла, одно на ID (повторный вызов возвращает ту же загрузку).
+     * Если файл ещё ждёт в очереди «впрок», а теперь нужен экрану, он встаёт и в нужную очередь
      *
      * @param id ID файла
-     * @param isAttachment true - вложение чата (отдельный пул, не мешает аватаркам и эмодзи)
+     * @param queue QUEUE_*
      * @return Future со скачанным файлом
      */
-    private CompletableFuture<File> startDownload(String id,boolean isAttachment) {
-        CompletableFuture<File> result=new CompletableFuture<>();
-        CompletableFuture<File> existing=downloadPromises.putIfAbsent(id,result);
-        if(existing!=null)return existing;
+    private CompletableFuture<File> startDownload(String id,int queue) {
+        Download created=new Download(downloadCounter.incrementAndGet());
+        Download existing=downloadPromises.putIfAbsent(id,created);
+        if(existing!=null&&(queue==QUEUE_PREFETCH||existing.isStarted.get()))return existing.result;
+        if(existing==null)cancelledDownloads.remove(id);
 
-        cancelledDownloads.remove(id);
-        Callable<File> task=()->downloadFileSync(id);
-        CompletableFuture<File> download=isAttachment
-                ? TaskExecutorManager.getInstance().submitFileDownload("downloadFile:"+id,task)
-                : TaskExecutorManager.getInstance().submitDownload("downloadFile:"+id,task);
-        download.whenComplete((file,error)->{
-            downloadPromises.remove(id,result);
+        Download download=existing==null?created:existing;
+        Callable<File> task=()->download.isStarted.compareAndSet(false,true)?downloadFileSync(id):null;
+        // Номер в теге: пропущенная задача прошлого скачивания ещё может стоять в очереди
+        String tag="downloadFile:"+download.num+":"+queue;
+        TaskExecutorManager tasks=TaskExecutorManager.getInstance();
+        CompletableFuture<File> future=queue==QUEUE_ATTACHMENT?tasks.submitFileDownload(tag,task)
+                :queue==QUEUE_PREFETCH?tasks.submitPrefetch(tag,task):tasks.submitDownload(tag,task);
+        future.whenComplete((file,error)->{
+            // null без ошибки - файл качает или уже скачала другая очередь
+            if(file==null&&error==null)return;
+            if(!downloadPromises.remove(id,download))return;
             downloadProgress.remove(id);
             cancelledDownloads.remove(id);
             if(error!=null) {
                 Log.e(TAG,"Unable to download file "+id,error);
-                result.completeExceptionally(error);
+                download.result.completeExceptionally(error);
             } else {
-                result.complete(file);
+                download.result.complete(file);
+                retryView(id);
             }
         });
+        return download.result;
+    }
+
+    /**
+     * Файл для показа на экране. В отличие от getFileById при ошибке сети не сдаётся: повторяет с паузами,
+     * потом при появлении сети. Для уведомлений и ожидания через get() не подходит: future может ждать долго
+     *
+     * @param id ID файла
+     * @return Future с файлом, ошибка - только если файла нет или нет доступа
+     */
+    public CompletableFuture<File> getFileForView(String id) {
+        File file=getLocalFile(id);
+        if(file.exists())return CompletableFuture.completedFuture(file);
+        CompletableFuture<File> result=new CompletableFuture<>();
+        CompletableFuture<File> existing=viewPromises.putIfAbsent(id,result);
+        if(existing!=null) {
+            retryView(id);
+            return existing;
+        }
+        loadForView(id,result,0);
         return result;
+    }
+
+    private void loadForView(String id,CompletableFuture<File> result,int attempt) {
+        getFileById(id).whenComplete((file,error)->{
+            if(error==null||error instanceof FileUnavailableException) {
+                viewPromises.remove(id,result);
+                if(error==null)result.complete(file);
+                else result.completeExceptionally(error);
+                return;
+            }
+            Runnable retry=()->loadForView(id,result,attempt+1);
+            viewRetries.put(id,retry);
+            if(attempt<VIEW_RETRY_MS.length)retryHandler.postDelayed(()->{
+                if(viewRetries.remove(id,retry))retry.run();
+            },VIEW_RETRY_MS[attempt]);
+        });
+    }
+
+    //Повтор сразу, без ожидания паузы
+    private void retryView(String id) {
+        Runnable retry=viewRetries.remove(id);
+        if(retry!=null)retry.run();
+    }
+
+    /**
+     * Появилась сеть: повторяет скачивание файлов, которые ждёт экран, паузы отсчитываются заново
+     *
+     * @return void
+     */
+    protected void onNetworkAvailable() {
+        for(String id:viewRetries.keySet()) {
+            CompletableFuture<File> result=viewPromises.get(id);
+            if(result!=null&&viewRetries.remove(id)!=null)loadForView(id,result,0);
+        }
     }
 
     /**
      * Скачивание с событиями прогресса. onDownloaded вызывается и при ошибке (проверяйте isDownloaded)
      *
      * @param id ID файла
-     * @param isAttachment true - вложение чата
+     * @param queue QUEUE_*
      * @param downloadFileEvent События загрузки
      * @return Future со скачанным файлом
      */
-    private CompletableFuture<File> downloadWithEvent(String id,boolean isAttachment,HDDownloadFileEvent downloadFileEvent) {
+    private CompletableFuture<File> downloadWithEvent(String id,int queue,HDDownloadFileEvent downloadFileEvent) {
         downloadListeners.computeIfAbsent(id,k->new CopyOnWriteArrayList<>()).add(downloadFileEvent);
         long[] progress=downloadProgress.get(id);
         if(progress!=null)downloadFileEvent.onProgress(progress[1]>0?progress[0]*100.0f/progress[1]:-1,progress[1],progress[0]);
 
-        CompletableFuture<File> future=startDownload(id,isAttachment);
+        CompletableFuture<File> future=startDownload(id,queue);
         future.whenComplete((file,error)->{
             List<HDDownloadFileEvent> listeners=downloadListeners.get(id);
             if(listeners!=null) {
@@ -318,7 +426,8 @@ public class HalDrive {
     }
 
     /**
-     * Скачивает файл, если его ещё нет на устройстве (аватарки, документы приложения)
+     * Скачивает файл впрок, если его ещё нет на устройстве (аватарки, наборы эмодзи, документы приложения).
+     * Показ на экране не задерживает: нужный экрану файл getFileById скачает вне этой очереди
      *
      * @param id ID файла
      * @return Future, завершается после попытки скачивания, без ошибки
@@ -328,7 +437,7 @@ public class HalDrive {
             Log.d(TAG,"File is exists "+id);
             return CompletableFuture.completedFuture(null);
         }
-        return startDownload(id,false).handle((file,error)->null);
+        return startDownload(id,QUEUE_PREFETCH).handle((file,error)->null);
     }
 
     public void uploadHDFile(String path,int publicType,int systemType,File file,String contentType,boolean isReplace) {
@@ -349,8 +458,22 @@ public class HalDrive {
         });
     }
 
-    //Публикация файла
+    /**
+     * Загружает файл в HalDrive (uploadFile). Вызывать не из главного потока
+     *
+     * @param path Папка в HalDrive
+     * @param publicType Доступ к файлу (как на вебе)
+     * @param systemType Системный тип файла (1 - фото)
+     * @param file Файл
+     * @param contentType MIME-тип
+     * @param isReplace true - заменить файл с тем же именем
+     * @return ID загруженного файла или null при ошибке (и если файл больше NetRoute.RELAY_MAX_UPLOAD в режиме RELAY)
+     */
     public String uploadHDFileWithoutThread(String path,int publicType,int systemType,File file,String contentType,boolean isReplace) {
+        if(NetRoute.isUploadBlocked(file.length())) {
+            Log.w(TAG,"Upload blocked in RELAY mode: "+file.length()+" bytes");
+            return null;
+        }
         try {
             HttpsURLConnection connection=HalChatFunctionsLib.postHTTPSRequestWithoutData("https://haldrive.halwarsing.net/api?req=uploadFile&replace="+(isReplace?"true":"false"),codeUser);
 
@@ -380,16 +503,17 @@ public class HalDrive {
         return null;
     }
 
+    /**
+     * Докачивает впрок аватарки пользователей. Проверяется сам файл: запись в `files` появляется до скачивания
+     *
+     * @return void
+     */
     public void checkUsersIconsIsDownloaded() {
         Cursor userCursor=db.rawQuery("SELECT * FROM `users`",null);
         if (userCursor.moveToFirst()) {
             do {
-                Cursor cursor=db.rawQuery("SELECT * FROM `files` WHERE id=?",new String[]{userCursor.getString(3)});
-                if (!cursor.moveToFirst()) {
-                    Log.d(TAG,"Finded not downloaded user icon "+userCursor.getString(3));
-                    addHalDriveFile(userCursor.getString(3));
-                }
-                cursor.close();
+                String icon=userCursor.getString(3);
+                if(icon!=null&&!icon.isEmpty()&&!isDownloaded(icon))addHalDriveFile(icon);
             } while (userCursor.moveToNext());
         }
 
@@ -423,7 +547,7 @@ public class HalDrive {
             downloadFileEvent.onDownloaded(getHDFileById(id));
             return CompletableFuture.completedFuture(file);
         }
-        return downloadWithEvent(id,false,downloadFileEvent);
+        return downloadWithEvent(id,QUEUE_VIEW,downloadFileEvent);
     }
 
     /**
@@ -439,7 +563,7 @@ public class HalDrive {
             downloadFileEvent.onDownloaded(getHDFileById(id));
             return CompletableFuture.completedFuture(file);
         }
-        return downloadWithEvent(id,true,downloadFileEvent);
+        return downloadWithEvent(id,QUEUE_ATTACHMENT,downloadFileEvent);
     }
 
     /**

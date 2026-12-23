@@ -1,53 +1,136 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--Участники (UsersChatActivity, old-screens.html 3.1–3.4). Шапка: «назад», usersTitle «Участники · N» (uc_title), поиск (usersSearch открывает
+usersSearchBox — фильтр списка на месте), «⋮» (toolbar_menu, только админам). invite_panel — «Пригласить» (виден всем: ссылка и QR — любому,
+по нику — админам). Список users_recycler_view: группы Администраторы / Участники / Приглашены (item_search_label), строки chat_user_item_admin
+(с меткой роли) и chat_user_item_common; приглашённые (isJoin=0) — alpha 0.6. Нажатие — sheet_chat_member-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background"
     android:orientation="vertical"
-    tools:context=".main.UsersChatActivity"
-    android:fitsSystemWindows="true">
-
-    <include
+    tools:context=".main.UsersChatActivity">
+    <androidx.appcompat.widget.Toolbar
         android:id="@+id/toolbar"
-        layout="@layout/chat_no_toolbar_layout"/>
+        style="@style/HalBackToolbar">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <ImageButton
+                android:id="@+id/toolbar_back"
+                style="@style/HalIconButton"
+                android:padding="13dp"
+                android:contentDescription="@string/hal_back"
+                android:src="@drawable/ic_back"/>
+            <TextView
+                android:id="@+id/usersTitle"
+                style="@style/HalHeaderTitle"
+                android:text="@string/uc_title_plain"
+                tools:text="Участники · 48"/>
+            <ImageButton
+                android:id="@+id/usersSearch"
+                style="@style/HalIconButton"
+                android:contentDescription="@string/uc_search"
+                android:src="@drawable/ic_search"/>
+            <ImageButton
+                android:id="@+id/toolbar_menu"
+                style="@style/HalIconButton"
+                android:contentDescription="@string/menu_ic_desc"
+                android:src="@drawable/ic_menu"/>
+        </LinearLayout>
+    </androidx.appcompat.widget.Toolbar>
+
+    <FrameLayout
+        android:id="@+id/usersSearchBox"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="6dp"
+        android:visibility="gone"
+        tools:visibility="visible">
+        <EditText
+            android:id="@+id/usersSearchInput"
+            style="@style/HalInput"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingStart="44dp"
+            android:paddingEnd="48dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
+            android:hint="@string/uc_search_hint"
+            android:inputType="text"
+            android:maxLines="1"
+            android:importantForAutofill="no"/>
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="start|center_vertical"
+            android:layout_marginStart="14dp"
+            android:src="@drawable/ic_search"
+            android:importantForAccessibility="no"
+            app:tint="@color/halMuted"/>
+        <ImageButton
+            android:id="@+id/usersSearchClose"
+            style="@style/HalIconButton"
+            android:layout_gravity="end|center_vertical"
+            android:contentDescription="@string/cl_search_clear"
+            android:src="@drawable/ic_close"
+            app:tint="@color/halMuted"/>
+    </FrameLayout>
+
     <LinearLayout
+        android:id="@+id/invite_panel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="60dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:background="@drawable/hal_row"
+        android:clickable="true"
+        android:focusable="true">
+        <ImageView
+            android:id="@+id/invite_users_icon"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:padding="10dp"
+            android:background="@drawable/hal_ntf_tile_grad_round"
+            android:src="@drawable/ic_user_plus"
+            android:tint="@color/white"
+            android:importantForAccessibility="no"/>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:orientation="vertical">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/manrope_extrabold"
+                android:textSize="@dimen/halBodyText"
+                android:textColor="@color/halText"
+                android:text="@string/uc_invite"/>
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textSize="@dimen/halCaptionText"
+                android:textColor="@color/halMuted"
+                android:text="@string/uc_invite_desc"/>
+        </LinearLayout>
+    </LinearLayout>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/users_recycler_view"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:orientation="vertical"
-        android:background="@drawable/gradient_background_selector">
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center"
-                android:id="@+id/invite_panel"
-                android:clickable="true"
-                android:focusable="true">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textSize="@dimen/standardText"
-                    android:text="@string/invite_users"/>
-                <ImageView
-                    android:id="@+id/invite_users_icon"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/menu_ic_desc"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_add_people" />
-            </LinearLayout>
-            <!-- Users -->
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/users_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:padding="8dp"/>
-        <!-- Invite Users -->
-    </LinearLayout>
+        android:paddingBottom="12dp"
+        android:clipToPadding="false"/>
 </LinearLayout>

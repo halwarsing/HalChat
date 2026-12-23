@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Сеанс 68: плитка 40 (ic_mobile / ic_pc по useragent; текущий — hal_ntf_tile_grad и белая иконка), имя устройства или «ОС · браузер» 15/800
+(+ devNow «сейчас» у текущего), подпись «Приложение · IP · вход дата» одной строкой с «…». Стрелка — у чужих (текущий не нажимается)-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="68dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="10dp"
+    android:paddingEnd="10dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp"
+    android:background="@drawable/hal_row">
+    <ImageView
+        android:id="@+id/devIcon"
+        style="@style/HalMenuIcon"
+        android:src="@drawable/ic_mobile"/>
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <TextView
+                android:id="@+id/devName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/manrope_extrabold"
+                android:textSize="@dimen/halBodyText"
+                android:textColor="@color/halText"
+                android:maxLines="1"
+                android:ellipsize="end"
+                tools:text="Pixel 7"/>
+            <TextView
+                android:id="@+id/devNow"
+                style="@style/HalTag.Now"
+                android:layout_marginStart="6dp"
+                android:text="@string/dev_now"
+                android:visibility="gone"
+                tools:visibility="visible"/>
+        </LinearLayout>
+        <TextView
+            android:id="@+id/devSub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textSize="@dimen/halCaptionText"
+            android:textColor="@color/halMuted"
+            android:maxLines="1"
+            android:ellipsize="end"
+            tools:text="HalChat Android · 95.31.18.4 · вход 18.12.2026"/>
+    </LinearLayout>
+    <TextView
+        android:id="@+id/devChevron"
+        style="@style/HalChevron"
+        android:layout_marginStart="8dp"/>
+</LinearLayout>

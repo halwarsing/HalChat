@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Экран «Разрешения» (Профиль → «Разрешения»), прототип permissions.html 4.2–4.3. Переключателей нет: отозвать разрешение из приложения нельзя.
+Строки по телефону: permFullscreenRow — Android 14+, permBgRow — только без сервисов Google (нажатие — sheet_perm_background),
+permStorageRow — Android 8–9. Остальные всегда. Состояния пересчитываются в onResume.
+Нажатие: нет разрешения — sheet_permission, есть — ACTION_APPLICATION_DETAILS_SETTINGS (уведомления — ACTION_APP_NOTIFICATION_SETTINGS).
+contentDescription строки код собирает так: «Микрофон, есть. Звонки, голосовые и голосовые каналы»-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    tools:context=".main.PermissionsActivity">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/halHeader"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:background="@drawable/hal_header_bg">
+        <ImageButton
+            android:id="@+id/toolbar_back"
+            style="@style/HalIconButton"
+            android:padding="13dp"
+            android:contentDescription="@string/hal_back"
+            android:src="@drawable/ic_back"/>
+        <TextView
+            style="@style/HalHeaderTitle"
+            android:text="@string/perm_title"/>
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="4dp"
+            android:orientation="vertical">
+            <LinearLayout
+                style="@style/HalGroup"
+                android:showDividers="middle"
+                android:divider="@drawable/hal_perm_divider">
+                <LinearLayout
+                    android:id="@+id/permNotifyRow"
+                    style="@style/HalPermRow">
+                    <ImageView
+                        style="@style/HalOptionIcon"
+                        android:src="@drawable/ic_hn_bell"/>
+                    <LinearLayout style="@style/HalOptionText">
+                        <TextView style="@style/HalOptionTitle" android:text="@string/perm_row_notify"/>
+                        <TextView style="@style/HalOptionDesc" android:text="@string/perm_row_notify_desc"/>
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/permNotifyStatus"
+                        style="@style/HalPermStatus"
+                        tools:text="@string/perm_off"/>
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/permFullscreenRow"
+                    style="@style/HalPermRow"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+                    <ImageView
+                        style="@style/HalOptionIcon"
+                        android:src="@drawable/ic_perm_full_call"/>
+                    <LinearLayout style="@style/HalOptionText">
+                        <TextView style="@style/HalOptionTitle" android:text="@string/perm_row_fullscreen"/>
+                        <TextView style="@style/HalOptionDesc" android:text="@string/perm_row_fullscreen_desc"/>
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/permFullscreenStatus"
+                        style="@style/HalPermStatus"
+                        tools:text="@string/perm_no"/>
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/permMicRow"
+                    style="@style/HalPermRow">
+                    <ImageView
+                        style="@style/HalOptionIcon"
+                        android:src="@drawable/ic_call_mic"
+                        app:tint="@color/accientBackground"/>
+                    <LinearLayout style="@style/HalOptionText">
+                        <TextView style="@style/HalOptionTitle" android:text="@string/perm_row_mic"/>
+                        <TextView style="@style/HalOptionDesc" android:text="@string/perm_row_mic_desc"/>
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/permMicStatus"
+                        style="@style/HalPermStatus"
+                        tools:text="@string/perm_yes"/>
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/permCamRow"
+                    style="@style/HalPermRow">
+                    <ImageView
+                        style="@style/HalOptionIcon"
+                        android:src="@drawable/ic_call_cam"
+                        app:tint="@color/accientBackground"/>
+                    <LinearLayout style="@style/HalOptionText">
+                        <TextView style="@style/HalOptionTitle" android:text="@string/perm_row_cam"/>
+                        <TextView style="@style/HalOptionDesc" android:text="@string/perm_row_cam_desc"/>
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/permCamStatus"
+                        style="@style/HalPermStatus"
+                        tools:text="@string/perm_no"/>
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/permBgRow"
+                    style="@style/HalPermRow"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+                    <ImageView
+                        style="@style/HalOptionIcon"
+                        android:src="@drawable/ic_perm_cloud"/>
+                    <LinearLayout style="@style/HalOptionText">
+                        <TextView style="@style/HalOptionTitle" android:text="@string/perm_row_bg"/>
+                        <TextView style="@style/HalOptionDesc" android:text="@string/perm_row_bg_desc"/>
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/permBgStatus"
+                        style="@style/HalPermStatus"
+                        tools:text="1 из 2"/>
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/permStorageRow"
+                    style="@style/HalPermRow"
+                    android:visibility="gone">
+                    <ImageView
+                        style="@style/HalOptionIcon"
+                        android:src="@drawable/ic_perm_download"/>
+                    <LinearLayout style="@style/HalOptionText">
+                        <TextView style="@style/HalOptionTitle" android:text="@string/perm_row_storage"/>
+                        <TextView style="@style/HalOptionDesc" android:text="@string/perm_row_storage_desc"/>
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/permStorageStatus"
+                        style="@style/HalPermStatus"
+                        tools:text="@string/perm_no"/>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="16dp">
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@drawable/ic_shield"
+                    android:importantForAccessibility="no"
+                    app:tint="@color/halOnline"/>
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:textSize="@dimen/halCaptionText"
+                    android:textColor="@color/halMuted"
+                    android:lineSpacingMultiplier="1.15"
+                    android:text="@string/perm_hint"/>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

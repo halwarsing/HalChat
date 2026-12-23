@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--«Ищем людей…» со спиннером, пока идёт запрос людей и групп. Нет сети — тот же вид без спиннера, текст cl_search_people_offline-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp">
+    <ProgressBar
+        android:id="@+id/searchLoadingSpin"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_marginEnd="10dp"
+        android:indeterminateTint="@color/accent2"/>
+    <TextView
+        android:id="@+id/searchLoadingText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="@dimen/halCaptionText"
+        android:textColor="@color/halMuted"
+        android:text="@string/cl_search_people_loading"
+        tools:ignore="SelectableText"/>
+</LinearLayout>

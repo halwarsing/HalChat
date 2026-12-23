@@ -68,7 +68,7 @@ public class HalChatWS extends WebSocketListener {
             jdata.put("action", "auth");
             jdata.put("token", token);
             socket.send(jdata.toString());
-            Log.d(TAG,"Successfully send auth: "+token);
+            Log.d(TAG,"Successfully send auth");
         } catch (JSONException e) {
             Log.e(TAG,"sendAuth",e);
         }
@@ -169,6 +169,7 @@ public class HalChatWS extends WebSocketListener {
         if(text.equals("pong")){
             if(!isAuth) {
                 isAuth=true;
+                NetRoute.reportDirect(true);
                 hc.chatWS=this;
                 TaskExecutorManager.getInstance().submitRealtime("ws-auth", () -> {
                     hc.runEvent("onAuth",new JSONObject());
@@ -177,16 +178,16 @@ public class HalChatWS extends WebSocketListener {
             }
             return;
         }
-        Log.e(TAG, "Новое сообщение: " + text);
-
         JSONObject data;
 
         try {
             data=new JSONObject(text);
         } catch (JSONException e) {
-            Log.e(TAG,"Received non-JSON data: "+text);
+            Log.e(TAG,"Received non-JSON data, length "+text.length());
             return;
         }
+        //Содержимое не пишем: там бывают пароли чатов
+        Log.d(TAG,"Новое сообщение: "+data.optString("rtype",data.optString("action")));
 
         try {
             if(data.has("action")) {
@@ -214,7 +215,13 @@ public class HalChatWS extends WebSocketListener {
         }
     }
 
-    private void handleRealtimeEvent(JSONObject data) {
+    /**
+     * Событие сервера (сообщение, действие, пароль) из WebSocket или опроса HalChatPoll
+     *
+     * @param data JSON события с полем rtype
+     * @return void
+     */
+    void handleRealtimeEvent(JSONObject data) {
         String rtype=data.optString("rtype");
         if(rtype.equals("act")) {
             HCAction action=HCAction.getFromJSON(data);
@@ -236,12 +243,20 @@ public class HalChatWS extends WebSocketListener {
 
     @Override
     public void onFailure(@NonNull WebSocket webSocket, @NonNull Throwable t, Response response) {
+        //Сервер ответил (response есть) - путь рабочий; "Canceled" - сокет закрыли мы сами (смена сети, переподключение)
+        if(response==null&&!"Canceled".equals(t.getMessage()))NetRoute.reportDirect(false);
         Log.e(TAG, "Ошибка соединения", t);
         isAuth=false;
         if(ws==webSocket)ws=null;
         if(hc.chatWS==this)hc.chatWS=null;
         failPendingRequests(t);
         if(!manuallyClosed)func.reconnectWebSocket();
+    }
+
+    //Сервер закрывает соединение: без ответного close OkHttp не вызовет onClosed, и обрыв заметит только ping через 30-60 с
+    @Override
+    public void onClosing(@NonNull WebSocket webSocket,int code,@NonNull String reason) {
+        webSocket.close(1000,null);
     }
 
     @Override

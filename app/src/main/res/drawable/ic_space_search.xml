@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Лупа 20 в поле поиска пространств, halMuted-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M11,4.5a6.5,6.5 0,1 1,0 13a6.5,6.5 0,1 1,0 -13zM16,16l4.5,4.5"
+        android:strokeColor="@color/halMuted"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+</vector>

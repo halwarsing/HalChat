@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Свободный ответ: поле HalInput на 3 строки-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/HalPollCard">
+    <TextView
+        android:id="@+id/pollQNum"
+        style="@style/HalPollNum"
+        tools:text="Вопрос 10 из 12"/>
+    <TextView
+        android:id="@+id/pollQText"
+        style="@style/HalPollQuestion"
+        tools:text="Чего вам не хватает в HalChat?"/>
+    <EditText
+        android:id="@+id/pollAnswer"
+        style="@style/HalInput"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:minHeight="72dp"
+        android:gravity="top|start"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:minLines="3"
+        android:hint="@string/poll_answer_hint"
+        android:inputType="textMultiLine|textCapSentences"
+        android:importantForAutofill="no"/>
+</LinearLayout>

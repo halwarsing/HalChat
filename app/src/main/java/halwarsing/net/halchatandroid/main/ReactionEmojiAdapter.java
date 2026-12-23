@@ -72,7 +72,7 @@ public class ReactionEmojiAdapter extends BaseAdapter {
         image.setImageResource(R.drawable.ic_robot);
         convertView.setOnClickListener(view->listener.onEmojiClick(emoji));
 
-        hc.hd.getFileById(emoji.image).thenAccept(file->
+        hc.hd.getFileForView(emoji.image).thenAccept(file->
                 new Handler(Looper.getMainLooper()).post(()->{
                     Object tag=image.getTag();
                     if(tag instanceof Long && ((Long)tag)==emoji.emojiId && HalChatFunctionsLib.isAliveContext(context)) {

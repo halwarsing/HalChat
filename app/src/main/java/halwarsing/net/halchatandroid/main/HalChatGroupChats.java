@@ -10,6 +10,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteStatement;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -21,6 +22,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -32,6 +34,7 @@ import java.util.Set;
 
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ForkJoinPool;
@@ -49,8 +52,10 @@ import halwarsing.net.halchatandroid.type.ChatPlugin;
 import halwarsing.net.halchatandroid.type.HCChat;
 import halwarsing.net.halchatandroid.type.HCFile;
 import halwarsing.net.halchatandroid.type.HCMessage;
+import halwarsing.net.halchatandroid.type.HCPhoto;
 import halwarsing.net.halchatandroid.type.HCPlugin;
 import halwarsing.net.halchatandroid.type.HCUser;
+import halwarsing.net.halchatandroid.type.HDFile;
 import halwarsing.net.halchatandroid.type.HNUser;
 import halwarsing.net.halchatandroid.type.MessageReaction;
 import halwarsing.net.halchatandroid.type.PersonAI;
@@ -76,7 +81,6 @@ public class HalChatGroupChats {
     private HCGCSendMessage sendMessageEvent;
 
     private List<HCFileOrder> orderChatFiles=new ArrayList<>();
-    private HCFileUploadEvent fileUploadEvent;
 
     private final ConcurrentHashMap<Long,Long> lastChatIds=new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long,CompletableFuture<HCMessage>> messageUpdateChains=
@@ -88,6 +92,17 @@ public class HalChatGroupChats {
     private final Handler sendMessageRetryHandler=new Handler(Looper.getMainLooper());
     private final AtomicBoolean checkChatsInProgress = new AtomicBoolean(false);
     private final AtomicBoolean checkChatsAgain = new AtomicBoolean(false);
+
+    /* serverChatCount - сколько чатов у пользователя на сервере (последний getListChats)
+    -2 - не удалось получить
+    -1 - ответа ещё не было
+    0 и больше - количество
+    */
+    protected static final int SERVER_CHATS_ERROR=-2;
+    protected static final int SERVER_CHATS_UNKNOWN=-1;
+    protected volatile int serverChatCount=SERVER_CHATS_UNKNOWN;
+    //chatId => когда собеседник личного чата был в сети, секунды. Только в памяти: после перезапуска устарело бы
+    private final Map<Long,Long> lastOnlines=new ConcurrentHashMap<>();
 
     public boolean hasPrivateChat(long toId) {
         Cursor userCur=db.rawQuery("SELECT * FROM `groupChatsUsers` WHERE `toId`=?",new String[]{String.valueOf(toId)});
@@ -125,15 +140,25 @@ public class HalChatGroupChats {
     }
 
     public CompletableFuture<HCChat> getInfoChatOnline(long chatId) {
-        CompletableFuture<HCChat> future=new CompletableFuture<>();
-        if(hasChatInDB(chatId)) {
-            future.complete(getChatInfo(chatId));
-            return future;
-        }
+        if(hasChatInDB(chatId))return CompletableFuture.completedFuture(getChatInfo(chatId));
+        return requestInfoChat("chatId",chatId);
+    }
 
+    /**
+     * Чат по id из ссылки /join/<id> (groupChats.id, а не uid)
+     *
+     * @param linkId id из ссылки
+     * @return Future с чатом (uid в chatUID), null - не найден или закрыт. Нет сети - завершается ошибкой
+     */
+    public CompletableFuture<HCChat> getInfoChatByLinkId(String linkId) {
+        return requestInfoChat("id",linkId);
+    }
+
+    private CompletableFuture<HCChat> requestInfoChat(String key,Object value) {
+        CompletableFuture<HCChat> future=new CompletableFuture<>();
         try {
             JSONObject params = new JSONObject();
-            params.put("chatId", chatId);
+            params.put(key, value);
             hc.hcapi.apiReq("getChat", params).thenAccept(data -> {
                 try {
                     if(data.getInt("errorCode")==0) {
@@ -146,6 +171,10 @@ public class HalChatGroupChats {
                     Log.e(TAG,"getChat",e);
                     future.complete(null);
                 }
+            }).exceptionally(error->{
+                //Нет сети: экран приглашения показывает «Повторить», а не «Приглашение не найдено»
+                future.completeExceptionally(error);
+                return null;
             });
         } catch (JSONException e) {
             Log.e(TAG,"getInfoChatOnline",e);
@@ -156,7 +185,7 @@ public class HalChatGroupChats {
     }
 
     public boolean hasMessagesChat(long chatId) {
-        Cursor cursor=db.rawQuery("SELECT * FROM `groupChatsMessages` WHERE `chatId`=? LIMIT 1",new String[]{String.valueOf(chatId)});
+        Cursor cursor=db.rawQuery("SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND `fromSpace`=0 LIMIT 1",new String[]{String.valueOf(chatId)});
         if(cursor.moveToFirst()) {
             cursor.close();
             return true;
@@ -493,7 +522,8 @@ public class HalChatGroupChats {
 
     protected interface HCFileUploadEvent {
         void onUpload(HCFile file, int uid);
-        void onProgress(HCFile file,int uid,int percent);
+        //loaded==total - файл отправлен, сервер его проверяет
+        void onProgress(HCFile file,int uid,long loaded,long total);
     }
 
     public HalChatGroupChats(SQLiteDatabase sdb,String codeUser, long userId,HalChat hc) {
@@ -563,7 +593,7 @@ public class HalChatGroupChats {
 
     //Проверка на отправку сообщений
     protected void checkSendMessages() {
-        Cursor sendCur=db.rawQuery("SELECT * FROM `sendMessages`",null);
+        Cursor sendCur=db.rawQuery("SELECT * FROM `sendMessages` WHERE `status`=0",null);
         if(sendCur.moveToFirst()) {
             do {
                 long queueUid=-1;
@@ -587,6 +617,7 @@ public class HalChatGroupChats {
                             sendCur.getLong(sendCur.getColumnIndexOrThrow("fromId")),t/1000L,
                             sendCur.getLong(sendCur.getColumnIndexOrThrow("answerMsg")),
                             sendCur.getLong(sendCur.getColumnIndexOrThrow("commentMsg")),
+                            sendCur.getLong(sendCur.getColumnIndexOrThrow("fromSpace")),
                             sendCur.getString(sendCur.getColumnIndexOrThrow("message")),attachments,
                             sendCur.getString(sendCur.getColumnIndexOrThrow("soundMsg")),
                             sendCur.getString(sendCur.getColumnIndexOrThrow("dataBot")),
@@ -595,7 +626,7 @@ public class HalChatGroupChats {
                             false,false,false,sendCur.getInt(sendCur.getColumnIndexOrThrow("type")),true,true,
                             mdata,sendCur.getLong(sendCur.getColumnIndexOrThrow("shareId")),
                             sendCur.getLong(sendCur.getColumnIndexOrThrow("pixelId")),false,
-                            sendCur.getInt(sendCur.getColumnIndexOrThrow("v")));
+                            sendCur.getInt(sendCur.getColumnIndexOrThrow("v")),0);
 
                     sendMessage(msg,null).whenComplete((data,error)->{
                         try {
@@ -606,6 +637,11 @@ public class HalChatGroupChats {
                             }
                             if(data==null||data.optInt("errorCode",-1)!=0) {
                                 Log.e(TAG,"Queued message was not accepted: "+data);
+                                //Пространство удалено или стало голосовым: повтор не поможет, дерево устарело
+                                if(isSpaceRejected(msg,data)) {
+                                    db.execSQL("UPDATE `sendMessages` SET `status`=1 WHERE `uid`=?",new String[]{String.valueOf(uid)});
+                                    hc.chatSpaces.loadTree(msg.chatId);
+                                }
                                 return;
                             }
 
@@ -629,6 +665,17 @@ public class HalChatGroupChats {
             } while (sendCur.moveToNext());
         }
         sendCur.close();
+    }
+
+    /**
+     * Сервер отклонил отправку в пространство (ошибка 3 по spaceId: удалено, голосовое или не из этого чата)
+     *
+     * @param msg Отправленное сообщение
+     * @param res Ответ sendMessage (может быть null)
+     * @return true - сообщение больше не отправлять
+     */
+    private static boolean isSpaceRejected(HCMessage msg,JSONObject res) {
+        return msg.fromSpace!=0&&msg.commentMsg==-1&&res!=null&&res.optInt("errorCode",-1)==3&&res.optString("error").contains("spaceId");
     }
 
     protected void onNetworkAvailable() {
@@ -686,6 +733,7 @@ public class HalChatGroupChats {
         Log.d(TAG,"Start scanning chats");
 
         hc.hcapi.apiReq("getListChats",new JSONObject()).whenComplete((jsonObject, error)->{
+            int count=SERVER_CHATS_ERROR;
             try {
                 if (error != null) {
                     Log.e(TAG, "Unable to check chats", error);
@@ -694,6 +742,8 @@ public class HalChatGroupChats {
 
                 if (jsonObject.getInt("errorCode") == 0) {
                     JSONArray chats = jsonObject.getJSONArray("chats");
+                    count=chats.length();
+                    setLastOnlines(chats);
                     deleteChatsAbsentOnServer(localChats,chats);
 
                     if (chats.length()>0) {
@@ -720,12 +770,18 @@ public class HalChatGroupChats {
 
                         for (int i=0;i<listChats.size();i++) {
                             JSONObject chat=listChats.get(i);
-                            if (!hasChatInDB(chat.getLong("uid"))) {
-                                addNewChat(chat.getLong("uid"));
+                            long uid=chat.getLong("uid");
+                            //Позиция прочитанного основного чата с других устройств (действие 20 приходит только по WS)
+                            long lastReaded=chat.optLong("lastReaded",0);
+                            if (!hasChatInDB(uid)) {
+                                addNewChat(uid).thenRun(()->{
+                                    if(lastReaded>0)setLastSeen(uid,lastReaded);
+                                });
                                 Log.e(TAG,"Add new chat");
                             } else {
                                 checkNUpdateChatInfo(getChatFromJSON(chat));
-                                updateAllPollsChat(chat.getLong("uid"));
+                                updateAllPollsChat(uid);
+                                if(lastReaded>0)setLastSeen(uid,lastReaded);
                             }
                         }
 
@@ -741,9 +797,45 @@ public class HalChatGroupChats {
             } catch (Exception e) {
                 Log.e(TAG,"getListChats",e);
             } finally {
+                serverChatCount=count;
+                hc.runEvent("onChatsChecked");
                 finishCheckChats();
             }
         });
+    }
+
+    /**
+     * Обновляет только lastOnline собеседников, без сверки чатов и загрузки сообщений
+     *
+     * @return Future, завершается всегда (ошибки только в лог)
+     */
+    protected CompletableFuture<Void> refreshLastOnlines() {
+        return hc.hcapi.apiReq("getListChats",new JSONObject()).handle((res,error)->{
+            if(error!=null||res==null||res.optInt("errorCode",-1)!=0) {
+                Log.e(TAG,"refreshLastOnlines",error);
+            } else {
+                setLastOnlines(res.optJSONArray("chats"));
+            }
+            return null;
+        });
+    }
+
+    private void setLastOnlines(JSONArray chats) {
+        for(int i=0;chats!=null&&i<chats.length();i++) {
+            JSONObject chat=chats.optJSONObject(i);
+            if(chat!=null&&chat.has("lastOnline"))lastOnlines.put(chat.optLong("uid",-1),chat.optLong("lastOnline"));
+        }
+    }
+
+    /**
+     * В сети ли собеседник личного чата, по последнему ответу getListChats
+     *
+     * @param chatId UID чата
+     * @return true - в сети
+     */
+    protected boolean isChatOnline(long chatId) {
+        Long lastOnline=lastOnlines.get(chatId);
+        return lastOnline!=null&&HalOnline.isOnline(lastOnline);
     }
 
     /**
@@ -856,106 +948,127 @@ public class HalChatGroupChats {
         }
     }
 
+    /**
+     * Перечитывает чат с сервера (getChat) и обновляет его в БД (действие 18)
+     *
+     * @param chatId UID чата
+     * @return Future, завершается после обновления (ошибки только в лог)
+     */
+    protected CompletableFuture<Void> refreshChat(long chatId) {
+        if(!hasChatInDB(chatId))return CompletableFuture.completedFuture(null);
+        try {
+            JSONObject params=new JSONObject();
+            params.put("chatId",chatId);
+            return hc.hcapi.apiReq("getChat",params).handle((data,error)->{
+                try {
+                    if(error!=null||data.getInt("errorCode")!=0) {
+                        Log.e(TAG,"refreshChat: "+(error!=null?error:data));
+                        return null;
+                    }
+                    checkNUpdateChatInfo(getChatFromJSON(data.getJSONObject("data")));
+                    if(hc.chatInterface!=null)hc.chatInterface.onChatChanged(chatId);
+                } catch (Exception e) {
+                    Log.e(TAG,"refreshChat",e);
+                }
+                return null;
+            });
+        } catch (JSONException e) {
+            Log.e(TAG,"refreshChat",e);
+        }
+        return CompletableFuture.completedFuture(null);
+    }
+
+    /**
+     * Права участника в локальном списке участников (действие 19)
+     *
+     * @param chatId UID чата
+     * @param toId id пользователя
+     * @param permissions 0 - обычный, 1 - админ
+     * @return void
+     */
+    protected void setUserPermissions(long chatId,long toId,int permissions) {
+        db.execSQL("UPDATE `groupChatsUsers` SET `permissions`=? WHERE `chatId`=? AND `toId`=?",new String[]{String.valueOf(permissions),String.valueOf(chatId),String.valueOf(toId)});
+    }
+
+    /**
+     * Я админ чата: владелец или permissions≠0 в локальном списке участников (как проверяет getMessageViews)
+     *
+     * @param chatId UID чата
+     * @return true - админ. Участники ещё не загружены - false (сервер всё равно проверит)
+     */
+    public boolean isChatAdmin(long chatId) {
+        HCChat chat=getChatInfo(chatId);
+        if(chat==null)return false;
+        if(chat.fromMe)return true;
+        Cursor cur=db.rawQuery("SELECT 1 FROM `groupChatsUsers` WHERE `chatId`=? AND `toId`=? AND `permissions`!=0 LIMIT 1",new String[]{String.valueOf(chatId),String.valueOf(userId)});
+        boolean out=cur.moveToFirst();
+        cur.close();
+        return out;
+    }
+
+    /**
+     * Можно ли мне менять настройки чата, права и исключать участников. Сервер пока разрешает это только владельцу, не всем админам
+     *
+     * @param chat Чат
+     * @return true - можно. В личном чате менять нечего
+     */
+    public static boolean canManageChat(HCChat chat) {
+        return chat!=null&&chat.fromMe&&!chat.isPrivate();
+    }
+
+    /**
+     * Кто смотрел сообщение (getMessageViews). Видят автор сообщения и админы
+     *
+     * @param chatId UID чата
+     * @param msgId UID сообщения
+     * @return Future с ответом: count, users[{id,nickname,icon,time}] новые первыми, до 100. Ошибки: 3 - нет сообщения, 4 - не в чате, 5 - нет прав
+     */
+    public CompletableFuture<JSONObject> getMessageViews(long chatId,long msgId) {
+        JSONObject postData=new JSONObject();
+        try {
+            postData.put("chatId",chatId);
+            postData.put("msgId",msgId);
+        } catch (JSONException e) {
+            Log.e(TAG,"getMessageViews",e);
+        }
+        return hc.hcapi.apiReq("getMessageViews",postData);
+    }
+
     private void updateChatType(long uid,HCChat chat) {
         db.execSQL("UPDATE `groupChats` SET `chatType`=? WHERE `uid`=?",new String[]{String.valueOf(chat.chatType),String.valueOf(uid)});
     }
 
-    @SuppressLint("Range")
-    protected Future<Void> checkChat(long chatId) {
-        //TODO FIX SYNC
-
-        return TaskExecutorManager.getInstance().submitDecryptChatActivity("sync-chat:"+chatId,()->{
-            Cursor chatCur =db.rawQuery("SELECT * FROM `groupChats` WHERE `isDelete`=0 AND `password`!='-1' AND `chatUID`=?",new String[]{String.valueOf(chatId)});
-            if (chatCur.moveToFirst()) {
-                try {
-                    HCChat chat=getChatFromCursor(chatCur);
-                    boolean isEnd=chatCur.getShort(chatCur.getColumnIndex("isEnd"))==1;
-
-                    try {
-                        //TODO FIX LOAD MESSAGES
-                        HCMessage lmsg=getLastMessage(chat);
-                        long lastMessageId=lmsg==null?-1:lmsg.msgId;
-                        syncChatNewMessages(chat,lastMessageId,lmsg!=null);
-                    } catch (Exception e) {
-                        Log.e(TAG,"loadMessages",e);
-                    }
-                    if(!isEnd) {
-                        try {
-                            Log.e(TAG,"LOAD OLD MESSAGES CHECK CHAT");
-                            loadOldMessagesChat(chat).get();
-                        } catch (Exception e) {
-                            Log.e(TAG,"loadOldMessages",e);
-                        }
-                    }
-                } catch (Exception e) {
-                    Log.e(TAG,"GetCountMessages",e);
-                }
-            }
-            chatCur.close();
-            return null;
+    /**
+     * Догрузка основного чата при открытии, входе по паролю и получении пароля: последние 100 сообщений
+     * (без показа по одному и без уведомлений, строка в списке чатов обновляется), дыры потом докачиваются в фоне
+     *
+     * @param chatId UID чата
+     * @return Future с количеством новых сообщений, -1 - ошибка или нет пароля чата
+     */
+    protected CompletableFuture<Integer> checkChat(long chatId) {
+        HCChat chat=getChatInfo(chatId);
+        if(chat==null||!hasPasswordChat(chatId))return CompletableFuture.completedFuture(-1);
+        return hc.chatHistory.syncHead(chat,0,-1,false).thenApply(count->{
+            if(count>0)notifyChatListUpdated(chatId);
+            hc.chatHistory.fillGaps(chat,0,-1);
+            return count;
         });
     }
 
-    private CompletableFuture<Boolean> loadOldMessagesChat(HCChat chat) {
-        JSONObject postData=new JSONObject();
-        CompletableFuture<Boolean> future=new CompletableFuture<>();
+    /**
+     * getMessages с noRead=1: загрузка ничего не отмечает прочитанным, прочитанное — только то, что было на экране (viewMessages)
+     *
+     * @param postData Параметры getMessages
+     * @return Future с ответом сервера
+     */
+    protected CompletableFuture<JSONObject> getMessagesReq(JSONObject postData) {
         try {
-            HCMessage oldMsg = getFirstMessage(chat);
-
-            postData.put("chatId", chat.chatUID);
-            postData.put("limit", 100);
-
-            if (oldMsg != null) {
-                postData.put("start", oldMsg.msgId);
-            }
-            hc.hcapi.apiReq("getMessages", postData).thenAccept(res -> {
-                try {
-                    if (res.getInt("errorCode") == 0) {
-                        JSONArray msgs = res.getJSONArray("messages");
-                        List<HCMessage> messages=new ArrayList<>();
-
-                        long startTime = System.currentTimeMillis();
-
-                        Log.e(TAG, "Начинаем параллельную расшифровку " + messages.size() + " сообщений...");
-
-                        for (int i = 0; i < msgs.length(); i++) {
-                            HCMessage msg=jsonMsgToHCMSG(msgs.getJSONObject(i));
-
-                            msg=decryptMessage(msg,chat.password);
-
-                            if(msg.isHalEnc) {
-                                msg=deencryptMessage(msg,chat.password);
-                            }
-                            messages.add(msg);
-                        }
-
-                        Log.e(TAG, "Расшифровка завершена за " + (System.currentTimeMillis() - startTime) + " мс");
-
-                        for (int i = 0; i < messages.size(); i++) {
-                            Log.e(TAG, "LOAD GOID: " + i);
-                            HCMessage msg=messages.get(i);
-                            addMessageToChat(msg, false);
-                        }
-
-                        if (msgs.length() < 100) {
-                            db.execSQL("UPDATE `groupChats` SET `isEnd`=1 WHERE `chatUID`=?",new String[]{String.valueOf(chat.chatUID)});
-                            future.complete(false);
-                            return;
-                        }
-                    } else {
-                        Log.e(TAG, "getMessages: " + res);
-                    }
-                } catch (Exception e) {
-                    Log.e(TAG, "getMessages", e);
-                }
-                future.complete(true);
-            });
-        } catch (Exception e) {
-            Log.e(TAG, "loadLastMessages", e);
-            future.complete(false);
+            //Строкой: сервер сравнивает ==='1'
+            postData.put("noRead","1");
+        } catch (JSONException e) {
+            Log.e(TAG,"getMessagesReq",e);
         }
-
-        return future;
+        return hc.hcapi.apiReq("getMessages",postData);
     }
 
     protected void loadAllMessages(long chatId) throws JSONException, ExecutionException, InterruptedException {
@@ -964,7 +1077,7 @@ public class HalChatGroupChats {
         postData.put("limit",1000);
 
         while(true) {
-            JSONObject res=hc.hcapi.apiReq("getMessages", postData).get();
+            JSONObject res=getMessagesReq(postData).get();
             if(res.getInt("errorCode")==0) {
                 JSONArray msgs = res.getJSONArray("messages");
 
@@ -1011,7 +1124,8 @@ public class HalChatGroupChats {
                         Cursor chatCur=getChatCursorById(chat.getLong("uid"));
                         HCChat hchat = getChatFromCursor(chatCur);
                         chatCur.close();
-                        while(loadLastMessagesWithoutThread(hchat).get());
+                        //Последние 100, старше - прокруткой
+                        hc.chatHistory.syncHead(hchat,0,-1,false).get();
                         hc.onNewChat(hchat);
                         loadChatUsers(hchat.chatUID);
                         Log.d(TAG, "Add new chat");
@@ -1112,7 +1226,7 @@ public class HalChatGroupChats {
 
         String msgQuery = "SELECT m.* FROM `groupChatsMessages` m " +
                 "INNER JOIN (SELECT chatId, MAX(msgId) as maxMsgId FROM `groupChatsMessages` " +
-                "WHERE `isDelete`=0 AND `commentMsg`=-1 AND `chatId` IN (" + chatIds.toString() + ") GROUP BY chatId) max_m " +
+                "WHERE `isDelete`=0 AND `commentMsg`=-1 AND `fromSpace`=0 AND `chatId` IN (" + chatIds.toString() + ") GROUP BY chatId) max_m " +
                 "ON m.chatId = max_m.chatId AND m.msgId = max_m.maxMsgId";
 
         Cursor msgCur = db.rawQuery(msgQuery, null);
@@ -1221,6 +1335,19 @@ public class HalChatGroupChats {
         return null;
     }
 
+    /**
+     * Сохраняет пароль чата и обновляет его строку в списке чатов. Свой новый чат может прийти по WS раньше пароля,
+     * тогда строка уже показана с «Введите пароль»
+     *
+     * @param chatId UID чата
+     * @param password Пароль чата
+     * @return void
+     */
+    protected void setPasswordChat(long chatId,String password) {
+        db.execSQL("UPDATE `groupChats` SET `password`=? WHERE `chatUID`=?",new String[]{password,String.valueOf(chatId)});
+        if(hc.chatListI!=null)hc.chatListI.onChatUpdated(getChatInfo(chatId));
+    }
+
     //Заход в новый чат по паролю
     protected CompletableFuture<Boolean> enterNewChatWithoutThread(long chatId,String origPassword,String password) {
 
@@ -1236,10 +1363,10 @@ public class HalChatGroupChats {
                     if (jsonObject.getInt("errorCode") == 0) {
                         Log.d(TAG, "Successful enter chat");
                         addNewChat(chatId).thenAccept(v->{
-                            db.execSQL("UPDATE `groupChats` SET `password`=? WHERE `chatUID`=?", new String[]{origPassword, String.valueOf(chatId)});
+                            setPasswordChat(chatId,origPassword);
                             HCChat hcchat = getChatInfo(chatId);
                             TaskExecutorManager.getInstance().submitDecrypt("chat"+chatId, () -> {
-                                while (loadLastMessagesWithoutThread(hcchat).get()) ;
+                                hc.chatHistory.syncHead(hcchat,0,-1,false).get();
                                 HCMessage lmsg=getLastMessage(hcchat);
                                 lmsg=decryptMessage(lmsg,getPasswordChat(chatId));
                                 hc.chatListI.onNewMessage(hcchat, lmsg);
@@ -1272,7 +1399,14 @@ public class HalChatGroupChats {
         return CompletableFuture.completedFuture(false);
     }
 
-    //Заход в чат по паролю
+    /**
+     * Заход по паролю в чат, который уже есть на устройстве
+     *
+     * @param uid UID чата
+     * @param origPassword Пароль чата, сохраняется после проверки
+     * @param password Хэш пароля для сервера
+     * @return Future: true - пароль подошёл, false - нет. Нет сети - завершается ошибкой
+     */
     protected CompletableFuture<Boolean> enterChatWithoutThread(long uid,String origPassword,String password) {
         Cursor chatCur=db.rawQuery("SELECT * FROM `groupChats` WHERE `chatUID`=?",new String[]{String.valueOf(uid)});
         if (chatCur.moveToFirst()) {
@@ -1291,10 +1425,10 @@ public class HalChatGroupChats {
                     try {
                         if (jsonObject.getInt("errorCode") == 0) {
                             Log.d(TAG, "Successful enter chat");
-                            db.execSQL("UPDATE `groupChats` SET `password`=? WHERE `chatUID`=?", new String[]{origPassword, String.valueOf(uid)});
+                            setPasswordChat(uid,origPassword);
                             HCChat hcchat = getChatInfo(chatId);
                             TaskExecutorManager.getInstance().submitDecrypt("chat"+uid, () -> {
-                                while (loadLastMessagesWithoutThread(hcchat).get()) ;
+                                hc.chatHistory.syncHead(hcchat,0,-1,false).get();
                                 HCMessage lmsg=getLastMessage(hcchat);
                                 lmsg=decryptMessage(lmsg,getPasswordChat(chatId));
                                 hc.chatListI.onNewMessage(hcchat, lmsg);
@@ -1312,8 +1446,8 @@ public class HalChatGroupChats {
                         future.complete(false);
                     }
                 }).exceptionally(error->{
-                    Log.e(TAG,"joinChat",error);
-                    future.complete(false);
+                    //Нет сети: экран пароля не должен писать «Пароль не подходит»
+                    future.completeExceptionally(error);
                     return null;
                 });
 
@@ -1348,91 +1482,28 @@ public class HalChatGroupChats {
     }
 
     /**
-     * Догружает во всех чатах (с паролем) сообщения после последнего сохранённого: всё, что пришло, пока не было сети
-     * или приложение было выгружено. Новые сообщения дают уведомления (звук только у последнего в пачке чата)
+     * Догрузка пропущенного во всех чатах (с паролем): последние 100 сообщений основного чата и пространств, где уже есть
+     * сообщения (HalChatHistory.syncAllHeads). Новые дают уведомления (звук только у последнего в пачке), дыры докачиваются в фоне
      *
-     * @return Future, завершается, когда все чаты догружены (ошибки отдельных чатов только пишутся в лог)
+     * @return Future, завершается, когда последние страницы загружены (ошибки отдельных чатов только пишутся в лог)
      */
     protected CompletableFuture<Void> syncMissedMessages() {
-        List<CompletableFuture<Void>> syncs=new ArrayList<>();
-        Cursor chatCur=db.rawQuery("SELECT * FROM `groupChats` WHERE `isDelete`=0 AND `password`!='-1'",null);
-        try {
-            if(chatCur.moveToFirst()) {
-                do {
-                    try {
-                        HCChat chat=HalChatGroupChats.getChatFromCursor(chatCur);
-                        HCMessage lmsg=getLastMessage(chat);
-                        long lastMessageId=lmsg==null?-1:lmsg.msgId;
-                        syncs.add(syncChatNewMessages(chat,lastMessageId,lmsg!=null));
-                    } catch (Exception e) {
-                        Log.e(TAG,"syncMissedMessages",e);
-                    }
-                } while (chatCur.moveToNext());
-            }
-        } finally {
-            chatCur.close();
-        }
-        return CompletableFuture.allOf(syncs.toArray(new CompletableFuture[0]));
+        return hc.chatHistory.syncAllHeads();
     }
 
     /**
-     * Догружает с сервера сообщения чата после lastMessageId (по 100 за запрос, пока не догрузит всё)
-     *
-     * @param chat Чат
-     * @param lastMessageId Последнее сообщение в БД, -1 если сообщений нет
-     * @param isNotify true - показывать уведомления о догруженных сообщениях (false при первой загрузке чата, чтобы не уведомлять о всей истории)
-     * @return Future, завершается после последней пачки. Ошибка сети не пробрасывается (только в лог), чтобы один чат не ронял общую догрузку
-     */
-    private CompletableFuture<Void> syncChatNewMessages(HCChat chat, long lastMessageId, boolean isNotify) {
-        JSONObject postData = new JSONObject();
-        try {
-            postData.put("chatId", chat.chatUID);
-            postData.put("limit", 100);
-            postData.put("start", lastMessageId);
-            postData.put("isNew",1);
-        } catch (JSONException e) {
-            Log.e(TAG,"syncChatNewMessages",e);
-            return CompletableFuture.completedFuture(null);
-        }
-
-        return hc.hcapi.apiReq("getMessages", postData).thenCompose(res -> {
-            try {
-                if (res.getInt("errorCode") == 0) {
-                    JSONArray msgs = res.getJSONArray("messages");
-
-                    insertMessagesBatch(msgs,chat,true,isNotify);
-
-                    if (msgs.length() == 100) {
-                        long newLastId = lastMessageId;
-                        for (int i = 0; i < msgs.length(); i++) {
-                            newLastId = Math.max(newLastId, msgs.getJSONObject(i).getLong("uid"));
-                        }
-                        if (newLastId > lastMessageId) {
-                            return syncChatNewMessages(chat, newLastId, isNotify);
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                Log.e(TAG, "Sync error", e);
-            }
-            return CompletableFuture.<Void>completedFuture(null);
-        }).exceptionally(error->{
-            Log.e(TAG,"Sync error chat "+chat.chatUID,error);
-            return null;
-        });
-    }
-
-    /**
-     * Сохраняет пачку сообщений с сервера одной транзакцией, новые передаёт дальше
+     * Сохраняет пачку сообщений с сервера одной транзакцией, новые передаёт дальше, у уже сохранённых обновляет число просмотров
      *
      * @param msgs Сообщения в JSON с сервера
      * @param chat Чат
      * @param isNew true - передать вставленные сообщения открытому чату
      * @param isNotify true - передать через hc.dispatchNewMessage (список чатов и уведомления), иначе только открытому чату
-     * @return void
+     * @return Сколько сообщений вставлено (новых для устройства), -1 - ошибка записи
      */
-    protected void insertMessagesBatch(JSONArray msgs, HCChat chat,boolean isNew,boolean isNotify) {
+    protected int insertMessagesBatch(JSONArray msgs, HCChat chat,boolean isNew,boolean isNotify) {
         List<HCMessage> insertedMessages=new ArrayList<>();
+        //Уже сохранённые: свежее число просмотров
+        Map<Long,Integer> views=new HashMap<>();
         boolean committed=false;
         synchronized(this) {
             db.beginTransaction();
@@ -1441,6 +1512,8 @@ public class HalChatGroupChats {
                     HCMessage msg = jsonMsgToHCMSG(msgs.getJSONObject(i));
                     if(addMessageToChatIfAbsent(msg)) {
                         insertedMessages.add(msg);
+                    } else if(msg.views>0) {
+                        views.put(msg.msgId,msg.views);
                     }
                 }
                 db.setTransactionSuccessful();
@@ -1453,7 +1526,9 @@ public class HalChatGroupChats {
             }
         }
 
-        if(!committed||!isNew)return;
+        if(!committed)return -1;
+        setMessagesViews(chat.chatUID,views);
+        if(!isNew)return insertedMessages.size();
         for(int i=0;i<insertedMessages.size();i++) {
             HCMessage message=insertedMessages.get(i);
             try {
@@ -1467,6 +1542,7 @@ public class HalChatGroupChats {
                 Log.e(TAG,"insertMessagesBatch dispatch",e);
             }
         }
+        return insertedMessages.size();
     }
 
     //Загрузка старых сообщений
@@ -1483,57 +1559,11 @@ public class HalChatGroupChats {
             if(oldMsg!=null) {
                 postData.put("start",oldMsg.msgId);
             }
-            hc.hcapi.apiReq("getMessages", postData).thenAccept(res->{
+            getMessagesReq(postData).thenAccept(res->{
                 try {
                     if(res.getInt("errorCode")==0) {
                         JSONArray msgs = res.getJSONArray("messages");
                         Log.d(TAG, "Successfully load messages: "+jsonMsgToHCMSG(msgs.getJSONObject(msgs.length()-1)).msgId+";"+oldMsg.msgId);
-
-                        for(int i=0;i<msgs.length();i++) {
-                            HCMessage msg=jsonMsgToHCMSG(msgs.getJSONObject(i));
-                            addMessageToChat(msg,false);
-                        }
-
-                        if(msgs.length()==100) {
-                            future.complete(true);
-                            return;
-                        }
-                        future.complete(false);
-                    } else {
-                        Log.e(TAG,"getMessages: "+ res);
-                        future.complete(false);
-                    }
-                } catch (Exception e) {
-                    Log.e(TAG,"getMessages",e);
-                    future.complete(false);
-                }
-            });
-        } catch (Exception e) {
-            Log.e(TAG,"loadLastMessages",e);
-            future.complete(false);
-        }
-        return future;
-    }
-
-    //Загрузка последнего сообщения чата
-    protected CompletableFuture<Boolean> loadLastMessagesWithoutThread(HCChat chat) {
-        CompletableFuture<Boolean> future=new CompletableFuture<>();
-        JSONObject postData=new JSONObject();
-
-        try {
-            postData.put("chatId",chat.chatUID);
-            postData.put("limit", 100);
-            postData.put("isNew","1");
-
-            if(lastChatIds.containsKey(chat.chatUID)&&lastChatIds.get(chat.chatUID)!=-1) {
-                postData.put("start",lastChatIds.get(chat.chatUID));
-            }
-
-            hc.hcapi.apiReq("getMessages", postData).thenAccept(res->{
-                try {
-                    if(res.getInt("errorCode")==0) {
-                        Log.d(TAG, "Successfully load messages");
-                        JSONArray msgs = res.getJSONArray("messages");
 
                         for(int i=0;i<msgs.length();i++) {
                             HCMessage msg=jsonMsgToHCMSG(msgs.getJSONObject(i));
@@ -1694,31 +1724,169 @@ public class HalChatGroupChats {
         return future;
     }
 
-    protected CompletableFuture<Boolean> readMessage(long chatId,long msgId) {
-        CompletableFuture<Boolean> future=new CompletableFuture<>();
+    /**
+     * Чужие сообщения были на экране (viewMessages): сервер ставит просмотр, галочку (действие 7) и поднимает позицию прочитанного (действие 20).
+     * Позиции из ответа и свой новый просмотр сразу применяются локально
+     *
+     * @param chatId UID чата
+     * @param msgIds UID сообщений, до 100
+     * @return Future: true - сервер принял, false - сервер отказал (повтор не поможет). Обрыв сети - исключение
+     */
+    public CompletableFuture<Boolean> viewMessages(long chatId,List<Long> msgIds) {
+        JSONObject postData=new JSONObject();
         try {
-            JSONObject postData=new JSONObject();
             postData.put("chatId",chatId);
-            postData.put("msgId",msgId);
-            hc.hcapi.apiReq("readMessage",postData).thenAccept(res->{
-                if(res.optInt("errorCode",-1)==0) {
-                    markMessageRead(chatId,msgId);
-                    future.complete(true);
-                } else {
-                    Log.e(TAG,"readMessage: "+res.optString("error"));
-                    future.complete(false);
-                }
-            }).exceptionally(error->{
-                Log.e(TAG,"readMessage",error);
-                future.completeExceptionally(error);
-                return null;
-            });
-        } catch(JSONException error) {
-            future.completeExceptionally(error);
+            postData.put("msgIds",TextUtils.join(",",msgIds));
+        } catch(JSONException e) {
+            return CompletableFuture.completedFuture(false);
         }
-        return future;
+        //Число до запроса: действие 21 с точным числом может прийти раньше ответа, тогда +1 уже учтён
+        Map<Long,Integer> before=getStoredViews(msgIds);
+        return hc.hcapi.apiReq("viewMessages",postData).thenApply(res->{
+            if(res.optInt("errorCode",-1)!=0) {
+                Log.e(TAG,"viewMessages: "+res.optString("error"));
+                return false;
+            }
+            applyReadPositions(chatId,res.optLong("lastReaded",0),res.optJSONObject("positions"));
+            JSONArray viewed=res.optJSONArray("viewed");
+            Map<Long,Integer> views=new HashMap<>();
+            for(int i=0;viewed!=null&&i<viewed.length();i++) {
+                long id=viewed.optLong(i);
+                views.put(id,before.getOrDefault(id,0)+1);
+            }
+            setMessagesViews(chatId,views);
+            return true;
+        });
     }
 
+    /**
+     * Свежие числа просмотров для страницы ленты, показанной из БД. Догрузка берёт только новые сообщения, поэтому у сохранённых
+     * views иначе меняется лишь действием 21 (только WS). Веб так же берёт страницу через getMessages при каждом открытии.
+     * Ответ идёт в insertMessagesBatch: у сохранённых обновляется views (открытый чат получает onMessagesViews), недостающие сохраняются без показа
+     *
+     * @param chatId UID чата
+     * @param fromSpace uid пространства, 0 - основной чат
+     * @param commentMsg UID поста для комментариев, -1 - лента
+     * @param newestMsgId Самое новое сообщение страницы: берутся до 100 сообщений до него включительно
+     * @return Future, ошибки только в лог
+     */
+    public CompletableFuture<Void> refreshPageViews(long chatId,long fromSpace,long commentMsg,long newestMsgId) {
+        HCChat chat=getChatInfo(chatId);
+        if(chat==null||newestMsgId<=0)return CompletableFuture.completedFuture(null);
+        JSONObject postData=new JSONObject();
+        try {
+            postData.put("chatId",chatId);
+            postData.put("limit",100);
+            //start - строго меньше
+            postData.put("start",newestMsgId+1);
+            if(fromSpace!=0)postData.put("spaceId",fromSpace);
+            if(commentMsg!=-1)postData.put("postId",commentMsg);
+        } catch (JSONException e) {
+            Log.e(TAG,"refreshPageViews",e);
+            return CompletableFuture.completedFuture(null);
+        }
+        return getMessagesReq(postData).handle((res,error)->{
+            if(error!=null||res.optInt("errorCode",-1)!=0) {
+                Log.e(TAG,"refreshPageViews: "+(error!=null?error:res.optString("error")));
+                return null;
+            }
+            JSONArray msgs=res.optJSONArray("messages");
+            if(msgs!=null)insertMessagesBatch(msgs,chat,false,false);
+            return null;
+        });
+    }
+
+    /**
+     * Позиции прочитанного из ответа viewMessages (только растут)
+     *
+     * @param chatId UID чата
+     * @param lastReaded Позиция основного чата
+     * @param positions spaceUid => позиция, может быть null
+     * @return void
+     */
+    private void applyReadPositions(long chatId,long lastReaded,JSONObject positions) {
+        if(lastReaded>0)setLastSeen(chatId,lastReaded);
+        if(positions==null)return;
+        Iterator<String> keys=positions.keys();
+        while(keys.hasNext()) {
+            String key=keys.next();
+            long spaceUid=Long.parseLong(key);
+            long pos=positions.optLong(key,0);
+            if(spaceUid!=0&&pos>0)hc.chatSpaces.setLastReaded(chatId,spaceUid,pos);
+        }
+    }
+
+    /**
+     * Числа просмотров сообщений в БД одним запросом
+     *
+     * @param msgIds UID сообщений (до 100)
+     * @return msgId => число (сообщений, которых нет в БД, нет в ответе)
+     */
+    private Map<Long,Integer> getStoredViews(List<Long> msgIds) {
+        Map<Long,Integer> out=new HashMap<>();
+        if(msgIds.isEmpty())return out;
+        String[] args=new String[msgIds.size()];
+        for(int i=0;i<args.length;i++)args[i]=String.valueOf(msgIds.get(i));
+        Cursor cur=db.rawQuery("SELECT `msgId`,`views` FROM `groupChatsMessages` WHERE `msgId` IN ("+TextUtils.join(",",Collections.nCopies(args.length,"?"))+")",args);
+        while(cur.moveToNext())out.put(cur.getLong(0),cur.getInt(1));
+        cur.close();
+        return out;
+    }
+
+    /**
+     * Новые числа просмотров: в БД только растут (ответы и действия 21 приходят в любом порядке), открытый чат получает изменённые
+     *
+     * @param chatId UID чата
+     * @param views msgId => число просмотров
+     * @return void
+     */
+    protected void setMessagesViews(long chatId,Map<Long,Integer> views) {
+        if(views.isEmpty())return;
+        Map<Long,Integer> changed=new HashMap<>();
+        synchronized(this) {
+            SQLiteStatement st=db.compileStatement("UPDATE `groupChatsMessages` SET `views`=? WHERE `chatId`=? AND `msgId`=? AND `views`<?");
+            for(Map.Entry<Long,Integer> e:views.entrySet()) {
+                st.bindLong(1,e.getValue());
+                st.bindLong(2,chatId);
+                st.bindLong(3,e.getKey());
+                st.bindLong(4,e.getValue());
+                if(st.executeUpdateDelete()>0)changed.put(e.getKey(),e.getValue());
+            }
+            st.close();
+        }
+        if(!changed.isEmpty()&&hc.chatInterface!=null)hc.chatInterface.onMessagesViews(chatId,changed);
+    }
+
+    /**
+     * Действие 21 (только WS): data {"uid сообщения": число просмотров}
+     *
+     * @param chatId UID чата
+     * @param data data действия
+     * @return void
+     */
+    protected void onViewsAction(long chatId,String data) {
+        Map<Long,Integer> views=new HashMap<>();
+        try {
+            JSONObject counts=new JSONObject(data);
+            Iterator<String> keys=counts.keys();
+            while(keys.hasNext()) {
+                String key=keys.next();
+                views.put(Long.parseLong(key),counts.getInt(key));
+            }
+        } catch(JSONException|NumberFormatException e) {
+            Log.e(TAG,"Действие 21: "+data,e);
+            return;
+        }
+        setMessagesViews(chatId,views);
+    }
+
+    /**
+     * Действие 7: сообщение прочитали впервые. Число просмотров не меняет: 7 приходит и без просмотра, точное число даёт действие 21
+     *
+     * @param chatId UID чата
+     * @param msgId UID сообщения
+     * @return void
+     */
     protected synchronized void markMessageRead(long chatId,long msgId) {
         ContentValues values=new ContentValues();
         values.put("isReceived",1);
@@ -1769,11 +1937,13 @@ public class HalChatGroupChats {
     protected HCMessage jsonMsgToHCMSG(JSONObject msg) throws JSONException {
         HCMessage message=new HCMessage(
                 -1,msg.getLong("uid"),msg.getLong("fromChat"),msg.getLong("fromId"),
-                msg.getLong("time"),msg.getLong("answerMsg"),msg.getLong("commentMsg"),
+                msg.getLong("time"),msg.getLong("answerMsg"),msg.getLong("commentMsg"),msg.optLong("fromSpace",0),
                 msg.getString("message"),msg.getJSONArray("attachments"),msg.getString("soundMsg"),
                 msg.getString("dataBot"),msg.getString("recordMic"), HalChatFunctionsLib.hexStringToByteArray(msg.getString("encryptId")),
                 false,true,msg.getBoolean("isReaded"),msg.getInt("type"),msg.getLong("fromId")==userId,true,
-                msg.isNull("data") ? null:msg.getJSONObject("data"),0,msg.getLong("pixelId"),msg.getBoolean("isPinned"),msg.getLong("v")
+                msg.isNull("data") ? null:msg.getJSONObject("data"),0,msg.getLong("pixelId"),msg.getBoolean("isPinned"),msg.getLong("v"),
+                //getMessage и WS отдают без views - 0, editMessage берёт большее из БД
+                msg.optInt("views",0)
         );
         message.setReactions(
                 parseMessageReactions(msg.optJSONObject("reactions")),
@@ -1982,7 +2152,7 @@ public class HalChatGroupChats {
      * @param chatId UID чата
      * @return void
      */
-    private void notifyChatListUpdated(long chatId) {
+    protected void notifyChatListUpdated(long chatId) {
         ChatListI listI=hc.chatListI;
         if(listI==null)return;
         HCChat chat=getChatInfo(chatId);
@@ -2045,16 +2215,18 @@ public class HalChatGroupChats {
             //deleteMessageById(message.msgId);
             //addMessageToChat(message);
             message=deencryptMessage(message,getPasswordChat(message.chatId));
+            //getMessage и WS отдают сообщение без просмотров, а их число только растёт
+            message.views=Math.max(message.views,getStoredViews(Collections.singletonList(message.msgId)).getOrDefault(message.msgId,0));
             boolean ownsTransaction=!db.inTransaction();
             if(ownsTransaction) {
                 db.beginTransaction();
             }
             try {
-                db.execSQL("UPDATE `groupChatsMessages` SET `message`=?, `encryptId`=?, `attachments`=?, `time`=?, `answerMsg`=?, `commentMsg`=?, `type`=?, `soundMsg`=?, `recordMic`=?, `isSended`=?, `isReceived`=?, `isHalEnc`=?, `isPinned`=?, `data`=?, `v`=? WHERE `msgId`=? AND `isDelete`=0",new Object[]{
+                db.execSQL("UPDATE `groupChatsMessages` SET `message`=?, `encryptId`=?, `attachments`=?, `time`=?, `answerMsg`=?, `commentMsg`=?, `type`=?, `soundMsg`=?, `recordMic`=?, `isSended`=?, `isReceived`=?, `isHalEnc`=?, `isPinned`=?, `data`=?, `v`=?, `views`=? WHERE `msgId`=? AND `isDelete`=0",new Object[]{
                         message.message, message.encryptId, message.attachments.toString(), String.valueOf(message.time), String.valueOf(message.answerMsg), String.valueOf(message.commentMsg),
                         String.valueOf(message.type), message.soundMsg, message.recordMic,message.isSended?"1":"0",message.isReceived?"1":"0",
                         message.isHalEnc?"1":"0", message.isPinned?"1":"0",
-                        message.data==null?null:message.data.toString(),String.valueOf(message.v),String.valueOf(message.msgId)
+                        message.data==null?null:message.data.toString(),String.valueOf(message.v),String.valueOf(message.views),String.valueOf(message.msgId)
                 });
                 storeMessageReactions(message);
                 if(ownsTransaction) {
@@ -2087,7 +2259,8 @@ public class HalChatGroupChats {
     protected synchronized boolean addMessageToChatIfAbsent(HCMessage msg) throws JSONException {
         if(!hasStoredMessageById(msg.msgId)) {
             if(readMessages.remove(msg.msgId))msg.isReceived=true;
-            if(!lastChatIds.containsKey(msg.chatId)||msg.msgId>lastChatIds.get(msg.chatId)) {
+            //lastChatIds - начало догрузки основного чата: сообщение пространства с большим uid скрыло бы пропущенные
+            if(msg.fromSpace==0&&(!lastChatIds.containsKey(msg.chatId)||msg.msgId>lastChatIds.get(msg.chatId))) {
                 lastChatIds.put(msg.chatId,msg.msgId);
             }
             //Вложения и голосовые не скачиваются заранее: только при показе в чате или по нажатию (MessageAdapter)
@@ -2101,12 +2274,12 @@ public class HalChatGroupChats {
             }
             try {
                 db.execSQL("INSERT OR IGNORE INTO `groupChatsMessages` (`msgId`, `chatId`, `fromId`, `message`, `encryptId`, `attachments`, `time`, `isDelete`, `answerMsg`," +
-                                " `commentMsg`, `type`, `soundMsg`, `dataBot`, `recordMic`, `isSended`, `isReceived`, `isHalEnc`, `data`, `shareId`, `pixelId`, `isPinned`, `v`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                " `commentMsg`, `type`, `soundMsg`, `dataBot`, `recordMic`, `isSended`, `isReceived`, `isHalEnc`, `data`, `shareId`, `pixelId`, `isPinned`, `v`, `fromSpace`, `views`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         new Object[]{String.valueOf(msg.msgId),String.valueOf(msg.chatId),String.valueOf(msg.fromId),msg.message,
                                 msg.encryptId,msg.attachments.toString(),String.valueOf(msg.time),msg.isDelete?"1":"0",
                                 String.valueOf(msg.answerMsg),String.valueOf(msg.commentMsg),String.valueOf(msg.type),msg.soundMsg,
                                 msg.dataBot,msg.recordMic,msg.isSended?"1":"0",msg.isReceived?"1":"0",msg.isHalEnc?"1":"0",msg.data==null?null:msg.data.toString(),
-                                String.valueOf(msg.shareId),String.valueOf(msg.pixelId),msg.isPinned?"1":"0",String.valueOf(msg.v)});
+                                String.valueOf(msg.shareId),String.valueOf(msg.pixelId),msg.isPinned?"1":"0",String.valueOf(msg.v),String.valueOf(msg.fromSpace),String.valueOf(msg.views)});
                 storeMessageReactions(msg);
                 if(ownsTransaction) {
                     db.setTransactionSuccessful();
@@ -2187,8 +2360,10 @@ public class HalChatGroupChats {
         v=msgCur.getLong(msgCur.getColumnIndex("v"));
         isPinned=msgCur.getInt(msgCur.getColumnIndex("isPinned"))==1;
 
-        HCMessage result=new HCMessage(uid,msgId,chatId,fromId,time,answerMsg,commentMsg,message,attachments,soundMsg,dataBot,recordMic,encryptId,isDelete,isSended,isReceived,type,userId==fromId,isHalEnc,
-                data,0,pixelId,isPinned,v);
+        long fromSpace=msgCur.getLong(msgCur.getColumnIndexOrThrow("fromSpace"));
+        int views=msgCur.getInt(msgCur.getColumnIndexOrThrow("views"));
+        HCMessage result=new HCMessage(uid,msgId,chatId,fromId,time,answerMsg,commentMsg,fromSpace,message,attachments,soundMsg,dataBot,recordMic,encryptId,isDelete,isSended,isReceived,type,userId==fromId,isHalEnc,
+                data,0,pixelId,isPinned,v,views);
         loadMessageReactions(result,userId);
         if(type==4) {
             result.selectedPollVariant=getSelectedPollVariant(chatId,msgId);
@@ -2198,7 +2373,7 @@ public class HalChatGroupChats {
     }
 
     public HCMessage getLastMessage(HCChat chat) throws JSONException {
-        Cursor msgCur=db.rawQuery("SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND `isDelete`=0 ORDER BY `msgId` DESC LIMIT 1",new String[]{String.valueOf(chat.chatUID)});
+        Cursor msgCur=db.rawQuery("SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND `fromSpace`=0 AND `isDelete`=0 ORDER BY `msgId` DESC LIMIT 1",new String[]{String.valueOf(chat.chatUID)});
         if(msgCur.moveToLast()) {
             return getMessageFromCursor(msgCur,userId);
         }
@@ -2207,9 +2382,9 @@ public class HalChatGroupChats {
     }
 
     //Unread
-    //Непрочитанные: после lastSeen чата, не мои, не комментарии, не удалённые. Параметр ? - мой id
+    //Непрочитанные: после lastSeen чата, только основной чат, не мои, не комментарии, не удалённые. Параметр ? - мой id
     private static final String UNREAD_FROM=" FROM `groupChatsMessages` m INNER JOIN `groupChats` c ON c.`chatUID`=m.`chatId`" +
-            " WHERE c.`isDelete`=0 AND m.`msgId`>c.`lastSeen` AND m.`fromId`!=? AND m.`commentMsg`=-1 AND m.`isDelete`=0";
+            " WHERE c.`isDelete`=0 AND m.`msgId`>c.`lastSeen` AND m.`fromId`!=? AND m.`commentMsg`=-1 AND m.`fromSpace`=0 AND m.`isDelete`=0";
 
     private int queryUnreadCount(String sql,String... args) {
         Cursor cur=db.rawQuery(sql,args);
@@ -2226,6 +2401,22 @@ public class HalChatGroupChats {
      */
     public int getUnreadCount(long chatId) {
         return queryUnreadCount("SELECT COUNT(*)"+UNREAD_FROM+" AND m.`chatId`=?",String.valueOf(userId),String.valueOf(chatId));
+    }
+
+    /**
+     * Первое чужое сообщение после позиции прочитанного (с него открывается чат, над ним полоска)
+     *
+     * @param chatId UID чата
+     * @param fromSpace uid пространства, 0 - основной чат
+     * @param position Позиция прочитанного
+     * @return UID сообщения, -1 - непрочитанных в БД нет
+     */
+    public long getFirstUnreadMessageId(long chatId,long fromSpace,long position) {
+        Cursor cur=db.rawQuery("SELECT IFNULL(MIN(`msgId`),-1) FROM `groupChatsMessages` WHERE `chatId`=? AND `fromSpace`=? AND `commentMsg`=-1 AND `isDelete`=0 AND `fromId`!=? AND `msgId`>?",
+                new String[]{String.valueOf(chatId),String.valueOf(fromSpace),String.valueOf(userId),String.valueOf(position)});
+        long out=cur.moveToFirst()?cur.getLong(0):-1;
+        cur.close();
+        return out;
     }
 
     /**
@@ -2281,7 +2472,7 @@ public class HalChatGroupChats {
     }
 
     public HCMessage getFirstMessage(HCChat chat) throws JSONException {
-        Cursor msgCur=db.rawQuery("SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND `isDelete`=0 ORDER BY `msgId` ASC LIMIT 1",new String[]{String.valueOf(chat.chatUID)});
+        Cursor msgCur=db.rawQuery("SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND `fromSpace`=0 AND `isDelete`=0 ORDER BY `msgId` ASC LIMIT 1",new String[]{String.valueOf(chat.chatUID)});
         if(msgCur.moveToLast()) {
             return getMessageFromCursor(msgCur,userId);
         }
@@ -2345,73 +2536,90 @@ public class HalChatGroupChats {
         return null;
     }
 
-    protected ArrayList<HCMessage> getChatLastMessages(long chatId,long commentMsg,int count,boolean is_decrypt) {
+    /**
+     * Условие «место» сообщений: комментарии поста (лежат в пространстве поста, commentMsg уникален в чате) или лента пространства
+     *
+     * @param fromSpace uid пространства, 0 - основной чат
+     * @param commentMsg id поста, -1 - не комментарии
+     * @return Часть WHERE (числа подставлены, без параметров)
+     */
+    protected static String placeWhere(long fromSpace,long commentMsg) {
+        if(commentMsg!=-1)return "`commentMsg`="+commentMsg;
+        return "`fromSpace`="+fromSpace+" AND `commentMsg`=-1";
+    }
+
+    protected ArrayList<HCMessage> getChatLastMessages(long chatId,long fromSpace,long commentMsg,int count,boolean is_decrypt) {
         //FUA Проверку есть ли именно этот пользователь в чате
-        Cursor msgCur=db.rawQuery("SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND `commentMsg`=? AND `isDelete`=0 ORDER BY `msgId` DESC LIMIT ?",new String[]{String.valueOf(chatId),String.valueOf(commentMsg),String.valueOf(count)});
+        Cursor msgCur=db.rawQuery("SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND "+placeWhere(fromSpace,commentMsg)+" AND `isDelete`=0 ORDER BY `msgId` DESC LIMIT ?",new String[]{String.valueOf(chatId),String.valueOf(count)});
+        return readMessages(msgCur,chatId,is_decrypt);
+    }
+
+    protected ArrayList<HCMessage> getChatLastMessages(long chatId,long fromSpace,long commentMsg,int count,boolean is_decrypt,long msgId) {
+        //FUA Проверку есть ли именно этот пользователь в чате
+        Cursor msgCur=db.rawQuery("SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND "+placeWhere(fromSpace,commentMsg)+" AND `isDelete`=0 AND `msgId`<? ORDER BY `msgId` DESC LIMIT ?",new String[]{String.valueOf(chatId),String.valueOf(msgId),String.valueOf(count)});
+        return readMessages(msgCur,chatId,is_decrypt);
+    }
+
+    protected ArrayList<HCMessage> getChatNextMessages(long chatId,long fromSpace,long commentMsg,int count,boolean is_decrypt,long msgId) {
+        //FUA Проверку есть ли именно этот пользователь в чате
+        Cursor msgCur=db.rawQuery("SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND "+placeWhere(fromSpace,commentMsg)+" AND `isDelete`=0 AND `msgId`>? ORDER BY `msgId` ASC LIMIT ?",new String[]{String.valueOf(chatId),String.valueOf(msgId),String.valueOf(count)});
+        return readMessages(msgCur,chatId,is_decrypt);
+    }
+
+    /**
+     * Читает сообщения из курсора и закрывает его. Расшифровка HalEnc всегда, старого формата - по is_decrypt
+     *
+     * @param msgCur Курсор по groupChatsMessages
+     * @param chatId UID чата
+     * @param is_decrypt Расшифровать старый формат
+     * @return Сообщения в порядке курсора
+     */
+    private ArrayList<HCMessage> readMessages(Cursor msgCur,long chatId,boolean is_decrypt) {
         ArrayList<HCMessage> out=new ArrayList<>();
         String password=getPasswordChat(chatId);
-        if(msgCur.moveToFirst()) {
-            do {
-                HCMessage msg=getMessageFromCursor(msgCur,userId);
-                if(is_decrypt) {
-                    msg=decryptMessage(msg,password);
-                }
-                if(msg.isHalEnc) {
-                    msg=deencryptMessage(msg,password);
-                }
-                out.add(msg);
-            } while (msgCur.moveToNext());
+        while(msgCur.moveToNext()) {
+            HCMessage msg=getMessageFromCursor(msgCur,userId);
+            if(is_decrypt)msg=decryptMessage(msg,password);
+            if(msg.isHalEnc)msg=deencryptMessage(msg,password);
+            out.add(msg);
         }
         msgCur.close();
         return out;
     }
 
-    protected ArrayList<HCMessage> getChatLastMessages(long chatId,long commentMsg,int count,boolean is_decrypt,long msgId) {
-        //FUA Проверку есть ли именно этот пользователь в чате
-        Cursor msgCur=db.rawQuery("SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND `commentMsg`=? AND `isDelete`=0 AND `msgId`<? ORDER BY `msgId` DESC LIMIT ?",new String[]{String.valueOf(chatId),String.valueOf(commentMsg),String.valueOf(msgId),String.valueOf(count)});
-        ArrayList<HCMessage> out=new ArrayList<>();
-        String password=getPasswordChat(chatId);
-        if(msgCur.moveToFirst()) {
-            do {
-                HCMessage msg=getMessageFromCursor(msgCur,userId);
-                if(is_decrypt) {
-                    msg=decryptMessage(msg,password);
+    /**
+     * Все фото места чата из БД, старые первыми. Вызывать не из главного потока
+     *
+     * @param chatId UID чата
+     * @param fromSpace uid пространства, 0 - основной чат
+     * @param commentMsg id поста, -1 - не комментарии
+     * @return Фото; файлы, о которых ещё нет информации, пропущены
+     */
+    protected List<HCPhoto> getChatPhotos(long chatId,long fromSpace,long commentMsg) {
+        List<HCPhoto> out=new ArrayList<>();
+        Cursor cur=db.rawQuery("SELECT `msgId`,`attachments` FROM `groupChatsMessages` WHERE `chatId`=? AND "+placeWhere(fromSpace,commentMsg)
+                +" AND `isDelete`=0 AND `msgId`>0 AND `attachments`!='[]' ORDER BY `msgId` ASC",new String[]{String.valueOf(chatId)});
+        while(cur.moveToNext()) {
+            try {
+                JSONArray ids=new JSONArray(cur.getString(1));
+                for(int i=0;i<ids.length();i++) {
+                    String id=ids.optString(i,"");
+                    if(id.isEmpty()||id.equals("-1"))continue;
+                    HDFile file=hc.hd.getHDFileById(id);
+                    if(file!=null&&MessageAttachments.isImage(file))out.add(new HCPhoto(cur.getLong(0),id));
                 }
-                if(msg.isHalEnc) {
-                    msg=deencryptMessage(msg,password);
-                }
-                out.add(msg);
-            } while (msgCur.moveToNext());
+            } catch (JSONException e) {
+                Log.e(TAG,"getChatPhotos",e);
+            }
         }
-        msgCur.close();
+        cur.close();
         return out;
     }
 
-    protected ArrayList<HCMessage> getChatNextMessages(long chatId,long commentMsg,int count,boolean is_decrypt,long msgId) {
-        //FUA Проверку есть ли именно этот пользователь в чате
-        Cursor msgCur=db.rawQuery("SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND `commentMsg`=? AND `isDelete`=0 AND `msgId`>? ORDER BY `msgId` ASC LIMIT ?",new String[]{String.valueOf(chatId),String.valueOf(commentMsg),String.valueOf(msgId),String.valueOf(count)});
-        ArrayList<HCMessage> out=new ArrayList<>();
-        String password=getPasswordChat(chatId);
-        if(msgCur.moveToFirst()) {
-            do {
-                HCMessage msg=getMessageFromCursor(msgCur,userId);
-                if(is_decrypt) {
-                    msg=decryptMessage(msg,password);
-                }
-                if(msg.isHalEnc) {
-                    msg=deencryptMessage(msg,password);
-                }
-                out.add(msg);
-            } while (msgCur.moveToNext());
-        }
-        msgCur.close();
-        return out;
-    }
-
-    protected HCMessage getLocalMessage(long chatId,long commentMsg,long msgId) {
+    protected HCMessage getLocalMessage(long chatId,long fromSpace,long commentMsg,long msgId) {
         Cursor msgCur=db.rawQuery(
-                "SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND `commentMsg`=? AND `msgId`=? AND `isDelete`=0 LIMIT 1",
-                new String[]{String.valueOf(chatId),String.valueOf(commentMsg),String.valueOf(msgId)}
+                "SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND "+placeWhere(fromSpace,commentMsg)+" AND `msgId`=? AND `isDelete`=0 LIMIT 1",
+                new String[]{String.valueOf(chatId),String.valueOf(msgId)}
         );
         HCMessage message=null;
         if(msgCur.moveToFirst()) {
@@ -2438,16 +2646,16 @@ public class HalChatGroupChats {
         return out;
     }
 
-    protected void buildLocalMessageSearchIndex(long chatId, long commentMsg, Consumer<Map<Long,String>> onBatch) {
+    protected void buildLocalMessageSearchIndex(long chatId, long fromSpace, long commentMsg, Consumer<Map<Long,String>> onBatch) {
         Map<Long,String> batch=new LinkedHashMap<>();
         String password=getPasswordChat(chatId);
         int failedMessages=0;
         Cursor cursor=db.rawQuery(
                 "SELECT `msgId`,`fromId`,`message`,`encryptId`,`isHalEnc`,`v` "
                         +"FROM `groupChatsMessages` "
-                        +"WHERE `chatId`=? AND `commentMsg`=? AND `isDelete`=0 "
+                        +"WHERE `chatId`=? AND "+placeWhere(fromSpace,commentMsg)+" AND `isDelete`=0 "
                         +"ORDER BY `msgId` DESC",
-                new String[]{String.valueOf(chatId),String.valueOf(commentMsg)}
+                new String[]{String.valueOf(chatId)}
         );
 
         try {
@@ -2501,6 +2709,42 @@ public class HalChatGroupChats {
         }
         onBatch.accept(new LinkedHashMap<>(batch));
         batch.clear();
+    }
+
+    /**
+     * Тексты сообщений всех чатов с паролем (лента, пространства, комментарии) для общего поиска, новые первыми.
+     * Долгая работа: вызывать не в UI-потоке, прерывание потока останавливает чтение
+     *
+     * @param onBatch Получает очередную пачку (до MESSAGE_SEARCH_INDEX_BATCH_SIZE)
+     * @return void
+     */
+    protected void readMessageTexts(Consumer<List<LocalMessageText>> onBatch) {
+        long beforeId=Long.MAX_VALUE;
+        int count;
+        do {
+            count=0;
+            List<LocalMessageText> batch=new ArrayList<>();
+            Cursor cur=db.rawQuery("SELECT m.`msgId`,m.`chatId`,m.`fromId`,m.`fromSpace`,m.`commentMsg`,m.`time`,m.`message`,m.`encryptId`,m.`isHalEnc`,m.`v`,c.`password`"
+                    +" FROM `groupChatsMessages` m INNER JOIN `groupChats` c ON c.`chatUID`=m.`chatId`"
+                    +" WHERE c.`isDelete`=0 AND c.`password`!='-1' AND m.`isDelete`=0 AND m.`message`!='' AND m.`msgId`<?"
+                    +" ORDER BY m.`msgId` DESC LIMIT ?",new String[]{String.valueOf(beforeId),String.valueOf(MESSAGE_SEARCH_INDEX_BATCH_SIZE)});
+            try {
+                while(cur.moveToNext()) {
+                    if(Thread.currentThread().isInterrupted())return;
+                    count++;
+                    beforeId=cur.getLong(0);
+                    try {
+                        String text=decryptStoredMessageText(cur.getString(6),getEncryptIdFromCursor(cur,7),cur.getInt(8)==1,cur.getLong(1),cur.getLong(2),cur.getLong(9),cur.getString(10));
+                        batch.add(new LocalMessageText(beforeId,cur.getLong(1),cur.getLong(2),cur.getLong(3),cur.getLong(4),cur.getLong(5),text));
+                    } catch(Exception e) {
+                        Log.w(TAG,"readMessageTexts: "+beforeId,e);
+                    }
+                }
+            } finally {
+                cur.close();
+            }
+            if(!batch.isEmpty())onBatch.accept(batch);
+        } while(count==MESSAGE_SEARCH_INDEX_BATCH_SIZE);
     }
 
     /**
@@ -2830,9 +3074,8 @@ public class HalChatGroupChats {
                     JSONObject user;
                     HNUser hnuser;
                     HCUser hcuser;
-                    if (users.length() > 0) {
-                        lastId = users.getJSONObject(users.length() - 1).getLong("uid");
-                    }
+                    //Конец списка - только по lastId: страница бывает короче countLoad и не последней
+                    lastId = jsonObject.optLong("lastId", -1);
                     for (i = 0; i < users.length(); i++) {
                         user = users.getJSONObject(i);
                         hnuser = new HNUser(-1, user.getLong("id"), user.getString("nickname"), user.getString("icon"), user.getInt("isBot") == 1, hc.hd.getFileById(user.getString("icon")).get().getAbsolutePath());
@@ -2842,9 +3085,10 @@ public class HalChatGroupChats {
                         Log.e(TAG, "Add user: " + hcuser.chatId + ":" + hcuser.toId + ":" + hcuser.id + ":" + hnuser.nickname);
                     }
                     Log.e(TAG, "LAST_ID: " + lastId);
-                    if(users.length()<countLoad) {
-                        break;
-                    }
+                    if(lastId<=0)break;
+                } else {
+                    Log.e(TAG, "getChatUsers: " + jsonObject.optString("error"));
+                    break;
                 }
             } catch (Exception e) {
                 Log.e(TAG, "Error in loadChatUser", e);
@@ -2877,6 +3121,14 @@ public class HalChatGroupChats {
         return chat;
     }
 
+    /**
+     * Сохраняет настройки чата по одной. Итог каждой - в её isSaved и error. Нет сети - остальные не отправляются
+     *
+     * @param chat Чат, сохранённое меняется и в нём
+     * @param updateChatSettingList Что изменить: name, id, public, type
+     * @param endFunc Вызывается в фоновом потоке, когда всё отправлено
+     * @return void
+     */
     protected void updateChatSettings(HCChat chat,List<UpdateChatSetting> updateChatSettingList, Function<HCChat,Void> endFunc) {
         TaskExecutorManager.getInstance().submitSend("updateSettingsChat:chatId:"+chat.chatUID,()->{
             HCChat nc=chat;
@@ -2911,6 +3163,10 @@ public class HalChatGroupChats {
                     if (jsonObject.getInt("errorCode") == 0) {
                         Log.e(TAG, "Successful update setting");
                         nc=updateLocalChatSetting(nc,updateChatSetting);
+                        updateChatSetting.isSaved=true;
+                    } else {
+                        updateChatSetting.error=jsonObject.optString("error");
+                        Log.e(TAG,apiReq+": "+updateChatSetting.error);
                     }
                 } catch (Exception e) {
                     Log.e(TAG,"Error in updateChatSettings",e);
@@ -2997,6 +3253,7 @@ public class HalChatGroupChats {
                 postData.put("v", msg.v);
                 postData.put("chatId", msg.chatId);
                 postData.put("variants",variantsJSON);
+                if(msg.fromSpace!=0)postData.put("spaceId",msg.fromSpace);
 
                 msg.type=4;
 
@@ -3015,6 +3272,8 @@ public class HalChatGroupChats {
             postData.put("v",msg.v);
             postData.put("chatId",msg.chatId);
             postData.put("commentMsg",msg.commentMsg);
+            //Комментарий сервер кладёт в пространство поста сам
+            if(msg.fromSpace!=0&&msg.commentMsg==-1)postData.put("spaceId",msg.fromSpace);
             postData.put("soundMsg",-1);
             if(msg.dataBot!=null&&!msg.dataBot.isEmpty()&&!"-1".equals(msg.dataBot)) {
                 JSONObject dataBot=new JSONObject(msg.dataBot);
@@ -3064,9 +3323,9 @@ public class HalChatGroupChats {
         }
 
         db.execSQL("INSERT INTO `sendMessages` (`chatId`, `fromId`, `answerMsg`, `commentMsg`, `message`, `soundMsg`, `dataBot`, `recordMic`, `encryptId`," +
-                "`type`, `data`, `shareId`, `pixelId`, `v`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",new Object[]{String.valueOf(msg.chatId),String.valueOf(msg.fromId),
+                "`type`, `data`, `shareId`, `pixelId`, `v`, `fromSpace`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",new Object[]{String.valueOf(msg.chatId),String.valueOf(msg.fromId),
         String.valueOf(msg.answerMsg),String.valueOf(msg.commentMsg),msg.message,String.valueOf(msg.soundMsg),msg.dataBot,msg.recordMic,msg.encryptId,
-        String.valueOf(msg.type),queueData.toString(),String.valueOf(msg.shareId),String.valueOf(msg.pixelId),String.valueOf(msg.v)});
+        String.valueOf(msg.type),queueData.toString(),String.valueOf(msg.shareId),String.valueOf(msg.pixelId),String.valueOf(msg.v),String.valueOf(msg.fromSpace)});
 
         checkSendMessages();
     }
@@ -3080,12 +3339,21 @@ public class HalChatGroupChats {
         msg.isHalEnc=true;
     }
 
-    protected CompletableFuture<JSONObject> sendPixel(Pixel pixel, long chatId, long commentMsg) {
+    /**
+     * Отправить пиксель в чат или пространство
+     * @param pixel Пиксель
+     * @param chatId id чата
+     * @param spaceUid uid пространства, 0 - основной чат
+     * @param commentMsg id поста для комментария, -1 - не комментарий (пространство тогда берёт сервер у поста)
+     * @return Future с ответом сервера, null при ошибке
+     */
+    protected CompletableFuture<JSONObject> sendPixel(Pixel pixel, long chatId, long spaceUid, long commentMsg) {
         try {
             JSONObject postData=new JSONObject();
             postData.put("pixelId",pixel.pixelId);
             postData.put("commentMsg",commentMsg);
             postData.put("chatId",chatId);
+            if(spaceUid!=0&&commentMsg==-1)postData.put("spaceId",spaceUid);
 
             Log.e(TAG,"PostData: "+ postData);
 
@@ -3096,89 +3364,67 @@ public class HalChatGroupChats {
         return CompletableFuture.completedFuture(null);
     }
 
-    protected CompletableFuture<HCFile> uploadChatFile(File file, String contentType, long chatId, int uidf) {
-        CompletableFuture<HCFile> future=new CompletableFuture<>();
-        TaskExecutorManager.getInstance().submitUpload("uploadChatFile:chatId" + chatId + ":" + uidf, () -> {
-            try {
-                HttpUrl url = HttpUrl.parse("https://haldrive.halwarsing.net/api").newBuilder()
-                        .addQueryParameter("req", "uploadHalChatFile")
-                        .addQueryParameter("chatId", String.valueOf(chatId))
-                        .build();
+    /**
+     * Загружает вложение чата: напрямую в S3, а в режиме RELAY - через API HalDrive (файл до NetRoute.RELAY_MAX_UPLOAD)
+     *
+     * @param file Файл, после загрузки перемещается в HalDriveFiles
+     * @param contentType MIME-тип
+     * @param chatId ID чата
+     * @param uidf Номер вложения на экране, передаётся в event
+     * @param event Прогресс и итог (при ошибке HCFile.disabled), вызываются не в UI-потоке. После отмены onUpload не вызывается
+     * @return Future с файлом, отмена прерывает загрузку
+     */
+    protected CompletableFuture<HCFile> uploadChatFile(File file,String contentType,long chatId,int uidf,HCFileUploadEvent event) {
+        int icon=hc.hd.getFileIcon(hc.hd.getFormatType(contentType));
+        long size=file.length();
+        HCFile hcFileProgress=new HCFile("-1",icon,file.getName());
+        ProgressRequestBody.ProgressCallback progress=(loaded,total)->event.onProgress(hcFileProgress,uidf,loaded,total);
 
-                HCFile hcFileProgress = new HCFile("-1", hc.hd.getFileIcon(hc.hd.getFormatType(contentType)), file.getName());
-
-                ProgressRequestBody fileBody = new ProgressRequestBody(file, contentType, percentage -> {
-                    if (fileUploadEvent != null) {
-                        fileUploadEvent.onProgress(hcFileProgress, uidf, percentage);
-                    }
-                });
-
-                MultipartBody requestBody = new MultipartBody.Builder()
-                        .setType(MultipartBody.FORM)
-                        .addFormDataPart("file", file.getName(), fileBody)
-                        .build();
-
-                Request request = new Request.Builder()
-                        .url(url)
-                        .addHeader("Cookie", "uid=" + codeUser)
-                        .post(requestBody)
-                        .build();
-
-                CompletableFuture<JSONObject> jfut=new CompletableFuture<>();
-                hc.hdapi.executeRequest(request,jfut);
-
-                jfut.thenAccept(jsonObject->{
-                    try {
-                        if (jsonObject.getInt("errorCode") == 0) {
-                            JSONObject data = jsonObject.getJSONObject("data");
-                            HCFile hcf = new HCFile(
-                                    data.getString("id"),
-                                    hc.hd.getFileIcon(hc.hd.getFormatType(contentType)),
-                                    data.getString("name")
-                            );
-
-                            hc.hd.addUploadedFile(data.getString("id"),file);
-
-                            if (fileUploadEvent != null) {
-                                fileUploadEvent.onUpload(hcf, uidf);
-                            }
-
-                            future.complete(hcf);
-                        } else {
-                            Log.e(TAG, "API Error: " + jsonObject.getString("error"));
-                            HCFile hcf=new HCFile("-1",-1,"");
-                            hcf.disabled=true;
-                            if (fileUploadEvent != null) {
-                                fileUploadEvent.onUpload(hcf, uidf);
-                            }
-                            future.complete(hcf);
-                        }
-                    } catch (JSONException e) {
-                        HCFile hcf=new HCFile("-1",-1,"");
-                        hcf.disabled=true;
-                        if (fileUploadEvent != null) {
-                            fileUploadEvent.onUpload(hcf, uidf);
-                        }
-                        future.complete(hcf);
-                        Log.e(TAG,"jfut",e);
-                    }
-                }).exceptionally(error -> {
-                    future.completeExceptionally(error);
-                    Log.e(TAG, "Unable to upload chat file", error);
-                    return null;
-                });
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to fetch HalDrive API", e);
-                future.completeExceptionally(e);
-            }
-            return null;
+        CompletableFuture<JSONObject> upload=NetRoute.isRelay()?uploadChatFileRelay(file,contentType,chatId,progress):hc.hdapi.uploadChatFile(file,contentType,chatId,progress);
+        CompletableFuture<HCFile> future=upload.thenApply(data->{
+            HCFile hcf=new HCFile(data.optString("id"),icon,data.optString("name"));
+            hc.hd.addUploadedFile(hcf.id,file);
+            return hcf;
         });
-
+        future.whenComplete((hcf,error)->{
+            if(future.isCancelled()) {
+                upload.cancel(false);
+                return;
+            }
+            if(error==null) {
+                event.onUpload(hcf,uidf);
+                return;
+            }
+            Log.e(TAG,"Unable to upload chat file, size "+size,error);
+            HCFile failed=new HCFile("-1",-1,"");
+            failed.disabled=true;
+            if(error.getCause() instanceof HalDriveUploader.UploadException) {
+                HalDriveUploader.UploadException e=(HalDriveUploader.UploadException)error.getCause();
+                failed.isTooLarge=e.isTooLarge;
+                //8 - лимит числа файлов, 9 - лимит места
+                if(e.errorCode==8||e.errorCode==9)failed.error=e.getMessage();
+            }
+            event.onUpload(failed,uidf);
+        });
         return future;
     }
 
-    protected void setOnUploadFile(HCFileUploadEvent fileUploadEvent) {
-        this.fileUploadEvent=fileUploadEvent;
+    private CompletableFuture<JSONObject> uploadChatFileRelay(File file,String contentType,long chatId,ProgressRequestBody.ProgressCallback progress) {
+        HttpUrl url=HttpUrl.parse("https://haldrive.halwarsing.net/api").newBuilder()
+                .addQueryParameter("req","uploadHalChatFile")
+                .addQueryParameter("chatId",String.valueOf(chatId))
+                .build();
+        MultipartBody body=new MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file",file.getName(),new ProgressRequestBody(file,contentType,progress))
+                .build();
+        CompletableFuture<JSONObject> future=new CompletableFuture<>();
+        hc.hdapi.executeRequest(new Request.Builder().url(url).addHeader("Cookie","uid="+codeUser).post(body).build(),future);
+        return future.thenApply(json->{
+            int errorCode=json.optInt("errorCode",-1);
+            if(errorCode!=0)throw new CompletionException(new HalDriveUploader.UploadException(json.optString("error"),errorCode));
+            return json.optJSONObject("data");
+        });
     }
 
     /**
@@ -3309,6 +3555,8 @@ public class HalChatGroupChats {
         db.execSQL("DELETE FROM `groupChatsMessagesReactions` WHERE `chatId`=?",new String[]{String.valueOf(chatId)});
         db.execSQL("DELETE FROM `groupChatsMessagesSelectedReaction` WHERE `chatId`=?",new String[]{String.valueOf(chatId)});
         db.execSQL("DELETE FROM `groupChatsPollSelectedVariant` WHERE `chatId`=?",new String[]{String.valueOf(chatId)});
+        db.execSQL("DELETE FROM `spaces` WHERE `chatId`=?",new String[]{String.valueOf(chatId)});
+        db.execSQL("DELETE FROM `space_read` WHERE `chatId`=?",new String[]{String.valueOf(chatId)});
         lastChatIds.remove(chatId);
         if(chat!=null)hc.onDeleteChat(chat);
     }
@@ -3512,10 +3760,11 @@ public class HalChatGroupChats {
      * Создаёт пользователя и сохраняет его в базе.
      *
      * @param chatId UID чата
+     * @param fromSpace uid пространства, 0 - основной чат
      * @returns список прикреплённых сообщений
      */
-    protected List<HCMessage> getPinnedMessages(long chatId) {
-        Cursor msgCur=db.rawQuery("SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND `isPinned`=1 AND `isDelete`=0 ORDER BY `msgId` ASC",new String[]{String.valueOf(chatId)});
+    protected List<HCMessage> getPinnedMessages(long chatId,long fromSpace) {
+        Cursor msgCur=db.rawQuery("SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND `fromSpace`=? AND `isPinned`=1 AND `isDelete`=0 ORDER BY `msgId` ASC",new String[]{String.valueOf(chatId),String.valueOf(fromSpace)});
         ArrayList<HCMessage> out=new ArrayList<>();
         String password=getPasswordChat(chatId);
         if(msgCur.moveToFirst()) {
@@ -3541,6 +3790,22 @@ public class HalChatGroupChats {
 
     public interface HalChatLoadChats {
         void onLoadChat(ChatInfoList chatInfoList);
+    }
+
+    //Расшифрованный текст сообщения и его место: для общего поиска (readMessageTexts)
+    public static class LocalMessageText {
+        public final long msgId,chatId,fromId,fromSpace,commentMsg,time;
+        public final String text;
+
+        public LocalMessageText(long msgId,long chatId,long fromId,long fromSpace,long commentMsg,long time,String text) {
+            this.msgId=msgId;
+            this.chatId=chatId;
+            this.fromId=fromId;
+            this.fromSpace=fromSpace;
+            this.commentMsg=commentMsg;
+            this.time=time;
+            this.text=text;
+        }
     }
 
     public static class HCEncryptedMessage {

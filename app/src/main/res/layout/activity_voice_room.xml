@@ -1,0 +1,346 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Групповой голосовой (голосовое пространство и «Голосовой канал»). Тема HalCallTheme + setLocalNightMode(MODE_NIGHT_YES), как activity_call.
+Сетка voiceGrid (item_voice_tile): 1–4 — 2 в ряд, от 5 — 3 в ряд, прокрутка без страниц, порядок по времени входа, «Вы» последней.
+Режим «крупно»: voiceGrid скрыта, видны voiceMiniList (item_voice_mini) и voiceFocus. «✕» или «Назад» — обратно к сетке.
+Кода сверки нет. «Назад» и стрелка вниз сворачивают (полоса hal_call_strip с текстом voice_strip), выходит только «Выйти»-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/voiceRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@+id/main"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!--Шапка 56: свернуть · название и «Чат · n участников» · время разговора (от startedAt комнаты)-->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/halHeader"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="4dp"
+            android:paddingEnd="@dimen/halEdgeWide">
+            <ImageButton
+                android:id="@+id/voiceMinimize"
+                style="@style/HalIconButton"
+                android:contentDescription="@string/call_minimize"
+                android:src="@drawable/ic_call_down"/>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/voiceTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/manrope_extrabold"
+                    android:textSize="@dimen/halNameText"
+                    android:textColor="@color/halText"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    tools:text="Лобби 1"/>
+                <TextView
+                    android:id="@+id/voiceSub"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textSize="@dimen/halCaptionText"
+                    android:textColor="@color/halText2"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    tools:text="Hal Dev · 15 участников"/>
+            </LinearLayout>
+            <!--Передняя ↔ задняя камера, только при включённой своей камере (как callFlip в activity_call)-->
+            <ImageButton
+                android:id="@+id/voiceFlip"
+                style="@style/HalIconButton"
+                android:contentDescription="@string/call_flip"
+                android:src="@drawable/ic_call_flip"
+                android:visibility="gone"/>
+            <TextView
+                android:id="@+id/voiceTime"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFamily="@font/manrope_semibold"
+                android:textSize="@dimen/halBodyText"
+                android:textColor="@color/halText2"
+                android:fontFeatureSettings="tnum"
+                tools:text="42:14"/>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/voiceReconnect"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/halEdge"
+            android:layout_marginEnd="@dimen/halEdge"
+            android:layout_marginBottom="8dp"
+            android:minHeight="@dimen/halTouch"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:background="@drawable/hal_offline"
+            android:accessibilityLiveRegion="polite"
+            android:visibility="gone">
+            <ProgressBar
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:indeterminate="true"
+                android:indeterminateTint="@color/halWarn"
+                android:importantForAccessibility="no"/>
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:fontFamily="@font/manrope_bold"
+                android:textSize="@dimen/halSecondaryText"
+                android:textColor="@color/halWarn"
+                android:text="@string/call_reconnecting"/>
+        </LinearLayout>
+
+        <!--«Слышите только ~ник · Вернуть всех» — только у вас-->
+        <LinearLayout
+            android:id="@+id/voiceSolo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/halEdge"
+            android:layout_marginEnd="@dimen/halEdge"
+            android:layout_marginBottom="8dp"
+            android:minHeight="@dimen/halTouch"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="14dp"
+            android:paddingEnd="4dp"
+            android:background="@drawable/hal_voice_solo"
+            android:accessibilityLiveRegion="polite"
+            android:visibility="gone"
+            tools:visibility="visible">
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:src="@drawable/ic_voice_headset"
+                android:importantForAccessibility="no"
+                app:tint="@color/halSoloText"/>
+            <TextView
+                android:id="@+id/voiceSoloText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:fontFamily="@font/manrope_bold"
+                android:textSize="@dimen/halSecondaryText"
+                android:textColor="@color/halText"
+                android:maxLines="1"
+                android:ellipsize="end"
+                tools:text="Слышите только ~oleg"/>
+            <TextView
+                android:id="@+id/voiceSoloReset"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/halTouch"
+                android:gravity="center"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:background="@drawable/hal_icon_btn"
+                android:fontFamily="@font/manrope_extrabold"
+                android:textSize="@dimen/halCaptionText"
+                android:textColor="@color/halSoloText"
+                android:text="@string/voice_solo_reset"
+                android:clickable="true"
+                android:focusable="true"/>
+        </LinearLayout>
+
+        <!--«Зашифровано». До ключа: фон hal_call_code, voiceE2eeLock скрыт, voiceE2eeWait виден, текст call_key_wait, микрофон setEnabled(false)-->
+        <LinearLayout
+            android:id="@+id/voiceE2ee"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="10dp"
+            android:minHeight="28dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:background="@drawable/hal_voice_e2ee">
+            <ImageView
+                android:id="@+id/voiceE2eeLock"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:src="@drawable/ic_call_lock"
+                android:importantForAccessibility="no"
+                app:tint="@color/halOnline"/>
+            <ProgressBar
+                android:id="@+id/voiceE2eeWait"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:indeterminate="true"
+                android:indeterminateTint="@color/accent2"
+                android:importantForAccessibility="no"
+                android:visibility="gone"/>
+            <TextView
+                android:id="@+id/voiceE2eeText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:fontFamily="@font/manrope_bold"
+                android:textSize="@dimen/halSmallText"
+                android:textColor="@color/halOnline"
+                android:text="@string/voice_e2ee"/>
+        </LinearLayout>
+
+        <!--Режим «крупно»: лента сверху-->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/voiceMiniList"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/halVoiceMiniHeight"
+            android:layout_marginBottom="8dp"
+            android:paddingStart="@dimen/halEdge"
+            android:paddingEnd="@dimen/halEdge"
+            android:clipToPadding="false"
+            android:orientation="horizontal"
+            android:visibility="gone"
+            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+            tools:listitem="@layout/item_voice_mini"/>
+
+        <FrameLayout
+            android:id="@+id/voiceFocus"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:layout_marginStart="@dimen/halEdge"
+            android:layout_marginEnd="@dimen/halEdge"
+            android:background="@drawable/hal_voice_tile"
+            android:visibility="gone">
+            <FrameLayout
+                android:id="@+id/voiceFocusVideo"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_margin="4dp"
+                android:background="@drawable/hal_voice_video"
+                android:clipToOutline="true"
+                android:visibility="gone"/>
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/voiceFocusAvatar"
+                android:layout_width="120dp"
+                android:layout_height="120dp"
+                android:layout_gravity="center"
+                android:scaleType="centerCrop"
+                android:importantForAccessibility="no"
+                app:shapeAppearanceOverlay="@style/HalAvatarShape.Round"
+                tools:src="@drawable/testicon"/>
+            <ImageButton
+                android:id="@+id/voiceFocusClose"
+                android:layout_width="@dimen/halTouch"
+                android:layout_height="@dimen/halTouch"
+                android:layout_gravity="top|end"
+                android:layout_margin="6dp"
+                android:padding="15dp"
+                android:scaleType="fitCenter"
+                android:background="@drawable/hal_voice_badge"
+                android:src="@drawable/ic_call_x"
+                android:contentDescription="@string/voice_focus_close"/>
+            <TextView
+                android:id="@+id/voiceFocusName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start"
+                android:layout_margin="10dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:background="@drawable/hal_voice_badge"
+                android:drawablePadding="6dp"
+                android:fontFamily="@font/manrope_extrabold"
+                android:textSize="@dimen/halCaptionText"
+                android:textColor="@color/halText"
+                android:maxLines="1"
+                android:ellipsize="end"
+                tools:text="~oleg"/>
+        </FrameLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/voiceGrid"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="12dp"
+            android:clipToPadding="false"
+            android:requiresFadingEdge="vertical"
+            android:fadingEdgeLength="48dp"
+            android:scrollbars="vertical"
+            android:scrollbarStyle="outsideOverlay"
+            app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
+            app:spanCount="2"
+            tools:listitem="@layout/item_voice_tile"/>
+
+        <!--Низ на «стекле»: Микрофон, Камера, Звук, Выйти — по 64 в один ряд, поля 12 + отступ 8, как у видеозвонка-->
+        <LinearLayout
+            android:id="@+id/voiceControls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="8dp"
+            android:orientation="horizontal"
+            android:baselineAligned="false"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="16dp"
+            android:background="@drawable/hal_call_glass">
+            <!--До шифрования setEnabled(false). Выключен — setSelected(true)-->
+            <LinearLayout
+                android:id="@+id/voiceMic"
+                style="@style/HalCallControl"
+                android:contentDescription="@string/call_mic">
+                <ImageView style="@style/HalCallControlIcon" android:src="@drawable/ic_call_mic_state"/>
+                <TextView style="@style/HalCallControlLabel" android:text="@string/call_mic"/>
+            </LinearLayout>
+            <!--Включена — setSelected(true)-->
+            <LinearLayout
+                android:id="@+id/voiceCamera"
+                style="@style/HalCallControl"
+                android:contentDescription="@string/call_camera">
+                <ImageView style="@style/HalCallControlIcon" android:src="@drawable/ic_call_cam_state"/>
+                <TextView style="@style/HalCallControlLabel" android:text="@string/call_camera"/>
+            </LinearLayout>
+            <!--Выбор звука — sheet_call_audio, как в звонке-->
+            <LinearLayout
+                android:id="@+id/voiceSpeaker"
+                style="@style/HalCallControl"
+                android:contentDescription="@string/call_audio_title">
+                <ImageView
+                    android:id="@+id/voiceSpeakerIcon"
+                    style="@style/HalCallControlIcon"
+                    android:src="@drawable/ic_call_speaker"/>
+                <TextView style="@style/HalCallControlLabel" android:text="@string/call_audio_title"/>
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/voiceLeave"
+                style="@style/HalCallControl"
+                android:contentDescription="@string/voice_leave">
+                <ImageView
+                    style="@style/HalCallControlIcon"
+                    android:background="@drawable/hal_call_hangup"
+                    android:src="@drawable/ic_call"
+                    android:rotation="135"
+                    app:tint="@color/white"/>
+                <TextView style="@style/HalCallControlLabel" android:text="@string/voice_leave"/>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

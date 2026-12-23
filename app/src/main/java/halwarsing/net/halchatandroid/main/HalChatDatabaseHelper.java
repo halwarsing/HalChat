@@ -1,6 +1,7 @@
 package halwarsing.net.halchatandroid.main;
 
 import android.content.Context;
+import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.os.Build;
@@ -9,7 +10,7 @@ import android.util.Log;
 //Инициализация sql баз данных, создание новых и обновление старых
 public class HalChatDatabaseHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "halchat.db";
-    private static final int DATABASE_VERSION = 21;
+    private static final int DATABASE_VERSION = 26;
     private static final String TAG = "HCDBC";
     SQLiteDatabase db;
     String[] UIDNames=new String[]{"msg","chats","chatUsers","chatActions","actions"};
@@ -137,6 +138,15 @@ public class HalChatDatabaseHelper extends SQLiteOpenHelper {
 
             //Chat list: unread, AI
             addChatListData(db);
+
+            //Spaces
+            addSpaces(db);
+
+            //Message views
+            addMessageViews(db);
+
+            //History gaps
+            addMessageGaps(db);
 
             Log.d(TAG,"Database tables created");
         } catch (Exception e) {
@@ -354,6 +364,95 @@ public class HalChatDatabaseHelper extends SQLiteOpenHelper {
         rdb.execSQL("UPDATE `groupChats` SET `lastSeen`=(SELECT IFNULL(MAX(`msgId`),0) FROM `groupChatsMessages` WHERE `chatId`=`groupChats`.`chatUID`);");
     }
 
+    /* Пространства чата. fromSpace - uid пространства, 0 - основной чат
+    spaces - кэш дерева hcspace.getTree для офлайна, sortOrder - порядок показа
+    type
+    0 - текстовое
+    1 - голосовое
+    space_read - по каждому пространству (0 - основной чат): lastReaded - uid последнего прочитанного сообщения, unread - непрочитанные из getTree,
+    notifyMode - уведомления пространства (резерв, пока не используется), коды как у groupChats.notifyMode
+    0 - обычные
+    1 - без звука
+    2 - выключены
+    sendMessages.status
+    0 - в очереди
+    1 - не отправлено: пространство удалено или стало голосовым (ошибка 3 по spaceId), не повторяется
+    */
+    private void addSpaces(SQLiteDatabase rdb) {
+        addColumnIfMissing(rdb,"groupChatsMessages","fromSpace","BIGINT(21) NOT NULL DEFAULT 0");
+        addColumnIfMissing(rdb,"sendMessages","fromSpace","BIGINT(21) NOT NULL DEFAULT 0");
+        addColumnIfMissing(rdb,"sendMessages","status","TINYINT NOT NULL DEFAULT 0");
+        rdb.execSQL("CREATE INDEX IF NOT EXISTS idx_messages_space_order ON groupChatsMessages(chatId, fromSpace, commentMsg, isDelete, msgId);");
+        rdb.execSQL("CREATE TABLE IF NOT EXISTS `spaces` (" +
+                "`uid` INTEGER primary key AUTOINCREMENT," +
+                "`chatId` BIGINT(21) NOT NULL," +
+                "`spaceUid` BIGINT(21) NOT NULL," +
+                "`id` VARCHAR(32) NOT NULL," +
+                "`subId` BIGINT(21) NOT NULL DEFAULT 0," +
+                "`type` TINYINT NOT NULL DEFAULT 0," +
+                "`name` VARCHAR(100) NOT NULL," +
+                "`sortOrder` INTEGER NOT NULL DEFAULT 0," +
+                "UNIQUE(chatId, spaceUid)" +
+                ")");
+        rdb.execSQL("CREATE TABLE IF NOT EXISTS `space_read` (" +
+                "`uid` INTEGER primary key AUTOINCREMENT," +
+                "`chatId` BIGINT(21) NOT NULL," +
+                "`spaceUid` BIGINT(21) NOT NULL," +
+                "`lastReaded` BIGINT(21) NOT NULL DEFAULT 0," +
+                "`unread` INTEGER NOT NULL DEFAULT 0," +
+                "`notifyMode` TINYINT NOT NULL DEFAULT 0," +
+                "UNIQUE(chatId, spaceUid)" +
+                ")");
+        addColumnIfMissing(rdb,"space_read","notifyMode","TINYINT NOT NULL DEFAULT 0");
+    }
+
+    //views - число просмотров сообщения (getMessages.views, действие 21)
+    private void addMessageViews(SQLiteDatabase rdb) {
+        addColumnIfMissing(rdb,"groupChatsMessages","views","INTEGER NOT NULL DEFAULT 0");
+    }
+
+    /**
+     * Сбрасывает views=1: единицу ставило и действие 7 без просмотра. Настоящие числа вернёт getMessages при открытии чата
+     *
+     * @param rdb База
+     * @return void
+     */
+    private void resetPhantomViews(SQLiteDatabase rdb) {
+        rdb.execSQL("UPDATE `groupChatsMessages` SET `views`=0 WHERE `views`=1;");
+    }
+
+    /* messageGaps - дыры в истории места (HalChatHistory): на сервере есть сообщения с uid в (afterId, beforeId), на устройстве их нет.
+    afterId - сохранённое сообщение ниже дыры, beforeId - сохранённое выше. Место: chatId + fromSpace + commentMsg (-1 - лента)
+    */
+    private void addMessageGaps(SQLiteDatabase rdb) {
+        rdb.execSQL("CREATE TABLE IF NOT EXISTS `messageGaps` (" +
+                "`uid` INTEGER primary key AUTOINCREMENT," +
+                "`chatId` BIGINT(21) NOT NULL," +
+                "`fromSpace` BIGINT(21) NOT NULL DEFAULT 0," +
+                "`commentMsg` BIGINT(21) NOT NULL DEFAULT -1," +
+                "`afterId` BIGINT(21) NOT NULL," +
+                "`beforeId` BIGINT(21) NOT NULL" +
+                ")");
+        rdb.execSQL("CREATE INDEX IF NOT EXISTS idx_messageGaps_place ON messageGaps(chatId, fromSpace, commentMsg, beforeId);");
+    }
+
+    /**
+     * Добавляет столбец, если его ещё нет (миграцию можно запускать повторно)
+     *
+     * @param rdb База
+     * @param table Таблица
+     * @param column Столбец
+     * @param def Тип и значение по умолчанию
+     * @return void
+     */
+    private static void addColumnIfMissing(SQLiteDatabase rdb,String table,String column,String def) {
+        boolean exists=false;
+        Cursor cur=rdb.rawQuery("PRAGMA table_info(`"+table+"`)",null);
+        while(cur.moveToNext())if(column.equals(cur.getString(cur.getColumnIndexOrThrow("name"))))exists=true;
+        cur.close();
+        if(!exists)rdb.execSQL("ALTER TABLE `"+table+"` ADD COLUMN `"+column+"` "+def+";");
+    }
+
     private void updateMimeData(SQLiteDatabase rdb) {
         rdb.execSQL("ALTER TABLE `files` RENAME COLUMN `imageData` TO `mimeData`;");
     }
@@ -500,6 +599,19 @@ public class HalChatDatabaseHelper extends SQLiteOpenHelper {
             }
             if(oldVersion<21) {
                 addChatListData(db);
+            }
+
+            if(oldVersion<23) {
+                addSpaces(db);
+            }
+            if(oldVersion<24) {
+                addMessageViews(db);
+            }
+            if(oldVersion<25) {
+                addMessageGaps(db);
+            }
+            if(oldVersion<26) {
+                resetPhantomViews(db);
             }
         } catch (Exception e) {
             Log.e(TAG,"Error upgrading",e);

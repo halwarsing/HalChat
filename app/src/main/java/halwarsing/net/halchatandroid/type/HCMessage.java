@@ -33,11 +33,15 @@ public class HCMessage {
     public boolean hasReactionData;
     public long selectedPollVariant;
     public boolean hasPollResult;
+    //uid пространства, 0 - основной чат
+    public long fromSpace;
+    //Число просмотров (getMessages.views, действие 21)
+    public int views;
 
-    public HCMessage(long uid, long msgId, long chatId, long fromId, long time, long answerMsg, long commentMsg, String message,
+    public HCMessage(long uid, long msgId, long chatId, long fromId, long time, long answerMsg, long commentMsg, long fromSpace, String message,
                      JSONArray attachments, String soundMsg, String dataBot, String recordMic, byte[] encryptId,
                      boolean isDelete, boolean isSended, boolean isReceived, int type, boolean isFrom,boolean isHalEnc,
-                     JSONObject data, long shareId, long pixelId, boolean isPinned, long v) {
+                     JSONObject data, long shareId, long pixelId, boolean isPinned, long v, int views) {
         this.uid=uid;
         this.msgId=msgId;
         this.chatId=chatId;
@@ -71,6 +75,8 @@ public class HCMessage {
         this.hasReactionData=false;
         this.selectedPollVariant=-1;
         this.hasPollResult=false;
+        this.fromSpace=fromSpace;
+        this.views=views;
     }
 
     public void setDecryptedMessage(String msg) {
@@ -174,6 +180,8 @@ public class HCMessage {
         out.put("pixelId",pixelId);
         out.put("dataBot",dataBot);
         out.put("isPinned",isPinned);
+        out.put("fromSpace",fromSpace);
+        out.put("views",views);
 
         return out;
     }

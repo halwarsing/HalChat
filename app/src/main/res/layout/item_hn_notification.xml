@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Уведомление HalNet — одна строка для нижней панели и экрана «Уведомления» (прототип .team/prototypes/android/notifications.html).
+Новое (isChecked=0 при загрузке) — setActivated(true) и ntfDot visible. Тип url — строка clickable/focusable и ntfGo visible, иначе не нажимается.
+Слева: аватар отправителя ntfIcon + значок сервиса ntfBadge (фон hal_ntf_badge_*, иконка ic_call / ic_hn_*), без отправителя — ntfTile
+(hal_tile_small + синяя иконка; системное HalNet — фон hal_ntf_tile_grad и tint белый).
+Кнопки (type buttons) код кладёт в ntfButtons: первая item_hn_notification_button, остальные _ghost. После успешного действия — ntfButtons gone, ntfDone visible.
+В панели ntfText — maxLines 3 (код), на экране — без ограничения-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="2dp"
+    android:orientation="horizontal"
+    android:paddingStart="10dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:background="@drawable/hal_ntf_row">
+    <FrameLayout
+        android:layout_width="@dimen/halAvatarHeader"
+        android:layout_height="@dimen/halAvatarHeader"
+        android:clipChildren="false"
+        android:importantForAccessibility="noHideDescendants">
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/ntfIcon"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:src="@drawable/testicon"
+            app:shapeAppearanceOverlay="@style/HalAvatarShape.Round"/>
+        <ImageView
+            android:id="@+id/ntfTile"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:padding="9dp"
+            android:background="@drawable/hal_tile_small"
+            android:src="@drawable/ic_hn_bell"
+            android:visibility="gone"/>
+        <ImageView
+            android:id="@+id/ntfBadge"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="-3dp"
+            android:layout_marginBottom="-3dp"
+            android:padding="4dp"
+            android:background="@drawable/hal_ntf_badge_friend"
+            android:src="@drawable/ic_hn_friend_add"
+            app:tint="@color/white"
+            android:visibility="gone"
+            tools:visibility="visible"/>
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical">
+        <!--Ник отправителя в начале текста — 800 halText (Span, если текст начинается с from.nickname)-->
+        <TextView
+            android:id="@+id/ntfText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="@dimen/halSecondaryText"
+            android:textColor="@color/halText2"
+            android:lineSpacingMultiplier="1.15"
+            android:ellipsize="end"
+            tools:text="~alina отправила вам запрос в друзья"/>
+        <!--Нет time в ответе сервера — gone-->
+        <TextView
+            android:id="@+id/ntfTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:fontFeatureSettings="tnum"
+            android:textSize="@dimen/halSmallText"
+            android:textColor="@color/halMuted"
+            tools:text="13:52"/>
+        <com.google.android.flexbox.FlexboxLayout
+            android:id="@+id/ntfButtons"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:flexWrap="wrap"
+            android:visibility="gone"/>
+        <TextView
+            android:id="@+id/ntfDone"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:drawableStart="@drawable/ic_hn_done"
+            android:drawablePadding="6dp"
+            android:gravity="center_vertical"
+            android:fontFamily="@font/manrope_extrabold"
+            android:textSize="@dimen/halCaptionText"
+            android:textColor="@color/halOnline"
+            android:visibility="gone"
+            tools:text="@string/hn_ntf_joined"/>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/ntfGo"
+        style="@style/HalChevron"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="8dp"
+        android:visibility="gone"
+        tools:visibility="visible"/>
+    <!--Точка «новое»: 16 от верха строки и 10 от края; стрелка url сама уходит левее точки-->
+    <View
+        android:id="@+id/ntfDot"
+        android:layout_width="8dp"
+        android:layout_height="8dp"
+        android:layout_gravity="top"
+        android:layout_marginTop="6dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/hal_ntf_dot"
+        android:importantForAccessibility="no"
+        android:visibility="gone"/>
+</LinearLayout>

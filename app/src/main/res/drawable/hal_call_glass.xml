@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Панель кнопок поверх видео-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/halCallGlass"/>
+    <stroke android:width="1dp" android:color="@color/halStroke"/>
+    <corners android:radius="@dimen/halRadiusSheet"/>
+</shape>

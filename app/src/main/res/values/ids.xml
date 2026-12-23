@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Тег ImageView: ID файла HalDrive, который в нём сейчас нужен -->
+    <item name="halDriveImage" type="id"/>
+</resources>

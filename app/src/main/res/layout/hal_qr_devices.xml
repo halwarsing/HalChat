@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Две плитки 64 (радиус 18) с пунктиром: компьютер — телефон. В объяснении градиентная — сканер (qrDevB), в ожидании — компьютер (qrDevA):
+какая из них hal_ntf_tile_grad с белой иконкой, а какая hal_tile с синей, ставит код-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:importantForAccessibility="noHideDescendants">
+    <ImageView
+        android:id="@+id/qrDevA"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:padding="18dp"
+        android:background="@drawable/hal_tile"
+        android:src="@drawable/ic_pc"/>
+    <View
+        android:layout_width="56dp"
+        android:layout_height="2dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layerType="software"
+        android:background="@drawable/hal_dash_line"/>
+    <ImageView
+        android:id="@+id/qrDevB"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:padding="18dp"
+        android:background="@drawable/hal_ntf_tile_grad"
+        android:src="@drawable/ic_scan"
+        android:tint="@color/white"/>
+</LinearLayout>

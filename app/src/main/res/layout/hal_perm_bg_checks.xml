@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Пункты «Сообщения в фоне» (только без сервисов Google): шаг вводной onboarding_background и лист sheet_perm_background.
+Разрешено — кнопка gone, «✓ Разрешено» visible (проверка в onResume). permAlarmRow — только Android 12+ и если точные будильники не разрешены-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <!--ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS-->
+    <LinearLayout
+        android:id="@+id/permBatteryRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="72dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp"
+        android:background="@drawable/hal_perm_item">
+        <ImageView
+            style="@style/HalOptionIcon"
+            android:src="@drawable/ic_perm_battery"/>
+        <LinearLayout style="@style/HalOptionText">
+            <TextView
+                style="@style/HalOptionTitle"
+                android:text="@string/ob_bg_battery"/>
+            <TextView
+                style="@style/HalOptionDesc"
+                android:text="@string/ob_bg_battery_desc"/>
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/permBatteryAllow"
+            style="@style/HalNtfButton"
+            android:layout_marginTop="0dp"
+            android:layout_marginEnd="0dp"
+            android:text="@string/perm_allow"/>
+        <TextView
+            android:id="@+id/permBatteryDone"
+            style="@style/HalPermDone"
+            android:visibility="gone"/>
+    </LinearLayout>
+
+    <!--ACTION_REQUEST_SCHEDULE_EXACT_ALARM-->
+    <LinearLayout
+        android:id="@+id/permAlarmRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:minHeight="72dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp"
+        android:background="@drawable/hal_perm_item"
+        tools:visibility="visible">
+        <ImageView
+            style="@style/HalOptionIcon"
+            android:src="@drawable/ic_perm_alarm"/>
+        <LinearLayout style="@style/HalOptionText">
+            <TextView
+                style="@style/HalOptionTitle"
+                android:text="@string/ob_bg_alarm"/>
+            <TextView
+                style="@style/HalOptionDesc"
+                android:text="@string/ob_bg_alarm_desc"/>
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/permAlarmAllow"
+            style="@style/HalNtfButton"
+            android:layout_marginTop="0dp"
+            android:layout_marginEnd="0dp"
+            android:text="@string/perm_allow"/>
+        <TextView
+            android:id="@+id/permAlarmDone"
+            style="@style/HalPermDone"
+            android:visibility="gone"/>
+    </LinearLayout>
+</LinearLayout>

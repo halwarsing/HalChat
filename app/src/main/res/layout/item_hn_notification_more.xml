@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Последняя строка экрана «Уведомления», пока грузится следующая порция (before, limit 30)-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="56dp"
+    android:orientation="horizontal"
+    android:gravity="center">
+    <ProgressBar
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:indeterminateTint="@color/accent2"
+        android:importantForAccessibility="no"/>
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:textSize="@dimen/halCaptionText"
+        android:textColor="@color/halMuted"
+        android:text="@string/hn_ntf_loading"/>
+</LinearLayout>

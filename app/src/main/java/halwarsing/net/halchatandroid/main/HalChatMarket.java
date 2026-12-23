@@ -252,7 +252,7 @@ public class HalChatMarket {
                 }
                 long chatId=res.optLong("chatId");
                 hc.chatGroupChats.addChat(chatId,p).thenRun(()->{
-                    hc.db.execSQL("UPDATE `groupChats` SET `password`=? WHERE `chatUID`=?",new String[]{p,String.valueOf(chatId)});
+                    hc.chatGroupChats.setPasswordChat(chatId,p);
                     activity.runOnUiThread(()->{
                         onEnd.run();
                         if(HalChatFunctionsLib.isAliveContext(activity))ChatActivity.openOverChatList(activity,chatId);

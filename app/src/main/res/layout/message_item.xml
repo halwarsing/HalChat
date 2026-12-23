@@ -60,8 +60,11 @@
         app:alignItems="flex_start"
         android:orientation="horizontal"/>
 
-    <!--Время и статус своего сообщения: «…» отправляется, кружок — доставлено, не прочитано-->
+    <!--Время у края пузыря. Своё: время · «…» (отправляется) / кружок (views=0) / просмотры (views>0) — виден один.
+    Чужое: код ставит строке RTL и layout_gravity end — просмотры · время, строка у правого края. Отступ до знака — marginEnd времени (работает в обе стороны).
+    wrap_content, а не match_parent: иначе ширину пузыря задаёт только текст, и короткое сообщение сжимает строку (время переносится, просмотры обрезаются)-->
     <LinearLayout
+        android:id="@+id/message_meta"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
@@ -71,14 +74,15 @@
             android:id="@+id/message_time"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
             android:textColor="@color/halMuted"
             android:textSize="@dimen/halTimeText"
+            android:maxLines="1"
             android:text="00:00"/>
         <TextView
             android:id="@+id/message_pending_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
             android:contentDescription="@string/message_sending"
             android:fontFamily="@font/manrope_extrabold"
             android:text="@string/status_msg_sending"
@@ -89,10 +93,43 @@
             android:id="@+id/message_unread_dot"
             android:layout_width="7dp"
             android:layout_height="7dp"
-            android:layout_marginStart="5dp"
+            android:layout_marginStart="1dp"
             android:background="@drawable/message_unread_dot"
             android:contentDescription="@string/message_sent_unread"
             android:visibility="gone"/>
+        <!--Просмотры: 0 — gone. Нажимается только у своего и у админа (clickable, TouchDelegate до 48dp), фон-ripple виден лишь тогда.
+        ltr — чтобы в чужом (RTL) глаз оставался слева от числа-->
+        <LinearLayout
+            android:id="@+id/message_views"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layoutDirection="ltr"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:paddingTop="1dp"
+            android:paddingBottom="1dp"
+            android:background="@drawable/hal_views_press"
+            android:clickable="false"
+            android:focusable="false"
+            android:visibility="gone">
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_views"
+                app:tint="@color/halMuted"/>
+            <TextView
+                android:id="@+id/message_views_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="3dp"
+                android:fontFeatureSettings="tnum"
+                android:textColor="@color/halMuted"
+                android:textSize="@dimen/halTimeText"
+                android:text="0"/>
+        </LinearLayout>
     </LinearLayout>
 
     <LinearLayout

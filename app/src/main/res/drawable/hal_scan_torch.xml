@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Кнопка фонарика 48: выкл. — 10 % белого, вкл. (setSelected) — светлая заливка; иконку код красит halCallOnIcon-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33FFFFFF">
+    <item>
+        <selector>
+            <item android:state_selected="true">
+                <shape>
+                    <solid android:color="#E6FFFFFF"/>
+                    <corners android:radius="@dimen/halRadiusTile"/>
+                </shape>
+            </item>
+            <item>
+                <shape>
+                    <solid android:color="@color/halCallBtn"/>
+                    <corners android:radius="@dimen/halRadiusTile"/>
+                </shape>
+            </item>
+        </selector>
+    </item>
+</ripple>

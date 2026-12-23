@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Полоса «Идёт звонок · вернуться» над списком чатов и чатом, пока звонок свёрнут. Нажатие — на экран звонка.
+Точку мигает animator/hal_call_blink, время обновляет код-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/callStrip"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/halTouch"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="@dimen/halEdgeWide"
+    android:paddingEnd="@dimen/halEdgeWide"
+    android:background="@drawable/hal_call_strip"
+    android:clickable="true"
+    android:focusable="true"
+    android:visibility="gone"
+    tools:visibility="visible">
+    <View
+        android:id="@+id/callStripDot"
+        android:layout_width="8dp"
+        android:layout_height="8dp"
+        android:background="@drawable/hal_call_dot"/>
+    <TextView
+        android:id="@+id/callStripText"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="10dp"
+        android:fontFamily="@font/manrope_bold"
+        android:textSize="@dimen/halSecondaryText"
+        android:textColor="@color/white"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:text="@string/call_strip"/>
+    <TextView
+        android:id="@+id/callStripTime"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:fontFamily="@font/manrope_bold"
+        android:textSize="@dimen/halSecondaryText"
+        android:textColor="@color/white"
+        android:fontFeatureSettings="tnum"
+        tools:text="03:12"/>
+</LinearLayout>
