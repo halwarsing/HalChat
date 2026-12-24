@@ -43,6 +43,12 @@
 -keep class halwarsing.net.halchatandroid.halsm.LocalLLMHalSM { *; }
 -keep class halwarsing.net.halchatandroid.halsm.LocalLLMHalSM$* { *; }
 
+# Слушатели HalChat.events лежат в WeakReference, живыми их держит только поле. Без правила R8 убирает поле, которое читает
+# один конструктор (onNewMessageEvent, onNewActionEvent), и после сборки мусора новые сообщения перестают приходить
+-keepclassmembers class * {
+    halwarsing.net.halchatandroid.main.HalChat$HalChatEvent *;
+}
+
 # lazysodium вызывает libsodium через JNA по именам методов
 -keep class com.sun.jna.** { *; }
 -keep class * implements com.sun.jna.** { *; }
