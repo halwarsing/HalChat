@@ -12,8 +12,8 @@ android {
         applicationId = "halwarsing.net.halchatandroid"
         minSdk = 26
         targetSdk = 36
-        versionCode = 37
-        versionName = "1.0.7 (Universe is synchronized)"
+        versionCode = 38
+        versionName = "1.0.7.1 (Universe is synchronized) *Fix"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
