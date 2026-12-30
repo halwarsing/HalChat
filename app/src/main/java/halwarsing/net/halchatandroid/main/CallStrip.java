@@ -66,6 +66,11 @@ public class CallStrip {
         setBlink(false);
     }
 
+    /**
+     * Показывает или прячет полосу: с кем звонок или название голосового, таймер
+     *
+     * @return void
+     */
     private void update() {
         HalCall call=HalCall.getCurrent();
         HalVoiceGroup group=HalVoiceGroup.getCurrent();
@@ -74,7 +79,7 @@ public class CallStrip {
         if(onCallChanged!=null)onCallChanged.run();
         if(strip==null)return;
         strip.setVisibility(on?View.VISIBLE:View.GONE);
-        if(text!=null)text.setText(voice?activity.getString(R.string.voice_strip,group.title):activity.getString(R.string.call_strip));
+        if(text!=null&&on)text.setText(voice?activity.getString(R.string.voice_strip,group.title):activity.getString(R.string.call_strip_peer,call.getDisplayName()));
         if(time!=null) {
             if(voice)time.setText(group.startedAtMs>0?HalCall.formatDuration(group.getSeconds()):"");
             else time.setText(on&&call.talkStartMs>0?HalCall.formatDuration(call.getTalkSeconds()):"");

@@ -53,23 +53,42 @@ public class HalChatUsers {
     }
 
     /**
+     * Последний ли я из вступивших: после моего выхода сервер удалит чат, даже если остались приглашённые
+     *
+     * @param chatId UID чата
+     * @return Future: true - последний. Сервер не отдал участников - по списку на устройстве. Нет сети - завершается ошибкой
+     */
+    public CompletableFuture<Boolean> isLastUser(long chatId) {
+        return getChatUsers(chatId).thenApply(users->{
+            if(users==null)return getCountUsers(chatId)==1;
+            boolean isMeJoin=false;
+            for(HCUser user:users) {
+                if(!user.isJoin)continue;
+                if(user.toId!=hc.idUser)return false;
+                isMeJoin=true;
+            }
+            return isMeJoin;
+        });
+    }
+
+    /**
      * Исключает участника из чата (deleteUser). Приглашённого, который ещё не вошёл, сервер не исключает
      *
      * @param chatId UID чата
      * @param userId id пользователя
-     * @return Future с ответом сервера
+     * @return Future с ответом сервера. Ошибки: 4 - админа может исключить только владелец, 5 - чат не найден или нет прав
      */
     public CompletableFuture<JSONObject> deleteUser(long chatId,long userId) {
         return hc.hcapi.apiReq("deleteUser",userParams(chatId,userId));
     }
 
     /**
-     * Меняет права участника
+     * Меняет права участника. Может только владелец
      *
      * @param chatId UID чата
      * @param userId id пользователя
      * @param permissions 0 - обычный, 1 - админ
-     * @return Future с ответом сервера
+     * @return Future с ответом сервера, errorCode 3 - чат не найден или вы не владелец
      */
     public CompletableFuture<JSONObject> changeUserPermissions(long chatId,long userId,int permissions) {
         JSONObject params=userParams(chatId,userId);

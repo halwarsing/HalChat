@@ -16,15 +16,16 @@
         android:background="@color/transparent"/>
     <LinearLayout
         android:id="@+id/wavesDiv"
-        android:layout_width="244dp"
+        android:layout_width="wrap_content"
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:layout_marginStart="5dp">
 
         <halwarsing.net.halchatandroid.views.WaveformView
             android:id="@+id/waves"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="15dp"
+            android:minWidth="244dp"
             android:layout_marginTop="2dp" />
         <TextView
             android:layout_width="wrap_content"

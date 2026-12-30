@@ -35,6 +35,7 @@ public class NotificationsActivity extends AppCompatActivity {
     private static final String TAG="HCANTF";
     private static final String EXTRA_NTF="ntf";
     private static final String EXTRA_BUTTON="button";
+    private static final String EXTRA_CREATED="created";
     //Нажали на само уведомление, а не на кнопку
     static final int BUTTON_NONE=-1;
     private static final int PAGE=30;
@@ -66,7 +67,8 @@ public class NotificationsActivity extends AppCompatActivity {
         Intent intent=new Intent(context,NotificationsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         if(n==null)return intent;
         //Без разных data у всех push был бы один PendingIntent
-        return intent.setData(Uri.parse("halnet:"+n.uid+"/"+button)).putExtra(EXTRA_NTF,n.json.toString()).putExtra(EXTRA_BUTTON,button);
+        return intent.setData(Uri.parse("halnet:"+n.uid+"/"+button)).putExtra(EXTRA_NTF,n.json.toString()).putExtra(EXTRA_BUTTON,button)
+                .putExtra(EXTRA_CREATED,System.currentTimeMillis());
     }
 
     @Override
@@ -143,9 +145,20 @@ public class NotificationsActivity extends AppCompatActivity {
         super.finish();
     }
 
+    /**
+     * Выполняет ссылку или кнопку уведомления, нажатого в шторке
+     *
+     * @param intent Intent из pushIntent
+     * @return void
+     */
     private void handlePush(Intent intent) {
         String json=intent.getStringExtra(EXTRA_NTF);
         if(json==null)return;
+        // Повтор старого Intent: «Перезвонить» звонило бы само
+        if(!HalNotifications.takePush(this,intent.getLongExtra(EXTRA_CREATED,0))) {
+            Log.w(TAG,"Повтор нажатия в шторке, не выполняем: "+intent.getData()+" flags="+Integer.toHexString(intent.getFlags()));
+            return;
+        }
         HNNotification n;
         try {
             n=new HNNotification(new JSONObject(json));

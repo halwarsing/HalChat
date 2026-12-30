@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Ёлка в поздравлении, как в newyear.js на вебе-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <path
+        android:pathData="M14,25h4v5h-4z"
+        android:fillColor="#8A5A3C"/>
+    <path
+        android:pathData="M16,4l7,9h-3l5,6h-3l5,7H5l5,-7H7l5,-6H9z"
+        android:fillColor="#2FBF83"/>
+    <path
+        android:pathData="M12.4,13a1.6,1.6 0,1 0,3.2 0a1.6,1.6 0,1 0,-3.2 0zM19.4,23a1.6,1.6 0,1 0,3.2 0a1.6,1.6 0,1 0,-3.2 0z"
+        android:fillColor="#FF4FA6"/>
+    <path
+        android:pathData="M16.4,18a1.6,1.6 0,1 0,3.2 0a1.6,1.6 0,1 0,-3.2 0z"
+        android:fillColor="#6DB0FF"/>
+    <path
+        android:pathData="M10.4,22a1.6,1.6 0,1 0,3.2 0a1.6,1.6 0,1 0,-3.2 0zM13.6,4a2.4,2.4 0,1 0,4.8 0a2.4,2.4 0,1 0,-4.8 0z"
+        android:fillColor="#FFCC66"/>
+</vector>

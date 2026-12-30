@@ -93,7 +93,6 @@ public class CallActivity extends AppCompatActivity {
     private FrameLayout callRemoteVideo,callSelfVideo;
     private View callVideoShade,callCenter,callVideoInfo,callFlip,callVideoCode,callControls,callHangupSmall,callSelfFrame,callHeader;
     private TextView callVideoName,callVideoTime,callVideoCodeText;
-    private boolean videoBound=false;
     private boolean videoMode=false;
     private final Runnable hideBars=()->setBarsVisible(false);
     private float dragX,dragY;
@@ -212,8 +211,10 @@ public class CallActivity extends AppCompatActivity {
         handler.removeCallbacks(tick);
         handler.removeCallbacks(hideBars);
         // Свёрнутый экран видео не рисует; камера продолжает работать (сервис с типом camera)
-        if(call!=null&&videoBound)call.unbindVideo();
-        videoBound=false;
+        if(call!=null) {
+            call.unbindVideo(callRemoteVideo);
+            call.unbindVideo(callSelfVideo);
+        }
         super.onStop();
     }
 
@@ -312,9 +313,16 @@ public class CallActivity extends AppCompatActivity {
         findViewById(R.id.callClose).setOnClickListener((View v)->close());
     }
 
+    /**
+     * Начинает звонок или принимает входящий, если это просит Intent
+     *
+     * @param intent Intent из startCall или openIntent
+     * @return void
+     */
     private void handleIntent(Intent intent) {
         long peer=intent.getLongExtra(EXTRA_PEER,-1);
         HalCall call=HalCall.getCurrent();
+        if((intent.getFlags()&Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)!=0)return;
         if(peer>0) {
             // Звонок уже идёт - просто показываем его
             if(HalCall.isActive())return;
@@ -499,10 +507,8 @@ public class CallActivity extends AppCompatActivity {
      * @return void
      */
     private void renderVideo(HalCall call,boolean talk,boolean inCall) {
-        boolean peerVideo=talk&&call.isPeerVideo();
-        boolean selfVideo=talk&&call.cameraOn;
-        if(call.state==HalCall.STATE_END)videoBound=false;
-        else if(!videoBound)videoBound=call.bindVideo(callRemoteVideo,callSelfVideo);
+        boolean peerVideo=talk&&call.bindPeerVideo(callRemoteVideo);
+        boolean selfVideo=talk&&call.bindSelfVideo(callSelfVideo);
         show(callRemoteVideo,peerVideo);
         show(callVideoShade,peerVideo);
         show(callCenter,!peerVideo);

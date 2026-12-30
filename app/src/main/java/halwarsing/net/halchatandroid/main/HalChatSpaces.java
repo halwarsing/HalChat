@@ -527,6 +527,22 @@ public class HalChatSpaces {
     }
 
     /**
+     * Догрузка сохранила пропущенные сообщения пространства: непрочитанных не меньше, чем чужих после позиции в БД.
+     * По одному не прибавляются, как в onNewMessage: getTree мог уже посчитать их
+     *
+     * @param chatId UID чата
+     * @param spaceUid uid пространства
+     * @return void
+     */
+    protected void onMissedMessages(long chatId,long spaceUid) {
+        ensureRead(chatId,spaceUid);
+        db.execSQL("UPDATE `space_read` SET `unread`=MAX(`unread`,(SELECT COUNT(*) FROM `groupChatsMessages` m WHERE m.`chatId`=? AND m.`fromSpace`=?" +
+                        " AND m.`commentMsg`=-1 AND m.`isDelete`=0 AND m.`fromId`!=? AND m.`msgId`>`space_read`.`lastReaded`)) WHERE `chatId`=? AND `spaceUid`=?",
+                new Object[]{chatId,spaceUid,hc.idUser,chatId,spaceUid});
+        notifySpaces(chatId);
+    }
+
+    /**
      * Действие 20 (только WS, только свои устройства): позиция прочитанного сдвинулась на другом устройстве.
      * fromMsg - новая позиция, data {"space": uid}, 0 - основной чат
      *

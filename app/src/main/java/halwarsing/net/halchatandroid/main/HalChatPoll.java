@@ -99,6 +99,7 @@ public final class HalChatPoll {
             HttpUrl url=NetRoute.rewrite(HttpUrl.parse(POLL_URL).newBuilder()
                     .addQueryParameter("ack",Long.toString(ack))
                     .addQueryParameter("epoch",epoch)
+                    .addQueryParameter("active",hc.presence.isActive()?"1":"0")
                     .build());
             Request req=new Request.Builder()
                     .url(url)

@@ -40,6 +40,18 @@ public class WaveformView extends View {
         unplayedColor=ContextCompat.getColor(context,R.color.halMuted);
     }
 
+    /**
+     * Ширина волны: minWidth из разметки, но не больше места в пузыре, иначе конец записи обрезается
+     *
+     * @param widthMeasureSpec Ограничение ширины от родителя
+     * @param heightMeasureSpec Ограничение высоты от родителя
+     * @return void
+     */
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        setMeasuredDimension(resolveSize(getSuggestedMinimumWidth(),widthMeasureSpec),getDefaultSize(getSuggestedMinimumHeight(),heightMeasureSpec));
+    }
+
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);

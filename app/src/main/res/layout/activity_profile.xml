@@ -73,6 +73,16 @@
             </LinearLayout>
 
             <LinearLayout style="@style/HalGroup">
+                <!--Только 23.12.2026-10.01.2027, HalNewYear.isResultsShown-->
+                <LinearLayout
+                    android:id="@+id/profileYear"
+                    style="@style/HalMenuRow"
+                    android:minHeight="56dp"
+                    android:visibility="gone">
+                    <ImageView style="@style/HalMenuIcon" android:src="@drawable/ic_sparkle"/>
+                    <TextView style="@style/HalMenuText" android:text="@string/year_profile"/>
+                    <TextView style="@style/HalChevron"/>
+                </LinearLayout>
                 <LinearLayout
                     android:id="@+id/profileSearch"
                     style="@style/HalMenuRow"

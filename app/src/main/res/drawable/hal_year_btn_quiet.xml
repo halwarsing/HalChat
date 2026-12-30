@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Вторая кнопка 52 в итогах года: «Посмотреть ещё раз»-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33FFFFFF">
+    <item>
+        <shape>
+            <solid android:color="@color/halYearQuiet"/>
+            <corners android:radius="@dimen/halRadiusTile"/>
+        </shape>
+    </item>
+</ripple>

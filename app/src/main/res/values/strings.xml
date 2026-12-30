@@ -489,6 +489,7 @@
     <string name="call_write">Написать</string>
     <string name="call_close">Закрыть</string>
     <string name="call_strip">Идёт звонок · вернуться</string>
+    <string name="call_strip_peer">Звонок: %1$s · вернуться</string>
     <!--Код шифрования-->
     <string name="call_code_desc">Код шифрования %1$s. Нажмите, чтобы сверить</string>
     <string name="call_code_title">Сверьте код</string>
@@ -545,6 +546,11 @@
     <string name="space_removed">Это пространство удалили. Сообщения сюда больше не отправить</string>
     <string name="space_to_main">В основной чат</string>
     <string name="space_notify_title">%1$s · %2$s</string>
+    <!--Уведомление чата-->
+    <string name="notify_you">Вы</string>
+    <string name="notify_reply">Ответить</string>
+    <string name="notify_reply_hint">Сообщение</string>
+    <string name="notify_read">Прочитано</string>
     <!--Управление (только canManage)-->
     <string name="space_rename">Переименовать</string>
     <string name="space_create_inside">Создать внутри</string>
@@ -1107,6 +1113,7 @@
     <string name="cs_delete">Удалить чат</string>
     <string name="cs_delete_q">Удалить «%s»?</string>
     <string name="cs_delete_text">Чат и вся переписка пропадут у всех участников (%d). Отменить нельзя.</string>
+    <string name="cs_delete_btn">Удалить</string>
     <string name="cs_save">Сохранить</string>
     <string name="cs_saving">Сохраняем…</string>
     <string name="cs_saved">Сохранено</string>
@@ -1159,6 +1166,11 @@
     <string name="jc_too_many">Слишком много попыток, попробуйте через %d мин</string>
     <string name="jc_exit_q">Выйти из чата?</string>
     <string name="jc_exit_text">Вернуться можно будет только по приглашению или ссылке.</string>
+    <string name="jc_too_many_sec">Слишком много попыток, попробуйте через %d с</string>
+    <string name="exit_delete_q">Выйти и удалить чат?</string>
+    <string name="exit_private_text">Чат и вся переписка удалятся и у вас, и у собеседника. Отменить нельзя.</string>
+    <string name="exit_last_text">Вы последний участник «%s». После выхода чат и вся переписка удалятся, у приглашённых он тоже пропадёт. Отменить нельзя.</string>
+    <string name="exit_delete_btn">Выйти и удалить</string>
     <string name="pc_title">Новый личный чат</string>
     <string name="vp_download">Скачать</string>
     <string name="vp_back10">−10</string>
@@ -1282,4 +1294,110 @@
     <string name="ai_sound_error_play">Не удалось воспроизвести выбранный звук</string>
     <string name="ai_upload_failed">Не удалось загрузить аватар или звук, попробуйте ещё раз</string>
     <string name="ai_create_failed">Не удалось создать персонажа</string>
+
+    <!--Новогоднее поздравление и салют (year.html, раздел 9; тексты как newyear.js на вебе)-->
+    <string name="ny_eve_title">С наступающим Новым годом!</string>
+    <string name="ny_eve_text">Пусть всё задуманное сбудется!</string>
+    <string name="ny_new_title">С Новым %d годом!</string>
+    <string name="ny_new_text">Счастья, любви и тёплых разговоров с друзьями и близкими!</string>
+    <string name="ny_results">Мои итоги 2026 года →</string>
+    <string name="ny_close">Закрыть поздравление</string>
+
+    <!--Итоги 2026 года (year.html, тексты как happynewyear2026 на вебе)-->
+    <string name="year_profile">Итоги 2026 года</string>
+    <string name="year_intro">Каким был ваш 2026 год</string>
+    <string name="year_loading">Собираем ваши итоги…</string>
+    <string name="year_ready">Снимаем игрушки с ёлки и вспоминаем.</string>
+    <string name="year_empty">Ваша история только начинается. А пока - итоги HalChat.</string>
+    <string name="year_error">Не удалось загрузить итоги. Проверьте интернет и попробуйте ещё раз.</string>
+    <string name="year_retry">Повторить</string>
+    <string name="year_hint">↑ Листайте</string>
+    <string name="year_close">Закрыть и перейти к чатам</string>
+    <string name="year_page">История %1$d из %2$d</string>
+    <string name="year_wrote">Вы написали</string>
+    <plurals name="year_per_day">
+        <item quantity="one">сообщение за год. В дни, когда вы писали, выходило примерно по %s.</item>
+        <item quantity="few">сообщения за год. В дни, когда вы писали, выходило примерно по %s.</item>
+        <item quantity="many">сообщений за год. В дни, когда вы писали, выходило примерно по %s.</item>
+        <item quantity="other">сообщений за год. В дни, когда вы писали, выходило примерно по %s.</item>
+    </plurals>
+    <plurals name="year_days">
+        <item quantity="one">день вы были на связи</item>
+        <item quantity="few">дня вы были на связи</item>
+        <item quantity="many">дней вы были на связи</item>
+        <item quantity="other">дней вы были на связи</item>
+    </plurals>
+    <string name="year_best_day">Самый разговорчивый день: %1$s, сообщений: %2$s.</string>
+    <string name="year_time">Ваше время</string>
+    <string name="year_time_night">Ночью вы пишете чаще всего.</string>
+    <string name="year_time_morning">Утром вы пишете чаще всего.</string>
+    <string name="year_time_day">Днём вы пишете чаще всего.</string>
+    <string name="year_time_evening">Вечером вы пишете чаще всего.</string>
+    <string-array name="year_months">
+        <item>Январь</item>
+        <item>Февраль</item>
+        <item>Март</item>
+        <item>Апрель</item>
+        <item>Май</item>
+        <item>Июнь</item>
+        <item>Июль</item>
+        <item>Август</item>
+        <item>Сентябрь</item>
+        <item>Октябрь</item>
+        <item>Ноябрь</item>
+        <item>Декабрь</item>
+    </string-array>
+    <string-array name="year_months_short">
+        <item>янв</item>
+        <item>фев</item>
+        <item>мар</item>
+        <item>апр</item>
+        <item>май</item>
+        <item>июн</item>
+        <item>июл</item>
+        <item>авг</item>
+        <item>сен</item>
+        <item>окт</item>
+        <item>ноя</item>
+        <item>дек</item>
+    </string-array>
+    <string name="year_month">%s - ваш самый разговорчивый месяц</string>
+    <string name="year_month_text">Сообщений за месяц: %s. Чем ниже шар, тем больше вы писали.</string>
+    <string name="year_you">Вы</string>
+    <string name="year_friend">Чаще всех с вами на связи</string>
+    <plurals name="year_friend_text">
+        <item quantity="one">%s сообщение на двоих за год.</item>
+        <item quantity="few">%s сообщения на двоих за год.</item>
+        <item quantity="many">%s сообщений на двоих за год.</item>
+        <item quantity="other">%s сообщений на двоих за год.</item>
+    </plurals>
+    <string name="year_greet">Поздравить</string>
+    <string name="year_chat">Ваш самый живой чат</string>
+    <string name="year_chat_text">Сообщений за год: %1$s, из них ваших %2$s.</string>
+    <string name="year_role">Ваш титул года</string>
+    <string name="year_role_more">А ещё у вас: %s.</string>
+    <string name="year_role_and">\u0020и\u0020</string>
+    <string name="year_total">А все вместе в HalChat мы</string>
+    <string name="year_total_messages">отправили сообщений</string>
+    <string name="year_total_reactions">поставили реакций</string>
+    <string name="year_total_chats">создали чатов</string>
+    <string name="year_to_chats">К чатам</string>
+    <string name="year_again">Посмотреть ещё раз</string>
+    <string name="year_share_title">Ваша картинка</string>
+    <string name="year_share_nums">Показать мои цифры</string>
+    <string name="year_share_error">Не получилось поделиться. Сохраните картинку и отправьте её сами.</string>
+    <string name="year_share_role">Мой титул года</string>
+    <string name="year_share_desc">Мой титул года: %s</string>
+    <plurals name="year_share_messages">
+        <item quantity="one">сообщение</item>
+        <item quantity="few">сообщения</item>
+        <item quantity="many">сообщений</item>
+        <item quantity="other">сообщений</item>
+    </plurals>
+    <plurals name="year_share_days">
+        <item quantity="one">день на связи</item>
+        <item quantity="few">дня на связи</item>
+        <item quantity="many">дней на связи</item>
+        <item quantity="other">дней на связи</item>
+    </plurals>
 </resources>

@@ -6,7 +6,8 @@ import halwarsing.net.halchatandroid.R;
 
 //Текст «В сети» / «Был(-а) ...» по lastOnline сервера
 public class HalOnline {
-    private static final long ONLINE_MS=180_000L;
+    //90 с - 3 пропущенных сигнала HalPresence. Тот же порог в chat3.js и HalChatAPI.php (Meet)
+    private static final long ONLINE_MS=90_000L;
     private static final long RECENTLY_MS=600_000L;
 
     private static long getElapsed(long lastOnline) {

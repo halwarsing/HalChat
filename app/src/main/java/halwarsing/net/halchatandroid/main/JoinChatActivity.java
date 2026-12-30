@@ -9,7 +9,6 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AlertDialog;
@@ -98,7 +97,7 @@ public class JoinChatActivity extends AppCompatActivity {
         }));
 
         //Events
-        HalLogin.onText(inputPass,()->showError(0));
+        HalLogin.onText(inputPass,()->showError(null));
         enterButton.setOnClickListener(v->{
             String password=inputPass.getText().toString();
             if(password.isEmpty())return;
@@ -106,52 +105,49 @@ public class JoinChatActivity extends AppCompatActivity {
             //Проверка подходит ли пароль, если правильный, то входит в чат
             TaskExecutorManager.getInstance().submitChatSync("enterChat:"+chatUid,()->{
                 String origPassword=hc.hh.Str2Hash(password,100,10,100000);
-                hc.chatGroupChats.enterChatWithoutThread(chatUid, origPassword,hc.hh.Str2Hash(origPassword,100,10,100000)).whenComplete((isOk,error)->runOnUiThread(()->{
+                hc.chatGroupChats.enterChatWithoutThread(chatUid, origPassword,hc.hh.Str2Hash(origPassword,100,10,100000)).whenComplete((result,error)->runOnUiThread(()->{
                     if(!HalChatFunctionsLib.isAliveContext(this))return;
                     enterButton.setEnabled(true);
                     if(error!=null) {
                         Log.e(TAG,"enterChat",error);
-                        showError(R.string.views_error_hint);
-                    } else if(isOk) {
+                        showError(getString(R.string.views_error_hint));
+                    } else if(result.isOk()) {
                         ChatActivity.openOverChatList(this,chatUid);
                     } else {
-                        showError(R.string.join_psw_wrong);
+                        showError(result.getError(this));
                     }
                 }));
                 return null;
             });
         });
 
-        exitChatButton.setOnClickListener((View v)->new AlertDialog.Builder(this)
+        exitChatButton.setOnClickListener((View v)->askExit());
+    }
+
+    private void askExit() {
+        //Для личного чата exitChat спрашивает сам, вернуться в него по ссылке нельзя
+        if(chat.isPrivate()) {
+            ChatMenu.exitChat(this,hc,chatUid);
+            return;
+        }
+        new AlertDialog.Builder(this)
                 .setTitle(R.string.jc_exit_q)
                 .setMessage(R.string.jc_exit_text)
-                .setPositiveButton(R.string.exit_chat_menu,(d,w)->exitChat())
+                .setPositiveButton(R.string.exit_chat_menu,(d,w)->ChatMenu.exitChat(this,hc,chatUid))
                 .setNegativeButton(R.string.hdw_no,null)
-                .show());
+                .show();
     }
 
     /**
      * Ошибка под полем пароля
      *
-     * @param text Строка, 0 - убрать ошибку
+     * @param text Текст, null - убрать ошибку
      * @return void
      */
-    private void showError(int text) {
+    private void showError(String text) {
         TextView error=findViewById(R.id.joinChatError);
-        findViewById(R.id.editTextPassword).setBackgroundResource(text==0?R.drawable.hal_input:R.drawable.hal_input_error);
-        error.setVisibility(text==0?View.GONE:View.VISIBLE);
-        if(text!=0)error.setText(text);
-    }
-
-    private void exitChat() {
-        hc.chatGroupChats.exitChat(chatUid).whenComplete((isOk,error)->runOnUiThread(()->{
-            if(!HalChatFunctionsLib.isAliveContext(this))return;
-            if(error==null&&isOk) {
-                startActivity(MainActivity.getChatListIntent(this));
-                finish();
-            } else {
-                Toast.makeText(this,"Не получилось выйти из чата",Toast.LENGTH_SHORT).show();
-            }
-        }));
+        findViewById(R.id.editTextPassword).setBackgroundResource(text==null?R.drawable.hal_input:R.drawable.hal_input_error);
+        error.setVisibility(text==null?View.GONE:View.VISIBLE);
+        error.setText(text);
     }
 }

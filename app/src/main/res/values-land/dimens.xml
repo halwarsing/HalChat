@@ -1,3 +1,12 @@
 <resources>
     <dimen name="fab_margin">48dp</dimen>
+    <dimen name="yearTitleText">26sp</dimen>
+    <dimen name="yearRoleText">26sp</dimen>
+    <dimen name="yearNumberText">56sp</dimen>
+    <dimen name="yearBodyText">16sp</dimen>
+    <!--40 и 17 на боку не помещаются по высоте-->
+    <dimen name="yearTotalText">28sp</dimen>
+    <dimen name="yearTotalLabel">15sp</dimen>
+    <dimen name="yearTotalGap">8dp</dimen>
+    <dimen name="yearButtonsTop">12dp</dimen>
 </resources>

@@ -3,6 +3,7 @@ package halwarsing.net.halchatandroid.main;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -11,6 +12,7 @@ import android.widget.PopupWindow;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
 
 import java.util.function.IntConsumer;
 
@@ -19,6 +21,8 @@ import halwarsing.net.halchatandroid.type.HCChat;
 
 //Меню чата «⋮» (chat_menu): участники, настройки, уведомления, выйти. Одно на экраны чата и участников
 public class ChatMenu {
+    private static final String TAG="HCACHATMENU";
+
     /**
      * Показывает меню под кнопкой. Пункт экрана, на котором уже находимся, скрыт
      *
@@ -51,7 +55,7 @@ public class ChatMenu {
             open(activity,UsersChatActivity.class,chatId);
         });
         View settings=popupView.findViewById(R.id.menuChatSettings);
-        settings.setVisibility(HalChatGroupChats.canManageChat(hc.chatGroupChats.getChatInfo(chatId))?View.VISIBLE:View.GONE);
+        settings.setVisibility(hc.chatGroupChats.canManageChat(hc.chatGroupChats.getChatInfo(chatId))?View.VISIBLE:View.GONE);
         settings.setOnClickListener((View v)->{
             popup.dismiss();
             open(activity,SettingsChatActivity.class,chatId);
@@ -62,18 +66,77 @@ public class ChatMenu {
         });
         popupView.findViewById(R.id.menuExitChat).setOnClickListener((View v)->{
             popup.dismiss();
-            hc.chatGroupChats.exitChat(chatId).thenAccept(d->activity.runOnUiThread(()->{
-                if(!HalChatFunctionsLib.isAliveContext(activity))return;
-                if(d) {
-                    activity.startActivity(MainActivity.getChatListIntent(activity));
-                    activity.finish();
-                } else {
-                    Toast.makeText(activity,"Не получилось выйти из чата",Toast.LENGTH_SHORT).show();
-                }
-            }));
+            exitChat(activity,hc,chatId);
         });
 
         popup.showAsDropDown(anchor,-anchor.getWidth(),yOffset,Gravity.END);
+    }
+
+    /**
+     * Выход из чата с переходом в список чатов. Если чат после выхода удалится (личный или я последний участник), сначала предупреждает
+     *
+     * @param activity Экран
+     * @param hc HalChat
+     * @param chatId UID чата
+     * @return void
+     */
+    public static void exitChat(Activity activity,HalChat hc,long chatId) {
+        HCChat chat=hc.chatGroupChats.getChatInfo(chatId);
+        //null - чат уже убран с устройства, предупреждать не о чем
+        if(chat==null) {
+            sendExit(activity,hc,chatId);
+            return;
+        }
+        //Личный чат сервер удаляет при выходе любого из двоих
+        if(chat.isPrivate()) {
+            askExit(activity,hc,chatId,activity.getString(R.string.exit_private_text));
+            return;
+        }
+        hc.chatUsers.isLastUser(chatId).whenComplete((isLast,error)->activity.runOnUiThread(()->{
+            if(!HalChatFunctionsLib.isAliveContext(activity))return;
+            if(error!=null) {
+                Log.e(TAG,"isLastUser",error);
+                showExitError(activity);
+                return;
+            }
+            if(isLast)askExit(activity,hc,chatId,activity.getString(R.string.exit_last_text,chat.name));
+            else sendExit(activity,hc,chatId);
+        }));
+    }
+
+    /**
+     * Предупреждение, что после выхода чат удалится
+     *
+     * @param activity Экран
+     * @param hc HalChat
+     * @param chatId UID чата
+     * @param text У кого пропадёт чат
+     * @return void
+     */
+    private static void askExit(Activity activity,HalChat hc,long chatId,String text) {
+        AlertDialog dialog=new AlertDialog.Builder(activity)
+                .setTitle(R.string.exit_delete_q)
+                .setMessage(text)
+                .setPositiveButton(R.string.exit_delete_btn,(d,w)->sendExit(activity,hc,chatId))
+                .setNegativeButton(R.string.hdw_no,null)
+                .show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(ContextCompat.getColor(activity,R.color.halDanger));
+    }
+
+    private static void sendExit(Activity activity,HalChat hc,long chatId) {
+        hc.chatGroupChats.exitChat(chatId).whenComplete((isOk,error)->activity.runOnUiThread(()->{
+            if(!HalChatFunctionsLib.isAliveContext(activity))return;
+            if(error==null&&isOk) {
+                activity.startActivity(MainActivity.getChatListIntent(activity));
+                activity.finish();
+            } else {
+                showExitError(activity);
+            }
+        }));
+    }
+
+    private static void showExitError(Activity activity) {
+        Toast.makeText(activity,"Не получилось выйти из чата",Toast.LENGTH_SHORT).show();
     }
 
     /**

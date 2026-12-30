@@ -16,6 +16,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -41,8 +42,11 @@ public class SettingsChatActivity extends AppCompatActivity {
     //Выбранные карточки, до «Сохранить» могут отличаться от chat
     private boolean isPublic,isChannel;
 
-    private EditText nameInput,idInput;
-    private TextView idHint,idError;
+    //Описание в поле, как сохранено на сервере. Поле обрезает его до 400, а у чатов с ИИ оно бывает длиннее
+    private String savedDesc;
+
+    private EditText nameInput,idInput,descInput;
+    private TextView idHint,idError,descCount;
     private Button saveBtn;
     private View meetRow;
     private ActivityResultLauncher<Intent> meetLauncher;
@@ -62,7 +66,7 @@ public class SettingsChatActivity extends AppCompatActivity {
         hc=app.getHalChat();
         chatId=getIntent().getLongExtra("uid",-1);
         chat=hc.isLogIn?hc.chatGroupChats.getChatInfo(chatId):null;
-        if(!HalChatGroupChats.canManageChat(chat)) {
+        if(chat==null||!hc.chatGroupChats.canManageChat(chat)) {
             finish();
             return;
         }
@@ -71,6 +75,8 @@ public class SettingsChatActivity extends AppCompatActivity {
         idInput=findViewById(R.id.csId);
         idHint=findViewById(R.id.csIdHint);
         idError=findViewById(R.id.csIdError);
+        descInput=findViewById(R.id.csDesc);
+        descCount=findViewById(R.id.csDescCount);
         saveBtn=findViewById(R.id.csSave);
         meetRow=findViewById(R.id.csMeet);
 
@@ -82,17 +88,17 @@ public class SettingsChatActivity extends AppCompatActivity {
         }
         nameInput.setText(chat.name);
         idInput.setText(chat.id);
+        descInput.setText(chat.description);
+        savedDesc=getDesc();
         HalLogin.onText(nameInput,this::update);
+        HalLogin.onText(descInput,this::update);
         HalLogin.onText(idInput,()->{
             showIdError(null);
             update();
         });
 
-        //Методов смены описания и удаления чата на сервере пока нет
-        findViewById(R.id.csDescLabel).setVisibility(View.GONE);
-        findViewById(R.id.csDesc).setVisibility(View.GONE);
-        findViewById(R.id.csDescCount).setVisibility(View.GONE);
-        findViewById(R.id.csDeleteGroup).setVisibility(View.GONE);
+        findViewById(R.id.csDeleteGroup).setVisibility(chat.fromMe?View.VISIBLE:View.GONE);
+        findViewById(R.id.csDelete).setOnClickListener((View v)->askDelete());
 
         findViewById(R.id.toolbar_back).setOnClickListener((View v)->close());
         getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true) {
@@ -124,9 +130,9 @@ public class SettingsChatActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        //Иконку меняет другой экран, а чат за это время могли удалить
+        //Иконку меняет другой экран, а чат за это время могли удалить или снять с меня права
         HCChat fresh=isFinishing()?null:hc.chatGroupChats.getChatInfo(chatId);
-        if(fresh==null) {
+        if(fresh==null||!hc.chatGroupChats.canManageChat(fresh)) {
             finish();
             return;
         }
@@ -143,8 +149,18 @@ public class SettingsChatActivity extends AppCompatActivity {
 
     //Fields
 
+    private String getDesc() {
+        return descInput.getText().toString().trim();
+    }
+
+    /**
+     * Обновляет подсказки, карточки и кнопку по введённому
+     *
+     * @return void
+     */
     private void update() {
         idHint.setText(getString(R.string.cs_id_hint,idInput.getText().toString().trim()));
+        descCount.setText(getString(R.string.cs_desc_count,descInput.length()));
         findViewById(R.id.csPublic).setSelected(isPublic);
         findViewById(R.id.csPrivate).setSelected(!isPublic);
         findViewById(R.id.csTypeGroup).setSelected(!isChannel);
@@ -203,12 +219,18 @@ public class SettingsChatActivity extends AppCompatActivity {
 
     //Save
 
+    /**
+     * Чем введённое отличается от сохранённого. Пустые название и адрес не считаются, описание можно стереть
+     *
+     * @return Список изменений
+     */
     private List<UpdateChatSetting> getChanges() {
         List<UpdateChatSetting> out=new ArrayList<>();
         String name=nameInput.getText().toString().trim();
         String id=idInput.getText().toString().trim();
         if(!name.isEmpty()&&!name.equals(chat.name))addChange(out,"name").setValue(name);
         if(!id.isEmpty()&&!id.equals(chat.id))addChange(out,"id").setValue(id);
+        if(!getDesc().equals(savedDesc))addChange(out,"description").setValue(getDesc());
         if(isPublic!=(chat.publicType==1))addChange(out,"public").setValue(isPublic?1:0);
         if(isChannel!=(chat.chatType==2))addChange(out,"type").setValue(isChannel?2:0);
         return out;
@@ -242,8 +264,18 @@ public class SettingsChatActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * Показывает итог сохранения: ошибка адреса - под его полем, остальные - диалогом
+     *
+     * @param changes Что сохраняли
+     * @param isClose Закрыть экран, если сохранилось всё
+     * @return void
+     */
     private void onSaved(List<UpdateChatSetting> changes,boolean isClose) {
         if(!HalChatFunctionsLib.isAliveContext(this))return;
+        for(UpdateChatSetting change:changes) {
+            if(change.isSaved&&change.name.equals("description"))savedDesc=change.valueStr;
+        }
         isSaving=false;
         update();
         boolean isAll=true;
@@ -251,8 +283,10 @@ public class SettingsChatActivity extends AppCompatActivity {
         for(UpdateChatSetting change:changes) {
             if(change.isSaved)continue;
             isAll=false;
-            if(change.name.equals("id")&&change.error!=null) {
-                showIdError(change.error.isEmpty()?getString(R.string.cs_id_taken):change.error);
+            if(change.name.equals("id")&&change.errorCode==4) {
+                showIdError(getString(R.string.cs_id_taken));
+            } else if(change.name.equals("id")&&change.errorCode==3) {
+                showIdError(change.error.isEmpty()?getString(R.string.cs_id_bad):change.error);
             } else if(error==null) {
                 error=change.error==null||change.error.isEmpty()?getString(R.string.views_error_hint):change.error;
             }
@@ -274,6 +308,41 @@ public class SettingsChatActivity extends AppCompatActivity {
                 .setPositiveButton(R.string.cs_unsaved_save,(d,w)->save(true))
                 .setNegativeButton(R.string.cs_unsaved_discard,(d,w)->finish())
                 .show();
+    }
+
+    //Delete
+
+    private void askDelete() {
+        AlertDialog dialog=new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.cs_delete_q,chat.name))
+                .setMessage(getString(R.string.cs_delete_text,members))
+                .setPositiveButton(R.string.cs_delete_btn,(d,w)->deleteChat())
+                .setNegativeButton(R.string.hdw_no,null)
+                .show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(ContextCompat.getColor(this,R.color.halDanger));
+    }
+
+    /**
+     * Удаляет чат у всех и открывает список чатов
+     *
+     * @return void
+     */
+    private void deleteChat() {
+        View row=findViewById(R.id.csDelete);
+        row.setEnabled(false);
+        hc.chatGroupChats.deleteChatOnline(chatId).whenComplete((res,error)->runOnUiThread(()->{
+            if(!HalChatFunctionsLib.isAliveContext(this))return;
+            //Ответ мог потеряться, а чат уже убрало действие 11
+            if(!hc.chatGroupChats.hasChatInDB(chatId)) {
+                startActivity(MainActivity.getChatListIntent(this));
+                finish();
+                return;
+            }
+            Log.e(TAG,"deleteChat: "+res,error);
+            row.setEnabled(true);
+            String text=res==null?"":res.optString("error");
+            toast(text.isEmpty()?getString(R.string.views_error_hint):text);
+        }));
     }
 
     //Meet, plugins

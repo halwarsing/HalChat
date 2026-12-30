@@ -10,7 +10,7 @@ import android.util.Log;
 //Инициализация sql баз данных, создание новых и обновление старых
 public class HalChatDatabaseHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "halchat.db";
-    private static final int DATABASE_VERSION = 26;
+    private static final int DATABASE_VERSION = 27;
     private static final String TAG = "HCDBC";
     SQLiteDatabase db;
     String[] UIDNames=new String[]{"msg","chats","chatUsers","chatActions","actions"};
@@ -147,6 +147,9 @@ public class HalChatDatabaseHelper extends SQLiteOpenHelper {
 
             //History gaps
             addMessageGaps(db);
+
+            //Drafts
+            addDrafts(db);
 
             Log.d(TAG,"Database tables created");
         } catch (Exception e) {
@@ -436,6 +439,19 @@ public class HalChatDatabaseHelper extends SQLiteOpenHelper {
         rdb.execSQL("CREATE INDEX IF NOT EXISTS idx_messageGaps_place ON messageGaps(chatId, fromSpace, commentMsg, beforeId);");
     }
 
+    //drafts - черновики (HalChatDrafts), один на место: chatId + fromSpace + commentMsg (-1 - лента). text зашифрован, answerMsg - ответ на сообщение (-1 - нет)
+    private void addDrafts(SQLiteDatabase rdb) {
+        rdb.execSQL("CREATE TABLE IF NOT EXISTS `drafts` (" +
+                "`uid` INTEGER primary key AUTOINCREMENT," +
+                "`chatId` BIGINT(21) NOT NULL," +
+                "`fromSpace` BIGINT(21) NOT NULL DEFAULT 0," +
+                "`commentMsg` BIGINT(21) NOT NULL DEFAULT -1," +
+                "`text` TEXT NOT NULL," +
+                "`answerMsg` BIGINT(21) NOT NULL DEFAULT -1," +
+                "UNIQUE(chatId, fromSpace, commentMsg)" +
+                ")");
+    }
+
     /**
      * Добавляет столбец, если его ещё нет (миграцию можно запускать повторно)
      *
@@ -612,6 +628,9 @@ public class HalChatDatabaseHelper extends SQLiteOpenHelper {
             }
             if(oldVersion<26) {
                 resetPhantomViews(db);
+            }
+            if(oldVersion<27) {
+                addDrafts(db);
             }
         } catch (Exception e) {
             Log.e(TAG,"Error upgrading",e);

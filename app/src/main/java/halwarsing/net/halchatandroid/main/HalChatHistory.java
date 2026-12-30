@@ -2,6 +2,8 @@ package halwarsing.net.halchatandroid.main;
 
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -9,10 +11,13 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Queue;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
@@ -25,12 +30,31 @@ public class HalChatHistory {
     protected static final int PAGE=100;
     //Сколько запросов в дыру делает прокрутка, прежде чем показать то, что есть
     private static final int PREPARE_STEPS=3;
+    //Запросов фоновой догрузки сразу: к серверу их пускают 16 (HalChat), открытый чат за фоном в очереди не стоит
+    private static final int HEAD_THREADS=4;
+    private static final long[] HEAD_RETRY_DELAYS_MS={3000,10000,30000};
 
     private final SQLiteDatabase db;
     private final HalChat hc;
     //Место => последний запрос по нему: запросы одного места идут по очереди (фон и прокрутка не качают одну дыру дважды)
     private final ConcurrentHashMap<String,CompletableFuture<Integer>> placeLoads=new ConcurrentHashMap<>();
     private final AtomicBoolean isFillingAll=new AtomicBoolean(false);
+    private final Handler retryHandler=new Handler(Looper.getMainLooper());
+
+    //Место фоновой догрузки. serverTime - время последнего сообщения на сервере (0 - неизвестно), newest - последнее сохранённое (-1 - нет)
+    private static class Head {
+        final HCChat chat;
+        final long space;
+        final long serverTime;
+        final long newest;
+
+        Head(HCChat chat,long space,long serverTime,long newest) {
+            this.chat=chat;
+            this.space=space;
+            this.serverTime=serverTime;
+            this.newest=newest;
+        }
+    }
 
     //Дыра в истории места: на сервере есть сообщения с uid в (afterId, beforeId), на устройстве нет
     protected static class Gap {
@@ -63,26 +87,48 @@ public class HalChatHistory {
      * @return Future с количеством новых для устройства сообщений, -1 - ошибка
      */
     public CompletableFuture<Integer> syncHead(HCChat chat,long space,long comment,boolean isNotify) {
-        return hc.chatGroupChats.getMessagesReq(placeParams(chat.chatUID,space,comment)).handle((res,error)->{
+        return hc.chatGroupChats.getMessagesReq(placeParams(chat.chatUID,space,comment)).<CompletableFuture<Integer>>handle((res,error)->{
             JSONArray msgs=getMessages(res,error,"syncHead");
-            if(msgs==null)return -1;
-            if(msgs.length()==0) {
-                setHistoryEnd(chat.chatUID,space,comment);
-                return 0;
-            }
-            long min=getEdgeUid(msgs,false);
-            //До вставки: после неё не отличить, было ли первое сообщение страницы на устройстве
-            boolean isMinNew=!hc.chatGroupChats.hasStoredMessageById(min);
-            long below=getStoredEdge(chat.chatUID,space,comment,min,false);
-            //Сервер отдаёт от новых к старым, в БД и уведомления - по порядку
-            int inserted=hc.chatGroupChats.insertMessagesBatch(reverse(msgs),chat,isNotify,isNotify);
-            if(msgs.length()<PAGE) {
-                setHistoryEnd(chat.chatUID,space,comment);
-            } else if(isMinNew&&below>0) {
-                addGap(chat.chatUID,space,comment,below,min);
-            }
-            return inserted;
-        });
+            if(msgs==null)return CompletableFuture.completedFuture(-1);
+            if(space==0||!isNotify||!hasNewMessages(msgs))return CompletableFuture.completedFuture(storeHead(msgs,chat,space,comment,isNotify));
+            //Позицию прочитанного пространства без WS знает только getTree: без неё уведомления пришли бы и о прочитанном на другом устройстве
+            return hc.chatSpaces.loadTree(chat.chatUID).thenApply(ok->storeHead(msgs,chat,space,comment,true));
+        }).thenCompose(future->future);
+    }
+
+    /**
+     * Сохраняет последнюю страницу места (syncHead) и дыру под ней
+     *
+     * @param msgs Ответ getMessages, от новых к старым
+     * @param chat Чат
+     * @param space uid пространства, 0 - основной чат
+     * @param comment id поста, -1 - лента
+     * @param isNotify true - новые в список чатов и уведомления
+     * @return Количество новых для устройства сообщений, -1 - ошибка записи
+     */
+    private int storeHead(JSONArray msgs,HCChat chat,long space,long comment,boolean isNotify) {
+        if(msgs.length()==0) {
+            setHistoryEnd(chat.chatUID,space,comment);
+            return 0;
+        }
+        long min=getEdgeUid(msgs,false);
+        //До вставки: после неё не отличить, было ли первое сообщение страницы на устройстве
+        boolean isMinNew=!hc.chatGroupChats.hasStoredMessageById(min);
+        long below=getStoredEdge(chat.chatUID,space,comment,min,false);
+        //Сервер отдаёт от новых к старым, в БД и уведомления - по порядку
+        int inserted=hc.chatGroupChats.insertMessagesBatch(reverse(msgs),chat,isNotify,isNotify);
+        if(space!=0&&isNotify&&inserted>0)hc.chatSpaces.onMissedMessages(chat.chatUID,space);
+        if(msgs.length()<PAGE) {
+            setHistoryEnd(chat.chatUID,space,comment);
+        } else if(isMinNew&&below>0) {
+            addGap(chat.chatUID,space,comment,below,min);
+        }
+        return inserted;
+    }
+
+    private boolean hasNewMessages(JSONArray msgs) {
+        for(int i=0;i<msgs.length();i++)if(!hc.chatGroupChats.hasStoredMessageById(msgs.optJSONObject(i).optLong("uid")))return true;
+        return false;
     }
 
     /**
@@ -151,34 +197,72 @@ public class HalChatHistory {
 
     /**
      * Фоновая догрузка после запуска, появления сети и push: последние страницы основного чата каждого чата с паролем
-     * и пространств, где уже есть сообщения. По одному запросу за раз: OkHttp пускает к серверу только 5 запросов,
-     * и открытый чат не должен ждать в очереди за фоном. Дыры после этого докачиваются в фоне (fillAllGaps), Future их не ждёт
+     * и пространств, где уже есть сообщения. Сначала чаты с самыми новыми сообщениями, пространства в конце.
+     * Дыры после этого докачиваются в фоне (fillAllGaps), Future их не ждёт
      *
      * @return Future, завершается, когда все последние страницы загружены (ошибки чатов только в лог)
      */
     protected CompletableFuture<Void> syncAllHeads() {
-        List<Supplier<CompletableFuture<Integer>>> heads=new ArrayList<>();
+        //Новый проход и так берёт все чаты
+        retryHandler.removeCallbacksAndMessages(null);
+        List<Head> heads=new ArrayList<>();
+        List<Head> spaces=new ArrayList<>();
         Cursor chatCur=db.rawQuery("SELECT * FROM `groupChats` WHERE `isDelete`=0 AND `password`!='-1'",null);
         try {
             while(chatCur.moveToNext()) {
                 HCChat chat=HalChatGroupChats.getChatFromCursor(chatCur);
                 if(chat==null)continue;
-                //Первая загрузка чата не уведомляет о всей истории
-                boolean hasMessages=getStoredEdge(chat.chatUID,0,-1,Long.MAX_VALUE,false)>0;
-                heads.add(()->syncHead(chat,0,-1,hasMessages));
-                //Пространства: непрочитанные приходят в getTree, уведомления - по WS и push
-                for(long space:getSpacesWithMessages(chat.chatUID))heads.add(()->syncHead(chat,space,-1,false));
+                heads.add(new Head(chat,0,hc.chatGroupChats.getServerLastTime(chat.chatUID),getStoredEdge(chat.chatUID,0,-1,Long.MAX_VALUE,false)));
+                for(long space:getSpacesWithMessages(chat.chatUID))spaces.add(new Head(chat,space,0,-1));
             }
         } catch (Exception e) {
             Log.e(TAG,"syncAllHeads",e);
         } finally {
             chatCur.close();
         }
-        CompletableFuture<Integer> chain=CompletableFuture.completedFuture(0);
-        for(Supplier<CompletableFuture<Integer>> head:heads)chain=chain.thenCompose(v->head.get());
-        CompletableFuture<Void> all=chain.thenApply(v->null);
-        all.whenComplete((v,error)->fillAllGaps());
-        return all;
+        heads.sort(Comparator.comparingLong((Head h)->h.serverTime).thenComparingLong(h->h.newest).reversed());
+        heads.addAll(spaces);
+        return loadHeads(heads,0);
+    }
+
+    /**
+     * Загружает последние страницы по HEAD_THREADS сразу. Не загрузившиеся повторяются через HEAD_RETRY_DELAYS_MS, Future повторы не ждёт
+     *
+     * @param heads Места в порядке загрузки
+     * @param attempt Номер попытки, с 0
+     * @return Future, завершается, когда по каждому месту был ответ или ошибка
+     */
+    private CompletableFuture<Void> loadHeads(List<Head> heads,int attempt) {
+        Queue<Head> queue=new ConcurrentLinkedQueue<>(heads);
+        Queue<Head> failed=new ConcurrentLinkedQueue<>();
+        CompletableFuture<?>[] workers=new CompletableFuture<?>[HEAD_THREADS];
+        for(int i=0;i<HEAD_THREADS;i++)workers[i]=loadNextHead(queue,failed);
+        return CompletableFuture.allOf(workers).whenComplete((v,error)->{
+            if(!failed.isEmpty())scheduleHeadsRetry(new ArrayList<>(failed),attempt);
+            fillAllGaps();
+        });
+    }
+
+    private CompletableFuture<Void> loadNextHead(Queue<Head> queue,Queue<Head> failed) {
+        Head head=queue.poll();
+        if(head==null)return CompletableFuture.completedFuture(null);
+        //Первая загрузка чата не уведомляет о всей истории. Пространства здесь только те, где сообщения уже есть
+        return syncHead(head.chat,head.space,-1,head.space!=0||head.newest>0).exceptionally(error->{
+            Log.e(TAG,"loadNextHead",error);
+            return -1;
+        }).thenCompose(count->{
+            if(count<0)failed.add(head);
+            return loadNextHead(queue,failed);
+        });
+    }
+
+    private void scheduleHeadsRetry(List<Head> failed,int attempt) {
+        if(attempt>=HEAD_RETRY_DELAYS_MS.length)return;
+        Log.w(TAG,"Не загрузилось мест: "+failed.size()+", повтор через "+HEAD_RETRY_DELAYS_MS[attempt]+" мс");
+        retryHandler.postDelayed(()->TaskExecutorManager.getInstance().submitAPI("headsRetry",()->{
+            loadHeads(failed,attempt+1);
+            return null;
+        }),HEAD_RETRY_DELAYS_MS[attempt]);
     }
 
     /**

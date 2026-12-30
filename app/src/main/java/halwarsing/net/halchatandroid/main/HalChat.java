@@ -18,6 +18,7 @@ import android.webkit.CookieSyncManager;
 
 import androidx.annotation.NonNull;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.IOException;
@@ -63,6 +64,7 @@ public class HalChat {
     protected HalChatGroupChatsMessages chatGroupChatsMessages;
     protected HalChatSpaces chatSpaces;
     protected HalChatHistory chatHistory;
+    protected HalChatDrafts chatDrafts;
     protected long idUser;
     protected String nickname;
     protected String icon;
@@ -76,6 +78,7 @@ public class HalChat {
     protected HalChatSettingsApp chatSettingsApp=null;
     protected HalChatUIDSystem uidSystem;
     protected HalChatActions hcActions;
+    protected final HalPresence presence=new HalPresence(this);
     public EmojiPixelSystem EPSystem;
 
     private final Map<String, List<WeakReference<HalChatEvent>>> events;
@@ -91,6 +94,10 @@ public class HalChat {
     private static final long PUSH_LOAD_TIMEOUT_S=15;
     //Идущая догрузка пропущенных сообщений (одна на пачку push)
     private CompletableFuture<Void> missedSync;
+    //Догрузку попросили ещё раз, пока шла предыдущая
+    private boolean isMissedAgain=false;
+    //30 с: короткий уход (выбор фото, шторка) догрузку не запускает
+    private static final long HIDDEN_SYNC_MS=30_000;
 
     //REST API
     private final OkHttpClient sharedClient;
@@ -215,6 +222,7 @@ public class HalChat {
                 chatGroupChatsMessages=new HalChatGroupChatsMessages(db);
                 chatSpaces=new HalChatSpaces(db,this);
                 chatHistory=new HalChatHistory(db,this);
+                chatDrafts=new HalChatDrafts(db,this);
                 passwordSync=new PasswordSync(this);
                 chatSettingsApp=new HalChatSettingsApp(this);
                 uidSystem=new HalChatUIDSystem(db);
@@ -247,6 +255,7 @@ public class HalChat {
                     @Override
                     public void onLost(@NonNull Network network) {
                         super.onLost(network);
+                        NetworkSyncJob.scheduleOnNetwork(context);
                     }
                 };
 
@@ -287,6 +296,7 @@ public class HalChat {
                 userCur.close();
 
                 HalPush.syncToken(this);
+                NetworkSyncJob.schedule(context);
 
                 return true;
             } else {
@@ -391,6 +401,8 @@ public class HalChat {
         //NAF: add delete all data and show login
         db.execSQL("DELETE FROM `sessions` WHERE `fromId`=?",new String[]{String.valueOf(idUser)});
         db.execSQL("DELETE FROM `groupChats`");
+        db.execSQL("DELETE FROM `drafts`");
+        NetworkSyncJob.cancel(context);
         HalChatCipher.clearChatKeys();
         System.exit(0);
     }
@@ -484,7 +496,7 @@ public class HalChat {
                 }
 
             }
-            hcActions.processAction(action,false);
+            hcActions.processAction(action,false,false);
             //if(chatInterface==null)return;
             //chatInterface.onNewAction(action);
         } catch (Exception e) {
@@ -511,7 +523,7 @@ public class HalChat {
             if(!chatGroupChats.addMessageToChatIfAbsent(msg)) {
                 return;
             }
-            dispatchNewMessage(msg,false);
+            dispatchNewMessage(msg,false,false);
         } catch (Exception e) {
             Log.e(TAG,"onNewMessage",e);
         }
@@ -519,14 +531,45 @@ public class HalChat {
 
     /**
      * Догрузка пропущенных сообщений во всех чатах. Пачка push (после офлайна) не запускает её много раз:
-     * пока догрузка идёт, возвращается она же
+     * пока догрузка идёт, возвращается она же, а после неё пройдёт ещё одна (общая на все вызовы): в уже
+     * загруженных чатах могли появиться новые сообщения
      *
      * @return Future догрузки
      */
     protected synchronized CompletableFuture<Void> syncMissedMessages() {
-        if(missedSync!=null&&!missedSync.isDone())return missedSync;
+        if(missedSync!=null&&!missedSync.isDone()) {
+            isMissedAgain=true;
+            return missedSync;
+        }
         missedSync=chatGroupChats.syncMissedMessages();
+        missedSync.whenComplete((v,error)->finishMissedSync());
         return missedSync;
+    }
+
+    private synchronized void finishMissedSync() {
+        if(!isMissedAgain)return;
+        isMissedAgain=false;
+        syncMissedMessages();
+    }
+
+    /**
+     * Приложение снова на экране. В фоне система останавливает сервис WebSocket, поэтому он запускается заново
+     * (пропущенное догрузит onAuth). Если соединение числится живым, но приложение долго было в фоне, оно могло
+     * оборваться незаметно: догрузка сразу
+     *
+     * @param hiddenMs Сколько приложения не было на экране, мс
+     * @return void
+     */
+    protected void onAppVisible(long hiddenMs) {
+        if(!isLogIn)return;
+        WebSocketService.start(context);
+        HalChatWS ws=chatWS;
+        if(ws==null||!ws.isReady()||hiddenMs<HIDDEN_SYNC_MS)return;
+        TaskExecutorManager.getInstance().submitAPI("appVisible",()->{
+            chatGroupChats.checkChats();
+            hcActions.syncActions();
+            return null;
+        });
     }
 
     /**
@@ -608,20 +651,21 @@ public class HalChat {
      * Уведомление только если сообщение удалось расшифровать (пароль чата известен).
      * Если чата нет в БД (удалён во время загрузки), ничего не делает.
      * Список чатов получает только основной чат (fromSpace=0). Открытый чат сам решает, его ли это место (пространство, комментарии).
-     * Сообщение пространства всегда увеличивает его непрочитанные: если оно на экране, экран сразу поднимет позицию (setLastReaded)
+     * Новое сообщение пространства всегда увеличивает его непрочитанные: если оно на экране, экран сразу поднимет позицию (setLastReaded)
      *
      * @param msg Сообщение, уже сохранённое в БД
      * @param silent true - уведомление без звука
+     * @param isMissed true - из догрузки: непрочитанные пространства пересчитает она сама (HalChatSpaces.onMissedMessages)
      * @return void
      */
-    protected void dispatchNewMessage(HCMessage msg,boolean silent) {
+    protected void dispatchNewMessage(HCMessage msg,boolean silent,boolean isMissed) {
         HCChat chat=chatGroupChats.getChatInfo(msg.chatId);
         // Чат не загружаем заново: getChat отдаёт и удалённые чаты, и удалённый чат вернулся бы в список
         if(chat==null)return;
         msg=chatGroupChats.decryptMessage(msg,chatGroupChats.getPasswordChat(msg.chatId));
         if(msg.fromSpace==0) {
             if(chatListI!=null)chatListI.onNewMessage(chat,msg);
-        } else {
+        } else if(!isMissed) {
             chatSpaces.onNewMessage(msg);
         }
         //true - открыт этот чат в том же пространстве, уведомление не нужно
@@ -644,7 +688,7 @@ public class HalChat {
 
     /**
      * Показывает уведомление о новом сообщении (или заменяет уже показанное), если уведомления не выключены
-     * во всём приложении или в этом чате (notifyMode 2). В чате без звука (notifyMode 1) - тихое
+     * во всём приложении или в этом чате (notifyMode 2) и сообщение ещё не прочитано. В чате без звука (notifyMode 1) - тихое
      *
      * @param msg Расшифрованное сообщение
      * @param silent true - без звука
@@ -659,12 +703,17 @@ public class HalChat {
             if(chat==null||chat.notifyMode==2)return;
             boolean isSilent=silent||chat.notifyMode==1;
             String text=HalChatFunctionsLib.getMessagePreview(context,msg,EPSystem.replaceEmojisToText(msg.decryptedMessage));
-            //Пространство: заголовок «Чат · Название» (дерево ещё не загружалось - просто чат)
             HCSpace space=msg.fromSpace==0?null:chatSpaces.getSpace(msg.chatId,msg.fromSpace);
-            String spaceTitle=msg.fromSpace==0?null:space==null?chat.name:context.getString(R.string.space_notify_title,chat.name,space.name);
+            //Пропущенное уже прочитали на другом устройстве
+            long position=msg.fromSpace==0?chat.lastSeen:space==null?0:space.lastReaded;
+            if(msg.commentMsg==-1&&msg.msgId<=position)return;
+            //Пространство: заголовок «Чат · Название» (дерево ещё не загружалось - просто чат)
+            String title=space==null?chat.name:context.getString(R.string.space_notify_title,chat.name,space.name);
+            //В канале пишут только админы (комментарии - все). Плагину ИИ сообщение передаёт только открытый чат
+            boolean canReply=!chat.isAI&&(chat.chatType!=2||msg.commentMsg!=-1||chatGroupChats.isChatAdmin(chat.chatUID));
             if(chat.chatType==2) {
                 iconPathOrNull(chat.icon).thenAccept(chatIcon->
-                        NotificationHelper.showChatNotification(context,msg,text,chat,chatIcon,spaceTitle,isSilent));
+                        NotificationHelper.showChatNotification(context,msg,text,chat,chatIcon,title,canReply,isSilent));
             } else {
                 hnUsers.getUserByUserId(msg.fromId,true).thenAccept(fromUser->{
                     HNUser user=fromUser!=null?fromUser:new HNUser(-1,msg.fromId,String.valueOf(msg.fromId),null,false,null);
@@ -672,7 +721,7 @@ public class HalChat {
                         if(userIcon!=null)user.loadIcon(BitmapFactory.decodeFile(userIcon));
                         return iconPathOrNull(chat.icon);
                     }).thenAccept(chatIcon->
-                            NotificationHelper.showNotification(context,msg,text,chat,user,chatIcon,spaceTitle,isSilent));
+                            NotificationHelper.showNotification(context,msg,text,chat,user,chatIcon,title,canReply,isSilent));
                 });
             }
         } catch (Exception e) {
@@ -688,6 +737,23 @@ public class HalChat {
      */
     protected void updateMessageNotification(HCMessage msg) {
         if(msg.fromId!=idUser&&msg.isDecrypted&&NotificationHelper.isMessageShown(context,msg.msgId))notifNewMessage(msg,true);
+    }
+
+    /**
+     * Ответ из уведомления: через очередь отправки (sendMessages), поэтому не теряется без сети и при закрытии приложения.
+     * После ответа сервера сообщение само попадает в БД и в открытый чат
+     *
+     * @param chatId UID чата
+     * @param spaceUid uid пространства, 0 - основной чат
+     * @param commentId id поста для комментария, -1 - лента
+     * @param text Текст
+     * @return void
+     */
+    protected void sendReply(long chatId,long spaceUid,long commentId,String text) {
+        HCMessage msg=new HCMessage(-1,-1,chatId,idUser,System.currentTimeMillis()/1000L,-1,commentId,spaceUid,text,new JSONArray(),"-1","-1","-1",new byte[0],
+                false,false,false,0,true,false,null,0,0,false,1,0);
+        msg.setDecryptedMessage(text);
+        chatGroupChats.addToSendMessage(msg);
     }
 
     /**
@@ -737,6 +803,8 @@ public class HalChat {
      * @return void
      */
     protected void onDeleteChat(HCChat chat) {
+        //Пригласят снова - joinChatOnOpen должен отправить joinChat ещё раз
+        joinedChats.remove(chat.chatUID);
         try {
             NotificationHelper.clearChatNotifications(context,chat.chatUID);
             HalChatI ci=chatInterface;

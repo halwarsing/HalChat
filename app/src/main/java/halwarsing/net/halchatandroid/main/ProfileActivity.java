@@ -69,6 +69,7 @@ public class ProfileActivity extends AppCompatActivity {
 
         findViewById(R.id.profileDevices).setOnClickListener((View v)->startActivity(new Intent(this,DevicesActivity.class)));
 
+        findViewById(R.id.profileYear).setOnClickListener((View v)->startActivity(new Intent(this,YearActivity.class)));
         findViewById(R.id.profileSearch).setOnClickListener((View v)->startActivity(new Intent(this,SearchActivity.class)));
 
         //Theme
@@ -118,6 +119,7 @@ public class ProfileActivity extends AppCompatActivity {
             HalChatFunctionsLib.setImageFromHalDrive(this,hc.hd,hc.icon,avatar);
             loadDevicesCount();
             updatePermissions();
+            findViewById(R.id.profileYear).setVisibility(HalNewYear.isResultsShown()?View.VISIBLE:View.GONE);
         }
         NetRoute.addListener(relayListener);
         updateNetMode();
