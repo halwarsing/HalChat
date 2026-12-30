@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Белая кнопка 52 в итогах года: «Поздравить», «Повторить»-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33151722">
+    <item>
+        <shape>
+            <solid android:color="@color/white"/>
+            <corners android:radius="@dimen/halRadiusTile"/>
+        </shape>
+    </item>
+</ripple>

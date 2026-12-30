@@ -63,6 +63,8 @@ public class HalCall implements HalVoiceRoomI {
     private static final long DEFAULT_EXPIRES_SEC=45;
 
     private static HalCall current;
+    //Отклонённый здесь: пока сервер не узнал об отказе, voice.callIncoming ещё возвращает этот звонок
+    private static String declinedUid;
     private static final List<Runnable> listeners=new ArrayList<>();
     private static final Handler handler=new Handler(Looper.getMainLooper());
 
@@ -223,10 +225,18 @@ public class HalCall implements HalVoiceRoomI {
         });
     }
 
+    /**
+     * Показывает входящий звонок: экран, если приложение открыто, и уведомление
+     *
+     * @param context Контекст
+     * @param call Звонок из voice.callIncoming
+     * @return void
+     */
     private static void showIncoming(Context context,JSONObject call) {
         String uid=call.optString("uid");
         long expires=call.optLong("expiresIn",DEFAULT_EXPIRES_SEC);
         HalCall c;
+        if(uid.equals(declinedUid))return;
         if(isActive()) {
             if(!uid.equals(current.uid))Log.d(TAG,"Входящий "+uid+" во время другого звонка, не показываем");
             return;
@@ -287,29 +297,38 @@ public class HalCall implements HalVoiceRoomI {
         if(room!=null&&cameraOn)room.switchCamera();
     }
 
-    public boolean isPeerVideo() {
-        return room!=null&&room.isPeerVideoEnabled(peerIdentity());
-    }
-
     public boolean isPeerScreenShare() {
-        return room!=null&&room.isPeerScreenShare(peerIdentity());
+        return room!=null&&room.isScreenShare(peerIdentity());
     }
 
     /**
-     * Рендеры видео в контейнерах экрана звонка
+     * Видео собеседника (экран или камера) в контейнер, кадр целиком. Без видео контейнер очищается
      *
-     * @param remote Видео собеседника
-     * @param local Своё видео
-     * @return true, если привязано (комната уже есть)
+     * @param container Контейнер экрана звонка
+     * @return true - дорожка получена и привязана
      */
-    public boolean bindVideo(FrameLayout remote,FrameLayout local) {
-        if(room==null)return false;
-        room.bindVideo(peerIdentity(),remote,local);
-        return true;
+    public boolean bindPeerVideo(FrameLayout container) {
+        return room!=null&&room.bindTileVideo(peerIdentity(),container,true);
     }
 
-    public void unbindVideo() {
-        if(room!=null)room.unbindVideo();
+    /**
+     * Своя камера в контейнер превью. Без видео контейнер очищается
+     *
+     * @param container Контейнер превью
+     * @return true - камера опубликована и привязана
+     */
+    public boolean bindSelfVideo(FrameLayout container) {
+        return room!=null&&room.bindTileVideo(null,container,false);
+    }
+
+    /**
+     * Освобождает видео одного контейнера: прежний экран звонка может закрыться позже, чем новый привяжет своё
+     *
+     * @param container Контейнер
+     * @return void
+     */
+    public void unbindVideo(FrameLayout container) {
+        if(room!=null)room.unbindTileVideo(container);
     }
 
     /**
@@ -342,6 +361,7 @@ public class HalCall implements HalVoiceRoomI {
     public void decline() {
         JSONObject p=new JSONObject();
         if(state!=STATE_INCOMING)return;
+        declinedUid=uid;
         try {
             p.put("uid",uid);
             hc.hcapi.apiReq("voice.callDecline",p);

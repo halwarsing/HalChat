@@ -196,7 +196,7 @@ public class UsersChatActivity extends AppCompatActivity {
     }
 
     /**
-     * Панель участника: роль, «Написать», «Профиль», владельцу - ещё права и исключение
+     * Панель участника: роль, «Написать», «Профиль». Владельцу - ещё права и исключение, админу - исключение обычных участников
      *
      * @param user Участник
      * @return void
@@ -211,8 +211,9 @@ public class UsersChatActivity extends AppCompatActivity {
         ((TextView)sheet.findViewById(R.id.memberMeta)).setText(user.isJoin&&user.joined>0?getString(R.string.uc_member_since,role,DateFormat.format("dd.MM.yyyy",user.joined*1000L)):role);
         HalChatFunctionsLib.setImageFromHalDrive(this,hc.hd,user.user.icon,sheet.findViewById(R.id.memberAvatar));
         //Приглашённому, который ещё не вошёл, сервер права не меняет и не исключает
-        boolean canManage=HalChatGroupChats.canManageChat(chat)&&user.isJoin&&!isOwner(user);
+        boolean canManage=hc.chatGroupChats.canManageChat(chat)&&user.isJoin&&!isOwner(user)&&(chat.fromMe||!isAdmin(user));
         sheet.findViewById(R.id.memberAdminActions).setVisibility(canManage?View.VISIBLE:View.GONE);
+        sheet.findViewById(R.id.memberMakeAdmin).setVisibility(chat.fromMe?View.VISIBLE:View.GONE);
         int permissions=isAdmin(user)?0:1;
         ((TextView)sheet.findViewById(R.id.memberMakeAdminText)).setText(permissions==1?R.string.uc_make_admin:R.string.uc_remove_admin);
         ((TextView)sheet.findViewById(R.id.memberMakeAdminDesc)).setText(permissions==1?R.string.uc_make_admin_desc:R.string.uc_remove_admin_desc);

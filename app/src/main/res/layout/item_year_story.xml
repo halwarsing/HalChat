@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--История итогов года (year.html, раздел 3). Одна разметка на все 10: лишнее скрыто, показывает YearStoryAdapter.
+На боку storyText занимает правые 48 %, картинка - левую половину (ставит код)-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <halwarsing.net.halchatandroid.views.YearArtView
+        android:id="@+id/storyArt"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"/>
+    <halwarsing.net.halchatandroid.views.SaluteView
+        android:id="@+id/storySalute"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:visibility="gone"/>
+
+    <!--clipToPadding: при появлении кнопки выезжают из нижнего отступа-->
+    <LinearLayout
+        android:id="@+id/storyText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:clipToPadding="false"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/storyLabel"
+            style="@style/HalYearText"
+            android:layout_marginTop="0dp"/>
+        <TextView
+            android:id="@+id/storyTitle"
+            style="@style/HalYearTitle"/>
+        <TextView
+            android:id="@+id/storyNumber"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:fontFamily="@font/manrope_extrabold"
+            android:fontFeatureSettings="tnum"
+            android:letterSpacing="-0.04"
+            android:maxLines="1"
+            android:textSize="@dimen/yearNumberText"
+            android:textColor="@color/white"
+            android:visibility="gone"/>
+        <!--Заголовок после числа: «241 день вы были на связи»-->
+        <TextView
+            android:id="@+id/storySubtitle"
+            style="@style/HalYearTitle"/>
+        <TextView
+            android:id="@+id/storyBody"
+            style="@style/HalYearText"/>
+        <TextView
+            android:id="@+id/storyMore"
+            style="@style/HalYearText"/>
+
+        <LinearLayout
+            android:id="@+id/storyTotals"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <TextView
+                android:id="@+id/storyTotalMessages"
+                style="@style/HalYearTotal"/>
+            <TextView
+                style="@style/HalYearTotalLabel"
+                android:text="@string/year_total_messages"/>
+            <TextView
+                android:id="@+id/storyTotalReactions"
+                style="@style/HalYearTotal"/>
+            <TextView
+                style="@style/HalYearTotalLabel"
+                android:text="@string/year_total_reactions"/>
+            <TextView
+                android:id="@+id/storyTotalChats"
+                style="@style/HalYearTotal"/>
+            <TextView
+                style="@style/HalYearTotalLabel"
+                android:text="@string/year_total_chats"/>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/storyButtons"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/yearButtonsTop"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <!--«Повторить» (история 1) и «Поздравить» (6)-->
+            <Button
+                android:id="@+id/storyWhiteBtn"
+                style="@style/HalYearButton"
+                android:visibility="gone"/>
+            <!--«Поделиться» (8) и «К чатам» (10)-->
+            <Button
+                android:id="@+id/storyMainBtn"
+                style="@style/HalMainButton"
+                android:visibility="gone"/>
+            <Button
+                android:id="@+id/storyAgainBtn"
+                style="@style/HalYearButton.Quiet"
+                android:layout_marginTop="10dp"
+                android:text="@string/year_again"
+                android:visibility="gone"/>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

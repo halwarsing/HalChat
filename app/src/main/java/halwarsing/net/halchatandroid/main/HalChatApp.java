@@ -2,8 +2,10 @@ package halwarsing.net.halchatandroid.main;
 
 import android.app.Activity;
 import android.app.Application;
+import android.app.KeyguardManager;
 import android.content.Context;
 import android.os.Bundle;
+import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatDelegate;
@@ -29,6 +31,8 @@ public class HalChatApp extends Application {
 
     //Видимые экраны: частота опроса в режиме релея (HalChatPoll)
     private int startedActivities=0;
+    //Когда ушло с экрана. При запуске процесса - сейчас: первую догрузку делают MainActivity и onAuth
+    private long hiddenSince=SystemClock.elapsedRealtime();
 
     private HalChat hc;
     @Override
@@ -46,19 +50,25 @@ public class HalChatApp extends Application {
     private class PollStateCallbacks implements ActivityLifecycleCallbacks {
         @Override
         public void onActivityStarted(@NonNull Activity activity) {
-            if(startedActivities++==0)HalChatPoll.setUiState(HalChatPoll.UI_APP);
+            if(startedActivities++>0)return;
+            HalChatPoll.setUiState(HalChatPoll.UI_APP);
+            hc.onAppVisible(SystemClock.elapsedRealtime()-hiddenSince);
         }
 
         @Override
         public void onActivityStopped(@NonNull Activity activity) {
-            if(--startedActivities==0)HalChatPoll.setUiState(HalChatPoll.UI_BACKGROUND);
+            if(--startedActivities>0)return;
+            hiddenSince=SystemClock.elapsedRealtime();
+            HalChatPoll.setUiState(HalChatPoll.UI_BACKGROUND);
+            //При повороте экран сразу откроется снова
+            if(!activity.isChangingConfigurations())hc.presence.setActive(false);
         }
 
         @Override public void onActivityCreated(@NonNull Activity activity,Bundle savedInstanceState) {}
         @Override public void onActivityResumed(@NonNull Activity activity) {
             HalPermissions.onScreenResumed(activity);
-            //Свёрнутому приложению Android останавливает сервис примерно через минуту, а экран при возврате заново не создаётся
-            if(hc.isLogIn)WebSocketService.start(activity);
+            //Входящий звонок сам открывается поверх блокировки: человека у телефона может не быть
+            if(!(activity instanceof CallActivity)||!getSystemService(KeyguardManager.class).isKeyguardLocked())hc.presence.setActive(true);
         }
         @Override public void onActivityPaused(@NonNull Activity activity) {}
         @Override public void onActivitySaveInstanceState(@NonNull Activity activity,@NonNull Bundle outState) {}

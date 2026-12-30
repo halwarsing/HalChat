@@ -7,6 +7,8 @@ public class UpdateChatSetting {
     //Ответ сервера: error - текст ошибки, null - не дошло до сервера
     protected boolean isSaved=false;
     protected String error;
+    //3 - неверное значение, 4 - адрес занят, 5 - чат не найден или нет прав
+    protected int errorCode=-1;
 
     protected UpdateChatSetting(String name) {
         this.name=name;

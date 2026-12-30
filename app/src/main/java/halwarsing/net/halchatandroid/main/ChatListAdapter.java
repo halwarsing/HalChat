@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import halwarsing.net.halchatandroid.R;
 import halwarsing.net.halchatandroid.type.HCChat;
@@ -46,6 +47,7 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
     private static final int TYPE_CHAT=0;
     private static final int TYPE_SUPPORT=1;
     private static final int TYPE_BANNER=2;
+    private static final int TYPE_GREET=3;
     private static final Object PAYLOAD_ONLINE=new Object();
 
     private List<ChatInfoList> chatList;
@@ -55,6 +57,8 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
     private boolean hasSupportRow;
     //«Уведомления выключены» над чатами
     private boolean hasBanner=false;
+    //Новогоднее поздравление выше всех (ключ из HalNewYear.getGreet), null - нет
+    private String greet=null;
     private int filter;
     private MainActivity mainActivity;
     private HalChat hc;
@@ -129,13 +133,32 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
         notifyDataSetChanged();
     }
 
-    //Номер чата в shownList по месту в списке: над чатами может быть плашка
+    /**
+     * Показывает, меняет или убирает новогоднее поздравление над чатами. Вызывать из UI-потока
+     *
+     * @param greet Ключ из HalNewYear.getGreet, null - убрать
+     * @return void
+     */
+    @SuppressLint("NotifyDataSetChanged")
+    protected void setGreet(String greet) {
+        if(Objects.equals(this.greet,greet))return;
+        this.greet=greet;
+        notifyDataSetChanged();
+    }
+
+    //Сколько строк над чатами: поздравление и плашка
+    private int getHeaderCount() {
+        return (greet!=null?1:0)+(hasBanner?1:0);
+    }
+
+    //Номер чата в shownList по месту в списке: над чатами могут быть поздравление и плашка
     private int chatIndex(int position) {
-        return position-(hasBanner?1:0);
+        return position-getHeaderCount();
     }
 
     @Override
     public int getItemViewType(int position) {
+        if(greet!=null&&position==0)return TYPE_GREET;
         int index=chatIndex(position);
         return index<0?TYPE_BANNER:index<shownList.size()?TYPE_CHAT:TYPE_SUPPORT;
     }
@@ -143,7 +166,8 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
     @NonNull
     @Override
     public ChatListViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view= LayoutInflater.from(parent.getContext()).inflate(viewType==TYPE_BANNER?R.layout.hal_notify_banner:R.layout.item_chat,parent,false);
+        int layout=viewType==TYPE_GREET?R.layout.hal_ny_greet:viewType==TYPE_BANNER?R.layout.hal_notify_banner:R.layout.item_chat;
+        View view=LayoutInflater.from(parent.getContext()).inflate(layout,parent,false);
         return new ChatListViewHolder(view);
     }
 
@@ -155,6 +179,10 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
         }
         if(getItemViewType(position)==TYPE_BANNER) {
             mainActivity.setupNotifyBanner(holder.itemView);
+            return;
+        }
+        if(getItemViewType(position)==TYPE_GREET) {
+            mainActivity.setupGreet(holder.itemView,greet);
             return;
         }
 
@@ -247,11 +275,11 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
      * @return void
      */
     protected void updateOnline() {
-        notifyItemRangeChanged(hasBanner?1:0,shownList.size(),PAYLOAD_ONLINE);
+        notifyItemRangeChanged(getHeaderCount(),shownList.size(),PAYLOAD_ONLINE);
     }
 
     /**
-     * Строки без плашки: чаты, прошедшие фильтр, и «Техподдержка»
+     * Строки без поздравления и плашки: чаты, прошедшие фильтр, и «Техподдержка»
      *
      * @return Количество
      */
@@ -261,7 +289,7 @@ public class ChatListAdapter extends RecyclerView.Adapter<ChatListAdapter.ChatLi
 
     @Override
     public int getItemCount() {
-        return getRowCount()+(hasBanner?1:0);
+        return getRowCount()+getHeaderCount();
     }
 
     /**

@@ -123,6 +123,42 @@
     <color name="halNyWire">#596080</color>
     <color name="halNyOff">#353A50</color>
     <color name="halNySnow">#99FFFFFF</color>
+    <!--Поздравление над списком чатов и плашка с салютом (плашка тёмная в обеих темах)-->
+    <color name="halNyGreet1">#2EFE007E</color>
+    <color name="halNyGreet2">#333A01FF</color>
+    <color name="halNyParty">#D10F1014</color>
+    <color name="halNyPartyLine">#24FFFFFF</color>
+    <color name="halNyPartyText">#CFD3E4</color>
+
+    <!--Итоги 2026 года (YearActivity). От темы не зависят, в values-notnight этих цветов нет. halYear1-halYear10 - фоны историй-->
+    <color name="halYear1">#3A17B8</color>
+    <color name="halYear2">#C4006F</color>
+    <color name="halYear3">#11163C</color>
+    <color name="halYear4">#1B57B8</color>
+    <color name="halYear5">#0C5745</color>
+    <color name="halYear6">#A8102B</color>
+    <color name="halYear7">#5B28D6</color>
+    <color name="halYear8">#FFC23D</color>
+    <color name="halYear9">#11163C</color>
+    <color name="halYear10">#2A0F7D</color>
+    <color name="halYearDark">#2B1600</color>
+    <color name="halYearBar">#59FFFFFF</color>
+    <color name="halYearBarDark">#47281400</color>
+    <color name="halYearQuiet">#29FFFFFF</color>
+    <color name="halYearButtonText">#16181F</color>
+    <color name="halYearToyPink">#F0127E</color>
+    <color name="halYearToyOrange">#E09A12</color>
+    <color name="halYearToyGreen">#12A57C</color>
+    <color name="halYearToyBlue">#4A63E8</color>
+    <color name="halYearToySky">#4A90E2</color>
+    <color name="halYearCap">#FFD27A</color>
+    <color name="halYearThread">#99FFFFFF</color>
+    <color name="halYearDay">#262E63</color>
+    <color name="halYearDayLit">#FFD25E</color>
+    <color name="halYearMonth">#7FE0B4</color>
+    <color name="halYearMonthTop">#FF5C74</color>
+    <color name="halYearMsg1">#24FFFFFF</color>
+    <color name="halYearMsg2">#33FFFFFF</color>
 
     <!--Старые имена: ссылаются на HalDesign, чтобы все экраны меняли тему вместе-->
     <color name="background">@color/halBg</color>

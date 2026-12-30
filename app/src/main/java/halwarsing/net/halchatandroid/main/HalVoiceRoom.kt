@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import android.widget.FrameLayout
 import halwarsing.net.halchatandroid.type.HalVoiceRoomI
-import io.livekit.android.renderer.SurfaceViewRenderer
 import io.livekit.android.renderer.TextureViewRenderer
 import io.livekit.android.room.track.LocalVideoTrack
 import io.livekit.android.room.track.RemoteAudioTrack
@@ -38,19 +37,15 @@ class HalVoiceRoom(context: Context,private val listener: HalVoiceRoomI) {
 
     private val keyProvider=BaseKeyProvider()
     private val micLock=Mutex()
-    //Шифратор своего микрофона в состоянии OK (TrackE2EEStateEvent)
-    @Volatile private var localMicEncrypted=false
+    private val cameraLock=Mutex()
+    //Свои дорожки, шифратор которых в состоянии OK (TrackE2EEStateEvent), только главный поток
+    private val encryptedSources=HashSet<Track.Source>()
 
     init {
         room.e2eeOptions=E2EEOptions(keyProvider=keyProvider)
     }
 
     //Video
-    private var peerIdentity: String?=null
-    private var remoteRenderer: TextureViewRenderer?=null
-    private var localRenderer: SurfaceViewRenderer?=null
-    private var remoteTrack: VideoTrack?=null
-    private var localTrack: VideoTrack?=null
     private var localMirror=true
     //Последнее нажатие камеры и сколько нажатий ещё выполняется (только главный поток)
     private var cameraTarget=false
@@ -119,27 +114,32 @@ class HalVoiceRoom(context: Context,private val listener: HalVoiceRoomI) {
                     Log.w(TAG,"Микрофон не ${if(on)"включился" else "выключился"}, попытка $attempt")
                     delay(MIC_RETRY_MS)
                 }
-                if(on&&room.localParticipant.isMicrophoneEnabled)republishIfPlain()
+                if(on&&room.localParticipant.isMicrophoneEnabled)republishIfPlain(Track.Source.MICROPHONE)
                 listener.onMicChanged(room.localParticipant.isMicrophoneEnabled)
             }
         }
     }
 
     /**
-     * Веб не подписывается на незашифрованные дорожки и показывает микрофон выключенным. Если шифратор своего
-     * микрофона не дошёл до OK (публикация сразу после connect), дорожка публикуется заново один раз
+     * Веб не подписывается на незашифрованные дорожки: микрофон выглядит выключенным, видео нет. Если шифратор своей
+     * дорожки не дошёл до OK, она один раз выключается и включается
+     *
+     * @param source MICROPHONE или CAMERA
      */
-    private suspend fun republishIfPlain() {
+    private suspend fun republishIfPlain(source: Track.Source) {
+        val camera=source==Track.Source.CAMERA
         for(i in 0 until E2EE_WAIT_MS/100) {
-            if(localMicEncrypted)return
+            if(source in encryptedSources||camera&&!cameraTarget)return
             delay(100)
         }
-        Log.w(TAG,"Шифрование микрофона не подтвердилось, публикуем заново")
+        Log.w(TAG,"Шифрование $source не подтвердилось, включаем заново")
         try {
-            room.localParticipant.setMicrophoneEnabled(false)
-            room.localParticipant.setMicrophoneEnabled(true)
+            for(on in listOf(false,true)) {
+                if(camera)room.localParticipant.setCameraEnabled(on)
+                else room.localParticipant.setMicrophoneEnabled(on)
+            }
         } catch(e: Exception) {
-            Log.e(TAG,"Микрофон, повторная публикация",e)
+            Log.e(TAG,"$source, повторное включение",e)
         }
     }
 
@@ -152,14 +152,23 @@ class HalVoiceRoom(context: Context,private val listener: HalVoiceRoomI) {
         cameraTarget=on
         cameraRequests++
         scope.launch {
-            try {
-                room.localParticipant.setCameraEnabled(on)
-            } catch(e: Exception) {
-                Log.e(TAG,"Камера",e)
+            cameraLock.withLock {
+                //Публикация может не пройти без исключения: проверяем по факту и повторяем, пока не нажали снова
+                for(attempt in 1..CAMERA_TRIES) {
+                    if(cameraTarget!=on)break
+                    try {
+                        room.localParticipant.setCameraEnabled(on)
+                    } catch(e: Exception) {
+                        Log.e(TAG,"Камера, попытка $attempt",e)
+                    }
+                    if(room.localParticipant.isCameraEnabled==on)break
+                    Log.w(TAG,"Камера не ${if(on)"включилась" else "выключилась"}, попытка $attempt")
+                    if(attempt<CAMERA_TRIES)delay(CAMERA_RETRY_MS)
+                }
+                listener.onVideoChanged()
+                if(on&&room.localParticipant.isCameraEnabled)republishIfPlain(Track.Source.CAMERA)
             }
             cameraRequests--
-            if(cameraRequests==0&&room.localParticipant.isCameraEnabled!=cameraTarget)Log.w(TAG,"Камера не ${if(cameraTarget)"включилась" else "выключилась"}")
-            attachLocal()
             listener.onVideoChanged()
         }
     }
@@ -175,114 +184,13 @@ class HalVoiceRoom(context: Context,private val listener: HalVoiceRoomI) {
     }
 
     /**
-     * Есть ли у собеседника видео: камера или демонстрация экрана (на вебе кнопка «Экран»)
-     *
-     * @param identity Собеседник
-     * @return true, если есть что показать
-     */
-    fun isPeerVideoEnabled(identity: String): Boolean {
-        val p=room.remoteParticipants[Participant.Identity(identity)]?:return false
-        return p.isCameraEnabled||p.isScreenShareEnabled
-    }
-
-    /**
      * Передняя камера ↔ задняя. Зеркалим только переднюю
      */
     fun switchCamera() {
         val track=(room.localParticipant.getTrackPublication(Track.Source.CAMERA)?.track as? LocalVideoTrack)?:return
         track.switchCamera()
         localMirror=!localMirror
-        localRenderer?.setMirror(localMirror)
-        //Свои плитки в голосовом
         for((r,t) in tileRenderers.values)if(t===track)r.setMirror(localMirror)
-    }
-
-    /**
-     * Рендеры видео в контейнерах экрана звонка (callRemoteVideo, callSelfVideo). Экран пересоздаётся - привязать заново
-     *
-     * @param identity Собеседник
-     * @param remote Контейнер видео собеседника
-     * @param local Контейнер своего видео
-     */
-    fun bindVideo(identity: String,remote: FrameLayout,local: FrameLayout) {
-        unbindVideo()
-        peerIdentity=identity
-        remoteRenderer=createRemoteRenderer(remote)
-        localRenderer=createLocalRenderer(local)
-        attachRemote()
-        attachLocal()
-    }
-
-    /**
-     * Показывает ли собеседник экран (на нём увеличение сбрасывается при смене источника)
-     *
-     * @param identity Собеседник
-     * @return true, если идёт демонстрация экрана
-     */
-    fun isPeerScreenShare(identity: String): Boolean {
-        return room.remoteParticipants[Participant.Identity(identity)]?.isScreenShareEnabled?:false
-    }
-
-    /**
-     * Отвязывает и освобождает рендеры (экран звонка закрыт)
-     */
-    fun unbindVideo() {
-        remoteRenderer?.let {
-            remoteTrack?.removeRenderer(it)
-            (it.parent as? FrameLayout)?.removeView(it)
-            it.release()
-        }
-        localRenderer?.let {
-            localTrack?.removeRenderer(it)
-            (it.parent as? FrameLayout)?.removeView(it)
-            it.release()
-        }
-        remoteRenderer=null
-        localRenderer=null
-        remoteTrack=null
-        localTrack=null
-    }
-
-    private fun createRemoteRenderer(container: FrameLayout): TextureViewRenderer {
-        val r=TextureViewRenderer(container.context)
-        room.initVideoRenderer(r)
-        r.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT)
-        container.addView(r,FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT))
-        return r
-    }
-
-    private fun createLocalRenderer(container: FrameLayout): SurfaceViewRenderer {
-        val r=SurfaceViewRenderer(container.context)
-        room.initVideoRenderer(r)
-        r.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL)
-        r.setEnableHardwareScaler(true)
-        r.setMirror(localMirror)
-        r.setZOrderMediaOverlay(true)
-        container.addView(r,FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT))
-        return r
-    }
-
-    private fun attachRemote() {
-        val r=remoteRenderer?:return
-        val id=peerIdentity?:return
-        val p=room.remoteParticipants[Participant.Identity(id)]
-        // Демонстрация экрана важнее камеры: её и показываем, пока она идёт
-        val screen=if(p?.isScreenShareEnabled==true)p.getTrackPublication(Track.Source.SCREEN_SHARE)?.track as? VideoTrack else null
-        val camera=if(p?.isCameraEnabled==true)p.getTrackPublication(Track.Source.CAMERA)?.track as? VideoTrack else null
-        val track=screen?:camera
-        if(track===remoteTrack)return
-        remoteTrack?.removeRenderer(r)
-        remoteTrack=track
-        track?.addRenderer(r)
-    }
-
-    private fun attachLocal() {
-        val r=localRenderer?:return
-        val track=room.localParticipant.getTrackPublication(Track.Source.CAMERA)?.track as? VideoTrack
-        if(track===localTrack)return
-        localTrack?.removeRenderer(r)
-        localTrack=track
-        track?.addRenderer(r)
     }
 
     /**
@@ -364,10 +272,10 @@ class HalVoiceRoom(context: Context,private val listener: HalVoiceRoomI) {
     }
 
     /**
-     * Видео участника в контейнер плитки (прежний рендер контейнера освобождается)
+     * Видео участника в контейнер (прежний рендер контейнера освобождается). Демонстрация экрана важнее камеры
      *
      * @param identity Участник, null - я
-     * @param container Контейнер voiceTileVideo / voiceMiniVideo / voiceFocusVideo
+     * @param container Контейнер voiceTileVideo / voiceMiniVideo / voiceFocusVideo, в звонке callRemoteVideo / callSelfVideo
      * @param fit true - кадр целиком (крупно, демонстрация экрана), false - обрезать по плитке
      * @return true - видео есть и привязано
      */
@@ -410,7 +318,6 @@ class HalVoiceRoom(context: Context,private val listener: HalVoiceRoomI) {
      * Выход из комнаты = положить трубку (статус звонка ставит вебхук сервера)
      */
     fun disconnect() {
-        unbindVideo()
         unbindAllTiles()
         room.disconnect()
         room.release()
@@ -426,17 +333,24 @@ class HalVoiceRoom(context: Context,private val listener: HalVoiceRoomI) {
             is RoomEvent.ParticipantConnected->listener.onParticipantConnected(e.participant.identity?.value?:"")
             is RoomEvent.ParticipantDisconnected->listener.onParticipantDisconnected(e.participant.identity?.value?:"")
             is RoomEvent.TrackE2EEStateEvent->{
-                if(e.participant is LocalParticipant&&e.publication.source==Track.Source.MICROPHONE)localMicEncrypted=e.state==E2EEState.OK||e.state==E2EEState.KEY_RATCHETED
+                Log.d(TAG,"Шифрование ${e.participant.identity?.value} ${e.publication.source}: ${e.state}")
+                if(e.participant is LocalParticipant) {
+                    if(e.state==E2EEState.OK||e.state==E2EEState.KEY_RATCHETED)encryptedSources.add(e.publication.source)
+                    else encryptedSources.remove(e.publication.source)
+                }
                 if(e.state==E2EEState.ENCRYPTION_FAILED||e.state==E2EEState.DECRYPTION_FAILED||e.state==E2EEState.INTERNAL_ERROR)listener.onEncryptionError()
             }
             //TrackPublished приходит и о своей камере: превью появляется, не дожидаясь конца setCameraEnabled
             is RoomEvent.TrackPublished,is RoomEvent.TrackUnpublished,
             is RoomEvent.TrackSubscribed,is RoomEvent.TrackUnsubscribed,is RoomEvent.TrackMuted,is RoomEvent.TrackUnmuted->{
                 if(e is RoomEvent.TrackSubscribed)e.participant.identity?.value?.let { applyVolume(it) }
-                attachRemote()
-                attachLocal()
+                for((id,p) in room.remoteParticipants)Log.d(TAG,"Видео ${id.value}: камера ${p.isCameraEnabled}, экран ${p.isScreenShareEnabled}, дорожка ${hasVideo(id.value)}")
                 listener.onVideoChanged()
             }
+            is RoomEvent.TrackSubscriptionFailed->Log.e(TAG,"Нет подписки на дорожку ${e.participant.identity?.value}",e.exception)
+            //PAUSED - сервер остановил видео: у нас не хватает канала на приём
+            is RoomEvent.TrackStreamStateChanged->Log.w(TAG,"Поток ${e.trackPublication.source}: ${e.streamState}")
+            is RoomEvent.ConnectionQualityChanged->Log.d(TAG,"Связь ${e.participant.identity?.value}: ${e.quality}")
             is RoomEvent.ActiveSpeakersChanged->listener.onSpeakersChanged(e.speakers.mapNotNull { it.identity?.value })
             is RoomEvent.Reconnecting->listener.onReconnecting()
             is RoomEvent.Reconnected->listener.onReconnected()
@@ -449,6 +363,8 @@ class HalVoiceRoom(context: Context,private val listener: HalVoiceRoomI) {
         private const val TAG="HCAVoiceRoom"
         private const val MIC_TRIES=3
         private const val MIC_RETRY_MS=1000L
+        private const val CAMERA_TRIES=3
+        private const val CAMERA_RETRY_MS=1000L
         private const val E2EE_WAIT_MS=3000
     }
 }

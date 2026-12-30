@@ -49,6 +49,7 @@ import halwarsing.net.halchatandroid.type.ShareData;
 import halwarsing.net.halchatandroid.type.ShareDataFiles;
 import halwarsing.net.halchatandroid.type.ShareDataText;
 import halwarsing.net.halchatandroid.views.NewYearView;
+import halwarsing.net.halchatandroid.views.SaluteView;
 
 //Главная страница со списком всех чатов
 public class MainActivity extends AppCompatActivity {
@@ -105,6 +106,13 @@ public class MainActivity extends AppCompatActivity {
 
     //Звонки
     private CallStrip callStrip;
+
+    //Поздравление и салют: дата проверяется раз в минуту и ровно в полночь, только в новогодние дни и пока список на экране
+    private static final long NEW_YEAR_INTERVAL=60_000L;
+    private static final long PARTY_FADE_MS=500;
+    private final Handler newYearHandler=new Handler(Looper.getMainLooper());
+    private final Runnable newYearTick=this::checkNewYear;
+    private final Runnable partyEnd=this::hideParty;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -459,6 +467,63 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * Новогоднее поздравление над чатами: 31 декабря и 1-5 января тексты разные, ✕ скрывает до следующего поздравления
+     *
+     * @param view Разметка hal_ny_greet
+     * @param greet Ключ из HalNewYear.getGreet
+     * @return void
+     */
+    protected void setupGreet(View view,String greet) {
+        boolean isEve=HalNewYear.isEve(greet);
+        int year=HalNewYear.getYear();
+        ((TextView)view.findViewById(R.id.greetTitle)).setText(isEve?getString(R.string.ny_eve_title):getString(R.string.ny_new_title,year));
+        ((TextView)view.findViewById(R.id.greetText)).setText(isEve?R.string.ny_eve_text:R.string.ny_new_text);
+        View results=view.findViewById(R.id.greetResults);
+        results.setVisibility(year-1==HalNewYear.RESULTS_YEAR?View.VISIBLE:View.GONE);
+        results.setOnClickListener((View v)->startActivity(new Intent(this,YearActivity.class)));
+        view.findViewById(R.id.greetClose).setOnClickListener((View v)->{
+            HalNewYear.closeGreet(this,greet);
+            chatListAdapter.setGreet(null);
+        });
+    }
+
+    private void checkNewYear() {
+        newYearHandler.removeCallbacks(newYearTick);
+        if(chatListAdapter==null)return;
+        HalNewYear.resetFuture(this);
+        chatListAdapter.setGreet(HalNewYear.getGreet(this));
+        if(!NewYearView.isSeason())return;
+        //Во время обучения салют закрыт подсказками: покажем после него
+        if(!isTraining&&HalNewYear.isPartyTime(this))showParty();
+        newYearHandler.postDelayed(newYearTick,Math.min(HalNewYear.getMsToMidnight(),NEW_YEAR_INTERVAL));
+    }
+
+    /**
+     * Салют с поздравлением поверх списка на 7 секунд, один раз за год
+     *
+     * @return void
+     */
+    private void showParty() {
+        HalNewYear.setPartyShown(this);
+        View party=findViewById(R.id.newYearParty);
+        String title=getString(R.string.ny_new_title,HalNewYear.getYear());
+        party.setVisibility(View.VISIBLE);
+        ((TextView)findViewById(R.id.newYearPartyTitle)).setText(title);
+        findViewById(R.id.newYearPartyText).setContentDescription(title+" "+getString(R.string.ny_new_text));
+        ((SaluteView)findViewById(R.id.newYearSalute)).start(false);
+        party.animate().alpha(1).setDuration(PARTY_FADE_MS).start();
+        newYearHandler.postDelayed(partyEnd,SaluteView.PARTY_MS);
+    }
+
+    private void hideParty() {
+        View party=findViewById(R.id.newYearParty);
+        party.animate().alpha(0).setDuration(PARTY_FADE_MS).withEndAction(()->{
+            ((SaluteView)findViewById(R.id.newYearSalute)).stop();
+            party.setVisibility(View.GONE);
+        }).start();
+    }
+
     private void selectFilter(int f) {
         filter=f;
         for(int i=0;i<FILTER_IDS.length;i++)findViewById(FILTER_IDS[i]).setSelected(i==f);
@@ -601,9 +666,22 @@ public class MainActivity extends AppCompatActivity {
             chatListAdapter.setBanner(HalPermissions.isBannerShown(this));
             findViewById(R.id.newYearDecor).setVisibility(NewYearView.isSeason()?View.VISIBLE:View.GONE);
         }
+        checkNewYear();
         updateListState();
         //События звонков WS HalChat не получает: входящий проверяется при открытии приложения
         HalCall.checkIncoming(this);
+    }
+
+    @Override
+    protected void onPause() {
+        newYearHandler.removeCallbacks(newYearTick);
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        newYearHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     @Override

@@ -67,10 +67,31 @@ public class HalChatWS extends WebSocketListener {
         try {
             jdata.put("action", "auth");
             jdata.put("token", token);
+            //Переподключение в фоне не должно считаться входом в сеть
+            jdata.put("presence",hc.presence.isActive()?1:0);
             socket.send(jdata.toString());
             Log.d(TAG,"Successfully send auth");
         } catch (JSONException e) {
             Log.e(TAG,"sendAuth",e);
+        }
+    }
+
+    /**
+     * Сообщает серверу, пользуется ли человек приложением. Без авторизации ничего не отправляет
+     *
+     * @param active true - приложение на экране, false - ушло с экрана
+     * @return void
+     */
+    protected void sendPresence(boolean active) {
+        WebSocket currentSocket=ws;
+        if(currentSocket==null||!isReady())return;
+        JSONObject jdata=new JSONObject();
+        try {
+            jdata.put("action","presence");
+            jdata.put("active",active?1:0);
+            currentSocket.send(jdata.toString());
+        } catch(JSONException e) {
+            Log.e(TAG,"sendPresence",e);
         }
     }
 
@@ -171,6 +192,8 @@ public class HalChatWS extends WebSocketListener {
                 isAuth=true;
                 NetRoute.reportDirect(true);
                 hc.chatWS=this;
+                //Приложение могли открыть или свернуть, пока шла авторизация
+                sendPresence(hc.presence.isActive());
                 TaskExecutorManager.getInstance().submitRealtime("ws-auth", () -> {
                     hc.runEvent("onAuth",new JSONObject());
                     return null;
@@ -251,12 +274,6 @@ public class HalChatWS extends WebSocketListener {
         if(hc.chatWS==this)hc.chatWS=null;
         failPendingRequests(t);
         if(!manuallyClosed)func.reconnectWebSocket();
-    }
-
-    //Сервер закрывает соединение: без ответного close OkHttp не вызовет onClosed, и обрыв заметит только ping через 30-60 с
-    @Override
-    public void onClosing(@NonNull WebSocket webSocket,int code,@NonNull String reason) {
-        webSocket.close(1000,null);
     }
 
     @Override

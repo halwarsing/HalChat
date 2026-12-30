@@ -156,6 +156,11 @@
         <activity
             android:name=".main.ProfileActivity"
             android:exported="false" />
+        <!--Итоги года: на весь экран, от темы не зависят-->
+        <activity
+            android:name=".main.YearActivity"
+            android:exported="false"
+            android:theme="@style/HalCallTheme" />
         <activity
             android:name=".main.PermissionsActivity"
             android:exported="false" />
@@ -283,6 +288,15 @@
         <receiver
             android:name=".main.CallActionReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".main.NotifyActionReceiver"
+            android:exported="false" />
+
+        <!--BIND_JOB_SERVICE - защита сервиса: запускать его может только система, у пользователя ничего не спрашивается-->
+        <service
+            android:name=".main.NetworkSyncJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
             android:name=".main.HalPushService"

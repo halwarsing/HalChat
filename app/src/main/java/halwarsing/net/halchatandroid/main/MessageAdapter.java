@@ -73,6 +73,7 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     private static final String PAYLOAD_READ="read";
     private static final String PAYLOAD_SERIES="series";
     private static final String PAYLOAD_VIEWS="views";
+    private static final String PAYLOAD_COMMENTS="comments";
     private static final int VIEWS_TOUCH_DP=48; //Зона нажатия на число просмотров, пузырь не растёт
 
     //Series: подряд сообщения одного автора, 300 - 5 минут между соседними
@@ -332,6 +333,10 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         //Polls
         bindPoll(msgv,message);
 
+        //Не ждут автора: без него (нет сети, ошибка) пост оставался без кнопки комментариев и реакций
+        bindReactions(msgv,message,bindingVersion);
+        bindComments(msgv,message);
+
         hc.hnUsers.getUserByUserId(message.fromId).handle((fromUser,error)->{
             if(error!=null) {
                 Log.e(TAG, "Unable to bind message author", error);
@@ -357,10 +362,8 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             msgv.messageTime.setText(HalChatGroupChatsMessages.convertTime(message.time));
             msgv.attachments.removeAllViews();
             msgv.answerMsgDiv.removeAllViews();
-            msgv.commentsDiv.removeAllViews();
             msgv.recordMicDiv.removeAllViews();
             msgv.recordMicDiv.setVisibility(View.GONE);
-            bindReactions(msgv,message,bindingVersion);
             if(!message.hasReactionData
                     && message.msgId>=0
                     && pendingReactionLoads.add(message.msgId)) {
@@ -490,13 +493,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 attachments.bind(msgv.attachments,message,()->isCurrentBinding(msgv,message,bindingVersion));
             }
 
-            if(message.type==1) {
-                //View commentsDiv = LayoutInflater.from(context).inflate(R.layout.message_comments_count, msgv.messageLL, false);
-                TextView commentsText = new TextView(context);
-                commentsText.setText(context.getString(R.string.count_comments,hc.chatGroupChats.loadCountComments(message.chatId, message.msgId)));
-                msgv.commentsDiv.addView(commentsText);
-            }
-
             Pixel pixel=message.pixelId>0?hc.EPSystem.getPixelById(message.pixelId):null;
             if(pixel!=null) {
                 msgv.messageText.setVisibility(View.GONE);
@@ -557,6 +553,21 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             pollVarLL.setVisibility(View.VISIBLE);
         }
         holder.pollVariantsDiv.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * Кнопка «N Комментариев» под постом канала, у остальных сообщений пусто
+     *
+     * @param holder Сообщение
+     * @param message Данные
+     * @return void
+     */
+    private void bindComments(MessageViewHolder holder,HCMessage message) {
+        holder.commentsDiv.removeAllViews();
+        if(message.type!=1)return;
+        TextView commentsText=new TextView(context);
+        commentsText.setText(context.getString(R.string.count_comments,hc.chatGroupChats.loadCountComments(message.chatId,message.msgId)));
+        holder.commentsDiv.addView(commentsText);
     }
 
     private void bindReactions(MessageViewHolder holder,HCMessage message,long bindingVersion) {
@@ -717,32 +728,19 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             int position,
             @NonNull List<Object> payloads
     ) {
-        if(payloads.contains(PAYLOAD_REACTIONS) && holder instanceof MessageViewHolder) {
-            HCMessage message=messageList.get(position);
-            MessageViewHolder messageHolder=(MessageViewHolder)holder;
-            messageHolder.boundMessageId=message.msgId;
-            bindReactions(messageHolder,message,messageHolder.bindingVersion);
+        if(payloads.isEmpty()||!(holder instanceof MessageViewHolder)) {
+            super.onBindViewHolder(holder,position,payloads);
             return;
         }
-        if(payloads.contains(PAYLOAD_POLL) && holder instanceof MessageViewHolder) {
-            HCMessage message=messageList.get(position);
-            MessageViewHolder messageHolder=(MessageViewHolder)holder;
-            messageHolder.boundMessageId=message.msgId;
-            bindPoll(messageHolder,message);
-            return;
-        }
-        if((payloads.contains(PAYLOAD_READ)||payloads.contains(PAYLOAD_VIEWS)) && holder instanceof MessageViewHolder) {
-            HCMessage message=messageList.get(position);
-            MessageViewHolder messageHolder=(MessageViewHolder)holder;
-            messageHolder.boundMessageId=message.msgId;
-            bindReadStatus(messageHolder,message);
-            return;
-        }
-        if(payloads.contains(PAYLOAD_SERIES) && holder instanceof MessageViewHolder) {
-            bindSeries((MessageViewHolder)holder,position);
-            return;
-        }
-        super.onBindViewHolder(holder,position,payloads);
+        //За один кадр может прийти несколько: getMessages меняет и просмотры, и реакции, и комментарии
+        HCMessage message=messageList.get(position);
+        MessageViewHolder msgv=(MessageViewHolder)holder;
+        msgv.boundMessageId=message.msgId;
+        if(payloads.contains(PAYLOAD_REACTIONS))bindReactions(msgv,message,msgv.bindingVersion);
+        if(payloads.contains(PAYLOAD_COMMENTS))bindComments(msgv,message);
+        if(payloads.contains(PAYLOAD_POLL))bindPoll(msgv,message);
+        if(payloads.contains(PAYLOAD_READ)||payloads.contains(PAYLOAD_VIEWS))bindReadStatus(msgv,message);
+        if(payloads.contains(PAYLOAD_SERIES))bindSeries(msgv,position);
     }
 
 
@@ -1026,6 +1024,33 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
      */
     protected void refreshViews() {
         for(int i=0;i<messageList.size();i++)if(messageList.get(i).views>0)notifyItemChanged(i,PAYLOAD_VIEWS);
+    }
+
+    /**
+     * Свежие реакции и число комментариев сообщений ленты из getMessages (в БД уже сохранены)
+     *
+     * @param messages Сообщения с сервера
+     * @return void
+     */
+    protected void setMessagesReactions(List<HCMessage> messages) {
+        for(HCMessage m:messages) {
+            int i=getPositionById(m.msgId);
+            if(i==-1)continue;
+            if(m.type==1)notifyItemChanged(i,PAYLOAD_COMMENTS);
+            HCMessage message=messageList.get(i);
+            if(message.hasSameReactions(m))continue;
+            message.setReactions(m.reactions,m.selectedReaction);
+            notifyItemChanged(i,PAYLOAD_REACTIONS);
+        }
+    }
+
+    /**
+     * Перечитать из БД число комментариев под постами
+     *
+     * @return void
+     */
+    protected void refreshComments() {
+        for(int i=0;i<messageList.size();i++)if(messageList.get(i).type==1)notifyItemChanged(i,PAYLOAD_COMMENTS);
     }
 
     /**

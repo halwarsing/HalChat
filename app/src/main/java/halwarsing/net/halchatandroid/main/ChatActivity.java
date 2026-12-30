@@ -128,6 +128,8 @@ public class ChatActivity extends AppCompatActivity {
     private EditText messageInput;
     private long chatId;
     private long commentId;
+    //Пост, комментарии которого открыли поверх ленты, -1 - нет
+    private long openedPostId=-1;
     //Пространство: 0 - основной чат. Комментарии открываются с пространством поста
     private long spaceUid;
     private HCSpace space;
@@ -139,6 +141,7 @@ public class ChatActivity extends AppCompatActivity {
     //Голосовое из ссылки /call/, открывается один раз после загрузки дерева
     private String linkVoiceId;
     private static final java.util.regex.Pattern SPACE_LINK=java.util.regex.Pattern.compile("#([a-zA-Zа-яА-ЯёЁ0-9](?:[a-zA-Zа-яА-ЯёЁ0-9_\\-]*[a-zA-Zа-яА-ЯёЁ0-9])?)");
+    private static final java.util.regex.Pattern EMOJI_CODE=java.util.regex.Pattern.compile("\\[emoji-([0-9]{1,18})\\]");
     private final HalChatSpacesI spacesListener=new HalChatSpacesI() {
         @Override
         public void onSpacesChanged(long changedChatId) {
@@ -200,6 +203,8 @@ public class ChatActivity extends AppCompatActivity {
     private final Runnable viewsSendRunnable=this::sendMessagesViews;
     private boolean isViewsScheduled=false;
     private boolean isChatShown=false;
+    //От onStart до onStop: чат виден, уведомление о его сообщении не нужно. Читается из потоков WS и push
+    private volatile boolean isChatVisible=false;
     //Позиция прочитанного по увиденному (локально, до ответа сервера)
     private long viewedPosition=0;
     //Позиция прочитанного при открытии: чужие сообщения после неё ниже экрана - счётчик на «вниз» (комментарии - -1, без счётчика)
@@ -354,12 +359,11 @@ public class ChatActivity extends AppCompatActivity {
         spaceUid=getIntent().getLongExtra("spaceUid",0);
         if(savedInstanceState==null)linkVoiceId=getIntent().getStringExtra("voiceId");
 
-        NotificationHelper.clearChatNotifications(this,chatId);
-
         //Variables
         chat=hc.chatGroupChats.getChatInfo(chatId);
         if(chat==null) {
             //Чат удалён или пользователь вышел из него (например, открыт из старого уведомления)
+            NotificationHelper.clearChatNotifications(this,chatId);
             Toast.makeText(this,"Чат больше недоступен",Toast.LENGTH_SHORT).show();
             HalShareShortcuts.removeChat(this,chatId);
             finish();
@@ -455,10 +459,16 @@ public class ChatActivity extends AppCompatActivity {
                     runOnUiThread(() -> {
                         if(!isFinishing()&&!isDestroyed())ChatActivity.this.onNewMessage(data);
                     });
-                    return true;
+                    //Свёрнутый чат обновляется, но сообщения в нём не видно - нужно уведомление
+                    return isChatVisible;
+                }
+                if(data.chatId==chatId&&data.commentMsg!=-1) {
+                    runOnUiThread(()->{
+                        if(!isFinishing()&&!isDestroyed()&&messageAdapter.getMessageById(data.commentMsg)!=null)hc.chatGroupChats.updateMessage(chatId,data.commentMsg);
+                    });
                 }
                 //То же пространство (лента или комментарии рядом) - без уведомления, как раньше в основном чате
-                return data.chatId==chatId&&data.fromSpace==spaceUid;
+                return isChatVisible&&data.chatId==chatId&&data.fromSpace==spaceUid;
             }
 
             @Override
@@ -527,6 +537,14 @@ public class ChatActivity extends AppCompatActivity {
                     if(!isFinishing()&&!isDestroyed())messageAdapter.setMessagesViews(views);
                 });
             }
+
+            @Override
+            public void onMessagesReactions(long reactionsChatId,List<HCMessage> messages) {
+                if(reactionsChatId!=chatId)return;
+                runOnUiThread(()->{
+                    if(!isFinishing()&&!isDestroyed())messageAdapter.setMessagesReactions(messages);
+                });
+            }
         };
         hc.setChatInterface(chatInterfaceCallback);
 
@@ -548,9 +566,6 @@ public class ChatActivity extends AppCompatActivity {
         setupSpaces();
         HalChatFunctionsLib.setImageFromHalDrive(this,hc.hd,chat.icon,iconChatView);
         findViewById(R.id.chatE2eePill).setVisibility(isTrainingPlace()?View.VISIBLE:View.GONE);
-
-        //check Share Data
-        checkShareData();
 
         //Set clickable buttons and panel
         buttonBack.setOnClickListener((View v)->goBack());
@@ -580,6 +595,11 @@ public class ChatActivity extends AppCompatActivity {
 
             }
         });
+
+        //При повороте текст поля восстанавливает Android
+        if(savedInstanceState==null)applyDraft();
+        //check Share Data
+        checkShareData();
 
         //Pixel / Emoji
         pixelsSelectBtn.setOnClickListener((v)->selectEmojiSection(true));
@@ -691,7 +711,16 @@ public class ChatActivity extends AppCompatActivity {
         deleteButton.setOnClickListener(v -> stopRecording(true));
         sendRecordButton.setOnClickListener(v -> stopRecording(false));
 
-        closeAnswerDiv.setOnClickListener(v-> {answerType=0;answerMsg=null;answerDiv.setVisibility(View.GONE);});
+        closeAnswerDiv.setOnClickListener(v->{
+            boolean isEdit=answerType==2;
+            answerType=0;
+            answerMsg=null;
+            answerDiv.setVisibility(View.GONE);
+            if(!isEdit)return;
+            //Текст редактируемого сообщения не должен стать черновиком
+            messageInput.setText("");
+            applyDraft();
+        });
         answerDiv.setOnClickListener(v->{
             if(answerType!=0&&answerMsg!=null) {
                 goToMessage(answerMsg.msgId);
@@ -1859,23 +1888,19 @@ public class ChatActivity extends AppCompatActivity {
 
         if(answerType==2&&answerMsg!=null) {
             message.msgId=answerMsg.msgId;
+            //message собран как новое (type 0, без реакций и просмотров): в ленту - только версия с сервера, иначе у поста пропадают комментарии
             hc.chatGroupChats.sendEditMessage(message).thenAccept(res->{
-                if(res) {
-                    hc.hnUsers.getUserByUserId(message.fromId).thenAccept(hnUser -> {
-                        runOnUiThread(()-> {
-                            message.setFromIcon(iconOf(hnUser));
-                            messageAdapter.editMessage(message);
-                        });
-                    });
-                }
+                if(res)hc.chatGroupChats.updateMessage(message.chatId,message.msgId);
             });
             answerType=0;
             answerMsg=null;
+            applyDraft();
             return;
         }
 
         answerType=0;
         answerMsg=null;
+        saveDraft();
 
         //Polls
         List<String> variants=new ArrayList<>();
@@ -2014,6 +2039,7 @@ public class ChatActivity extends AppCompatActivity {
     }
 
     protected void openComments(long msgId) {
+        openedPostId=msgId;
         Intent intent=new Intent(ChatActivity.this,ChatActivity.class);
         intent.putExtra("uid",chatId);
         intent.putExtra("commentId",msgId);
@@ -2367,6 +2393,8 @@ public class ChatActivity extends AppCompatActivity {
     private void showAnswerDiv(HCMessage message,int type) {
         hc.hnUsers.getUserByUserId(message.fromId).thenAccept(user->runOnUiThread(()->{
             if(isFinishing()||isDestroyed())return;
+            //Редактирование занимает поле ввода, недописанное вернёт applyDraft
+            if(type==2)saveDraft();
             answerType=type;
             answerMsg=message;
 
@@ -2642,6 +2670,8 @@ public class ChatActivity extends AppCompatActivity {
                     message.time = msg.getLong("time");
                     //Комментарий сервер кладёт в пространство поста
                     message.fromSpace=msg.optLong("fromSpace",spaceUid);
+                    //1 - пост канала
+                    message.type=msg.optInt("type",message.type);
                     message.isSended=true;
                     hc.chatGroupChats.addMessageToChat(message,true);
                     runOnUiThread(() -> {
@@ -2766,7 +2796,8 @@ public class ChatActivity extends AppCompatActivity {
                         loadPinnedMessages();
                     }
 
-                    if(message.fromId!=hc.idUser) {
+                    //У свёрнутого чата звук даёт уведомление
+                    if(message.fromId!=hc.idUser&&isChatVisible) {
                         hc.playSound("resources/audio/receive_message.wav");
                     }
                 });
@@ -3022,6 +3053,17 @@ public class ChatActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        isChatVisible=true;
+        //Только это место: пропущенное в пространствах чата остаётся в шторке, пока его не откроют
+        NotificationHelper.clearPlaceNotification(this,chatId,spaceUid,commentId);
+        if(chatInterfaceCallback!=null&&hc.chatInterface!=chatInterfaceCallback) {
+            //Поверх открывали другой чат или комментарии, и новые сообщения сюда не приходили
+            hc.setChatInterface(chatInterfaceCallback);
+            messageAdapter.refreshComments();
+            if(openedPostId!=-1)hc.chatGroupChats.updateMessage(chatId,openedPostId);
+            openedPostId=-1;
+            if(isInitialShown)showSyncedMessages();
+        }
         NetRoute.addListener(relayListener);
         updateRelayBanner();
         if(callStrip!=null)callStrip.start();
@@ -3060,11 +3102,13 @@ public class ChatActivity extends AppCompatActivity {
         HalChatPoll.setUiState(HalChatPoll.UI_APP);
         isChatShown=false;
         if(messageAdapter!=null)flushMessagesViews();
+        saveDraft();
         super.onPause();
     }
 
     @Override
     protected void onStop() {
+        isChatVisible=false;
         NetRoute.removeListener(relayListener);
         if(callStrip!=null)callStrip.stop();
         userStatusUpdatesActive=false;
@@ -3396,8 +3440,14 @@ public class ChatActivity extends AppCompatActivity {
         else updateScrollToBottomButton();
     }
 
+    /**
+     * Сервер отклонил отправку, потому что открытого пространства больше нет или оно стало голосовым
+     *
+     * @param res Ответ сервера (может быть null)
+     * @return true - показать, что пространство удалено
+     */
     private boolean isSpaceRejected(JSONObject res) {
-        return spaceUid!=0&&commentId==-1&&res!=null&&res.optInt("errorCode",-1)==3&&res.optString("error").contains("spaceId");
+        return spaceUid!=0&&commentId==-1&&HalChatGroupChats.isSpaceError(res);
     }
 
     private void onSpaceRejected() {
@@ -3466,13 +3516,68 @@ public class ChatActivity extends AppCompatActivity {
         return msg.commentMsg==-1&&msg.fromSpace==spaceUid;
     }
 
+    //Drafts
+
+    /**
+     * Сохраняет недописанный текст этого места (HalChatDrafts), пустое поле удаляет черновик. Текст редактируемого сообщения - не черновик
+     *
+     * @return void
+     */
+    private void saveDraft() {
+        //null - чат оказался удалён, экран закрылся в onCreate
+        if(messageInput==null||answerType==2)return;
+        hc.chatDrafts.save(chatId,spaceUid,commentId,getInputText(),answerType==1&&answerMsg!=null?answerMsg.msgId:-1);
+    }
+
+    /**
+     * Возвращает черновик в пустое поле ввода, вместе с ответом на сообщение
+     *
+     * @return void
+     */
+    private void applyDraft() {
+        HalChatDrafts.Draft draft=hc.chatDrafts.get(chatId,spaceUid,commentId);
+        if(draft==null)return;
+        appendInputText(draft.text);
+        if(draft.answerMsg==-1)return;
+        TaskExecutorManager.getInstance().submitDecryptChatActivity("draftAnswer:"+chatId,()->{
+            HCMessage saved=hc.chatGroupChats.getMessageById(chatId,draft.answerMsg);
+            if(saved==null||saved.isDelete)return null;
+            HCMessage message=hc.chatGroupChats.decryptMessage(saved,hc.chatGroupChats.getPasswordChat(chatId));
+            runOnUiThread(()->{
+                //Пока загружалось, могли выбрать другое сообщение или уже отправить
+                if(answerType==0&&messageInput.length()>0)showAnswerDiv(message,1);
+            });
+            return null;
+        });
+    }
+
+    //Текст с кодами [emoji-N] в конец поля ввода: коды снова становятся картинками
+    private void appendInputText(String text) {
+        java.util.regex.Matcher m=EMOJI_CODE.matcher(text);
+        int from=0;
+        while(m.find()) {
+            Emoji emoji=hc.EPSystem.getEmojiById(Long.parseLong(m.group(1)));
+            if(emoji==null)continue;
+            messageInput.append(text.substring(from,m.start()));
+            //addEmojiToInput вставляет на место курсора
+            messageInput.setSelection(messageInput.length());
+            addEmojiToInput(emoji);
+            from=m.end();
+        }
+        messageInput.append(text.substring(from));
+        messageInput.setSelection(messageInput.length());
+    }
+
     //Share Data
 
     private void checkShareData() {
         Intent intent=getIntent();
         if(intent.hasExtra("shareDataText")) {
             //messageInput.setText(intent.getStringExtra("shareDataText"));
-            setMessageInput(Objects.requireNonNull(intent.getStringExtra("shareDataText")));
+            String text=Objects.requireNonNull(intent.getStringExtra("shareDataText"));
+            //Присланное дописывается к черновику, а не заменяет его
+            if(messageInput.length()==0)setMessageInput(text);
+            else messageInput.append("\n"+text);
         }
         if(intent.hasExtra("shareDataFiles")) {
             ArrayList<Uri> files=intent.getParcelableArrayListExtra("shareDataFiles");

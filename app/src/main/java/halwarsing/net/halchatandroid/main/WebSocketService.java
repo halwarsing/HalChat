@@ -27,10 +27,13 @@ public class WebSocketService extends Service {
     private final Handler reconnectHandler=new Handler(Looper.getMainLooper());
     private Runnable scheduledReconnect;
     private int connectionGeneration;
+    private static final long[] RECONNECT_DELAYS_MS={1000,2000,5000};
+    private static final long CONNECT_WAIT_MS=15_000;
+    private static final long STABLE_MS=30_000;
+    private int reconnectAttempt;
+    //Начало последнего подключения (elapsedRealtime)
+    private long connectSince=-CONNECT_WAIT_MS;
     private boolean destroyed;
-    //Столько ждём подключения и авторизации, прежде чем открытый экран начнёт подключение заново
-    private static final long CONNECT_WAIT_MS=20_000;
-    private long connectStartedMs;
 
     private PowerManager.WakeLock wakeLock;
     private static final String WEBSOCKET_URL = "wss://halchat.halwarsing.net/ws/";
@@ -85,8 +88,8 @@ public class WebSocketService extends Service {
     }
 
     /**
-     * Повторный запуск (открыли любой экран): если сеть сменилась без колбэка или соединения нет и переподключение
-     * не запланировано, подключается заново. Идущее подключение не прерывает CONNECT_WAIT_MS
+     * Повторный запуск (открыли приложение): если сеть сменилась без колбэка или соединения нет и переподключение
+     * не запланировано, подключается заново. Подключение, начатое меньше CONNECT_WAIT_MS назад, не прерывает
      *
      * @return void
      */
@@ -96,7 +99,7 @@ public class WebSocketService extends Service {
         if(!Objects.equals(currentNetwork,activeNetwork)) {
             switchNetwork(activeNetwork);
         } else if(hc.chatWS==null&&scheduledReconnect==null&&activeNetwork!=null&&poll==null
-                &&SystemClock.elapsedRealtime()-connectStartedMs>=CONNECT_WAIT_MS) {
+                &&SystemClock.elapsedRealtime()-connectSince>CONNECT_WAIT_MS) {
             connectWebSocket();
         }
     }
@@ -105,7 +108,8 @@ public class WebSocketService extends Service {
         OkHttpClient.Builder builder=new OkHttpClient.Builder()
                 .retryOnConnectionFailure(true)
                 .connectTimeout(10,TimeUnit.SECONDS)
-                .pingInterval(30,TimeUnit.SECONDS);
+                //Незаметный обрыв (лифт, метро) находится за 15-30 с
+                .pingInterval(15,TimeUnit.SECONDS);
         if(network!=null) {
             builder.socketFactory(network.getSocketFactory());
             builder.dns(hostname->Arrays.asList(network.getAllByName(hostname)));
@@ -138,6 +142,7 @@ public class WebSocketService extends Service {
         if(destroyed)return;
         NetRoute.onNetworkChanged();
         currentNetwork=network;
+        reconnectAttempt=0;
         cancelReconnect();
         cancelSocket();
         stopPoll();
@@ -164,7 +169,7 @@ public class WebSocketService extends Service {
         cancelSocket();
         evictPool(client);
 
-        connectStartedMs=SystemClock.elapsedRealtime();
+        connectSince=SystemClock.elapsedRealtime();
         int generation=++connectionGeneration;
         Log.e(TAG,"Start connection on network "+currentNetwork);
         Request request = new Request.Builder()
@@ -182,7 +187,9 @@ public class WebSocketService extends Service {
                 scheduledReconnect=null;
                 if(!destroyed&&failedGeneration==connectionGeneration)connectWebSocket();
             };
-            reconnectHandler.postDelayed(scheduledReconnect,5000);
+            //Соединение успело поработать - это новый обрыв, а не очередная неудача
+            if(SystemClock.elapsedRealtime()-connectSince>STABLE_MS)reconnectAttempt=0;
+            reconnectHandler.postDelayed(scheduledReconnect,RECONNECT_DELAYS_MS[Math.min(reconnectAttempt++,RECONNECT_DELAYS_MS.length-1)]);
         });
     }
 

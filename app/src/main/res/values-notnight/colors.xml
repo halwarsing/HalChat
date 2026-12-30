@@ -73,4 +73,6 @@
     <color name="halNyWire">#8A90A8</color>
     <color name="halNyOff">#B9BED0</color>
     <color name="halNySnow">#A67F9BD6</color>
+    <color name="halNyGreet1">#1AFE007E</color>
+    <color name="halNyGreet2">#1F3A01FF</color>
 </resources>

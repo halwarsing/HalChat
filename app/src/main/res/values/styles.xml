@@ -1320,4 +1320,59 @@
         <item name="android:ellipsize">end</item>
     </style>
 
+    <!--Итоги года (item_year_story). Цвет текста ставит код: белый, в истории 8 - halYearDark-->
+    <style name="HalYearText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:textSize">@dimen/yearBodyText</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="HalYearTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="android:textSize">@dimen/yearTitleText</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:lineSpacingMultiplier">0.85</item>
+        <item name="android:maxLines">3</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="HalYearTotal">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/yearTotalGap</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:textSize">@dimen/yearTotalText</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:maxLines">1</item>
+    </style>
+
+    <style name="HalYearTotalLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">@dimen/yearTotalLabel</item>
+        <item name="android:textColor">@color/white</item>
+    </style>
+
+    <!--Белая кнопка 52: «Поздравить», «Повторить»-->
+    <style name="HalYearButton" parent="HalMainButton">
+        <item name="android:background">@drawable/hal_year_btn_white</item>
+        <item name="background">@drawable/hal_year_btn_white</item>
+        <item name="android:textColor">@color/halYearButtonText</item>
+    </style>
+
+    <!--Вторая кнопка 52: «Посмотреть ещё раз»-->
+    <style name="HalYearButton.Quiet">
+        <item name="android:background">@drawable/hal_year_btn_quiet</item>
+        <item name="background">@drawable/hal_year_btn_quiet</item>
+        <item name="android:textColor">@color/white</item>
+    </style>
+
 </resources>

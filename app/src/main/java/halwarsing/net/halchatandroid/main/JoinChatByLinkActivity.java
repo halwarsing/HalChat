@@ -6,6 +6,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -36,7 +37,8 @@ public class JoinChatByLinkActivity extends AppCompatActivity {
 
     //Views
     private Button joinBtn;
-    private View chatInfo,pswBlock,pswError,e2ee,state;
+    private View chatInfo,pswBlock,e2ee,state;
+    private TextView pswError;
     private TextInputEditText pswInput;
 
     @Override
@@ -152,6 +154,11 @@ public class JoinChatByLinkActivity extends AppCompatActivity {
         HalState.bind(state,R.drawable.ic_link,getString(R.string.join_not_found),R.string.join_not_found_text,0,0,null);
     }
 
+    private void showNotInvited() {
+        showState();
+        HalState.bind(state,R.drawable.ic_lock,getString(R.string.join_not_invited),R.string.join_not_invited_text,0,0,null);
+    }
+
     /**
      * Вступает в чат. Пароль сохраняется на устройстве, если сервер его принял
      *
@@ -167,18 +174,31 @@ public class JoinChatByLinkActivity extends AppCompatActivity {
         pswError.setVisibility(View.GONE);
         TaskExecutorManager.getInstance().submitDecryptChatActivity("enterChat:"+chatId,()->{
             String password=psw==null?hc.hh.Str2Hash(typed,100,10):psw;
-            hc.chatGroupChats.enterNewChatWithoutThread(chatId,password,hc.hh.Str2Hash(password,100,10)).thenAccept(isJoined->runOnUiThread(()->{
+            hc.chatGroupChats.enterNewChatWithoutThread(chatId,password,hc.hh.Str2Hash(password,100,10)).thenAccept(result->runOnUiThread(()->{
                 if(!HalChatFunctionsLib.isAliveContext(this))return;
-                if(isJoined) {
+                if(result.isOk()) {
                     ChatActivity.openOverChatList(this,chatId,voiceId);
                     return;
                 }
-                //Пароль из ссылки не подошёл: дальше человек вводит его сам
-                psw=null;
-                e2ee.setVisibility(View.GONE);
-                pswBlock.setVisibility(View.VISIBLE);
-                pswError.setVisibility(View.VISIBLE);
+                if(result.errorCode==5) {
+                    showNotInvited();
+                    return;
+                }
                 joinBtn.setEnabled(true);
+                if(result.errorCode==3) {
+                    //Пароль из ссылки не подошёл: дальше человек вводит его сам
+                    psw=null;
+                    e2ee.setVisibility(View.GONE);
+                    pswBlock.setVisibility(View.VISIBLE);
+                }
+                String error=result.getError(this);
+                //Пароль из ссылки ещё может подойти, поля для ошибки на экране нет
+                if(psw!=null) {
+                    Toast.makeText(this,error,Toast.LENGTH_LONG).show();
+                    return;
+                }
+                pswError.setText(error);
+                pswError.setVisibility(View.VISIBLE);
             }));
             return null;
         });

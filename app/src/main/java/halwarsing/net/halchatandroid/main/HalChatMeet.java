@@ -252,20 +252,22 @@ public class HalChatMeet {
                 return;
             }
             TaskExecutorManager.getInstance().submitDecryptChatActivity("meetJoin:"+chatUid,()->{
-                CompletableFuture<Boolean> entered;
+                CompletableFuture<JoinResult> entered;
                 try {
                     entered=enterChat(chatUid,psw);
                 } catch (Exception e) {
                     Log.e(TAG,"enterChat",e);
-                    entered=CompletableFuture.completedFuture(false);
+                    entered=CompletableFuture.completedFuture(new JoinResult(-1));
                 }
-                entered.thenAccept(ok->activity.runOnUiThread(()->{
+                entered.thenAccept(result->activity.runOnUiThread(()->{
                     onEnd.run();
                     if(!HalChatFunctionsLib.isAliveContext(activity))return;
-                    if(ok) {
+                    if(result.isOk()) {
                         ChatActivity.openOverChatList(activity,chatUid);
                     } else {
-                        Toast.makeText(activity,"Не удалось вступить в чат",Toast.LENGTH_SHORT).show();
+                        //3 - пароль в публикации: человек его не вводил, «Пароль не подходит» непонятно
+                        String error=result.errorCode==3?"Не удалось вступить в чат":result.getError(activity);
+                        Toast.makeText(activity,error,Toast.LENGTH_LONG).show();
                     }
                 }));
                 return null;
@@ -283,15 +285,15 @@ public class HalChatMeet {
      *
      * @param chatUid UID чата
      * @param psw Пароль чата (100 hex)
-     * @return Future: true - можно открывать чат
+     * @return Future с итогом: isOk - можно открывать чат
      */
-    private CompletableFuture<Boolean> enterChat(long chatUid,String psw) {
-        if(hc.chatGroupChats.hasPasswordChat(chatUid))return CompletableFuture.completedFuture(true);
+    private CompletableFuture<JoinResult> enterChat(long chatUid,String psw) {
+        if(hc.chatGroupChats.hasPasswordChat(chatUid))return CompletableFuture.completedFuture(new JoinResult(0));
         String hash=hc.hh.Str2Hash(psw,100,10);
         if(hc.chatGroupChats.hasChatInDB(chatUid)) {
             return hc.chatGroupChats.enterChatWithoutThread(chatUid,psw,hash).exceptionally(error->{
                 Log.e(TAG,"enterChat",error);
-                return false;
+                return new JoinResult(-1);
             });
         }
         return hc.chatGroupChats.enterNewChatWithoutThread(chatUid,psw,hash);

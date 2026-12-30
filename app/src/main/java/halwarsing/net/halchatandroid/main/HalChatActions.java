@@ -55,7 +55,7 @@ public class HalChatActions {
                         if(actions.length()==0)return;
                         for(int i=actions.length()-1;i>=0;i--) {
                             HCAction action=HCAction.getFromJSONAPI(actions.getJSONObject(i));
-                            if(action!=null)processAction(action,lastAction>=0).join();
+                            if(action!=null)processAction(action,true,lastAction>=0).join();
                         }
 
                         if(newestActionId>lastAction) {
@@ -92,12 +92,12 @@ public class HalChatActions {
     /**
      * Применяет действие к локальным данным
      *
-     * @param action Действие с сервера (по WS или из getActions)
+     * @param action Действие с сервера
+     * @param isSync true - из getActions (могло уже прийти по WS), false - по WS
      * @param notify true - показать уведомление о приглашении, если чата ещё не было в БД
      * @return Future, завершается после применения действия
      */
-    protected CompletableFuture<Void> processAction(HCAction action,boolean notify) {
-        Log.e(TAG,"Action: "+action.type+";"+action.uid);
+    protected CompletableFuture<Void> processAction(HCAction action,boolean isSync,boolean notify) {
         CompletableFuture<?> actionFuture=CompletableFuture.completedFuture(null);
         switch (action.type) {
             case 0:
@@ -133,8 +133,10 @@ public class HalChatActions {
                 HCChat exitChat=hc.chatGroupChats.getChatInfo(action.fromChat);
                 //Из личного чата выход любого участника удаляет чат на сервере (exitChat: isDelete=1, isExit=1 обоим)
                 boolean isPrivate=exitChat!=null&&(exitChat.chatType==1||exitChat.chatType==3);
-                if(action.fromId==hc.idUser||isPrivate) {
+                if(isPrivate) {
                     hc.chatGroupChats.deleteChat(action.fromChat);
+                } else if(action.fromId==hc.idUser) {
+                    removeMyChat(action.fromChat,isSync);
                 } else {
                     hc.chatGroupChats.deleteChatUser(action.fromChat,action.fromId);
                 }
@@ -169,7 +171,7 @@ public class HalChatActions {
                 }
                 break;
             case 18:
-                //Chat settings changed (name, icon, id, public, type)
+                //Chat settings changed (name, icon, id, description, public, type)
                 actionFuture=hc.chatGroupChats.refreshChat(action.fromChat);
                 break;
             case 19:
@@ -203,13 +205,26 @@ public class HalChatActions {
             case 24:
                 //User kicked: меня - убрать чат, как при выходе; другого (только getActions) - из списка участников
                 if(action.toId==hc.idUser) {
-                    hc.chatGroupChats.deleteChat(action.fromChat);
+                    removeMyChat(action.fromChat,isSync);
                 } else {
                     hc.chatGroupChats.deleteChatUser(action.fromChat,action.toId);
                 }
                 break;
         }
         return actionFuture.thenApply(ignored->null);
+    }
+
+    /**
+     * Убирает чат, из которого я вышел или меня исключили. getActions отдаёт действие и после того, как я вошёл снова:
+     * тогда удалять ли чат, решает список чатов сервера, иначе пропали бы сообщения и пароль
+     *
+     * @param chatId UID чата
+     * @param isSync true - действие из getActions, false - по WS
+     * @return void
+     */
+    private void removeMyChat(long chatId,boolean isSync) {
+        if(!isSync)hc.chatGroupChats.deleteChat(chatId);
+        else if(hc.chatGroupChats.hasChatInDB(chatId))hc.chatGroupChats.checkChats();
     }
 
     /**

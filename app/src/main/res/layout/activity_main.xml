@@ -122,4 +122,50 @@
 
         <include layout="@layout/hal_tabbar"/>
     </LinearLayout>
+
+    <!--Салют 1 января (MainActivity.showParty). Слой не нажимается, поэтому список под ним работает-->
+    <FrameLayout
+        android:id="@+id/newYearParty"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:visibility="gone">
+        <halwarsing.net.halchatandroid.views.SaluteView
+            android:id="@+id/newYearSalute"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"/>
+        <LinearLayout
+            android:id="@+id/newYearPartyText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_margin="20dp"
+            android:orientation="vertical"
+            android:paddingStart="28dp"
+            android:paddingEnd="28dp"
+            android:paddingTop="22dp"
+            android:paddingBottom="22dp"
+            android:background="@drawable/hal_ny_party"
+            android:accessibilityLiveRegion="polite">
+            <TextView
+                android:id="@+id/newYearPartyTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:importantForAccessibility="no"
+                android:fontFamily="@font/manrope_extrabold"
+                android:textSize="24sp"
+                android:textColor="@color/white"/>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:importantForAccessibility="no"
+                android:text="@string/ny_new_text"
+                android:textSize="17sp"
+                android:textColor="@color/halNyPartyText"/>
+        </LinearLayout>
+    </FrameLayout>
 </FrameLayout>

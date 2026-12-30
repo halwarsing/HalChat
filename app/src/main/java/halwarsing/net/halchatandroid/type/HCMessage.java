@@ -37,6 +37,8 @@ public class HCMessage {
     public long fromSpace;
     //Число просмотров (getMessages.views, действие 21)
     public int views;
+    //Число комментариев под постом с сервера, -1 - неизвестно
+    public int countComments;
 
     public HCMessage(long uid, long msgId, long chatId, long fromId, long time, long answerMsg, long commentMsg, long fromSpace, String message,
                      JSONArray attachments, String soundMsg, String dataBot, String recordMic, byte[] encryptId,
@@ -77,6 +79,7 @@ public class HCMessage {
         this.hasPollResult=false;
         this.fromSpace=fromSpace;
         this.views=views;
+        this.countComments=-1;
     }
 
     public void setDecryptedMessage(String msg) {
@@ -115,6 +118,21 @@ public class HCMessage {
         this.reactions=Collections.unmodifiableList(sortedReactions);
         this.selectedReaction=selectedReaction;
         this.hasReactionData=true;
+    }
+
+    /**
+     * Совпадают ли реакции (числа и своя) с другой версией этого сообщения
+     *
+     * @param other Другая версия
+     * @return true - совпадают
+     */
+    public boolean hasSameReactions(HCMessage other) {
+        if(hasReactionData!=other.hasReactionData||selectedReaction!=other.selectedReaction||reactions.size()!=other.reactions.size())return false;
+        for(int i=0;i<reactions.size();i++) {
+            MessageReaction a=reactions.get(i),b=other.reactions.get(i);
+            if(a.emojiId!=b.emojiId||a.count!=b.count)return false;
+        }
+        return true;
     }
 
     public void applyReaction(long emojiId) {

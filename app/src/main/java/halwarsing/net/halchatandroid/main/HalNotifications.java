@@ -35,6 +35,7 @@ public final class HalNotifications {
     private static final String TAG="HCANTF";
     private static final String PREFS="halNotifications";
     private static final String KEY_ACCEPTED="accepted";
+    private static final String KEY_PUSH_DONE="pushDone";
     private static final Pattern PROFILE_PATH=Pattern.compile("/id(\\d+)/?");
     private static final Pattern MEET_PATH=Pattern.compile("/meet/id(\\d+)/?");
     private static final long PUSH_TIMEOUT_S=15;
@@ -221,6 +222,20 @@ public final class HalNotifications {
      */
     static boolean isAccepted(Context context,HalChat hc,HNNotification n) {
         return n.isInvite()&&getPrefs(context).getBoolean(KEY_ACCEPTED+n.uid,false)&&hc.chatGroupChats.hasPasswordChat(n.chatId);
+    }
+
+    /**
+     * Отмечает нажатие в шторке выполненным. Android может повторить старый Intent при открытии приложения,
+     * поэтому отметка хранится на диске
+     *
+     * @param context Контекст
+     * @param created Время создания Intent, 0 - Intent прошлой версии приложения
+     * @return true - выполняется впервые, false - это повтор
+     */
+    static boolean takePush(Context context,long created) {
+        if(created==0||getPrefs(context).getBoolean(KEY_PUSH_DONE+created,false))return false;
+        getPrefs(context).edit().putBoolean(KEY_PUSH_DONE+created,true).apply();
+        return true;
     }
 
     private static SharedPreferences getPrefs(Context context) {

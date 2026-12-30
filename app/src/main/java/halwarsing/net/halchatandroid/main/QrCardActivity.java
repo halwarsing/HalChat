@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -215,29 +216,48 @@ public class QrCardActivity extends AppCompatActivity {
     private void share() {
         if(card.getWidth()==0)return;
         Bitmap bitmap=drawCard();
-        CompletableFuture.supplyAsync(()->{
-            //Внешний кэш: file_paths.xml отдаёт через FileProvider только внешнюю память
-            File file=new File(getExternalCacheDir(),IMAGE_NAME+".png");
-            try(OutputStream out=new FileOutputStream(file)) {
-                bitmap.compress(Bitmap.CompressFormat.PNG,100,out);
-                return FileProvider.getUriForFile(this,getPackageName()+".provider",file);
-            } catch(IOException|IllegalArgumentException e) {
-                Log.e(TAG,"share",e);
-                return null;
-            }
-        }).thenAccept(uri->runOnUiThread(()->{
+        CompletableFuture.supplyAsync(()->getShareUri(this,bitmap,IMAGE_NAME)).thenAccept(uri->runOnUiThread(()->{
             if(!HalChatFunctionsLib.isAliveContext(this))return;
-            if(uri==null) {
-                toast(R.string.inv_qr_error);
-                return;
-            }
-            Intent send=new Intent(Intent.ACTION_SEND);
-            send.setType("image/png");
-            send.putExtra(Intent.EXTRA_STREAM,uri);
-            send.setClipData(ClipData.newRawUri(null,uri));
-            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(send,getString(R.string.inv_qr_share)));
+            if(uri==null)toast(R.string.inv_qr_error);
+            else openShare(this,uri,R.string.inv_qr_share);
         }));
+    }
+
+    /**
+     * Готовит картинку для системного «Поделиться». Вызывать не из главного потока
+     *
+     * @param context Контекст
+     * @param bitmap Картинка
+     * @param imageName Имя файла без расширения
+     * @return Адрес в FileProvider, null - не удалось записать
+     */
+    protected static Uri getShareUri(Context context,Bitmap bitmap,String imageName) {
+        //Внешний кэш: file_paths.xml отдаёт через FileProvider только внешнюю память
+        File file=new File(context.getExternalCacheDir(),imageName+".png");
+        try(OutputStream out=new FileOutputStream(file)) {
+            bitmap.compress(Bitmap.CompressFormat.PNG,100,out);
+            return FileProvider.getUriForFile(context,context.getPackageName()+".provider",file);
+        } catch(IOException|IllegalArgumentException e) {
+            Log.e(TAG,"getShareUri",e);
+            return null;
+        }
+    }
+
+    /**
+     * Системное «Поделиться» с картинкой
+     *
+     * @param activity Экран
+     * @param uri Адрес из getShareUri
+     * @param title Заголовок, R.string.*
+     * @return void
+     */
+    protected static void openShare(Activity activity,Uri uri,int title) {
+        Intent send=new Intent(Intent.ACTION_SEND);
+        send.setType("image/png");
+        send.putExtra(Intent.EXTRA_STREAM,uri);
+        send.setClipData(ClipData.newRawUri(null,uri));
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        activity.startActivity(Intent.createChooser(send,activity.getString(title)));
     }
 
     //До Android 10 для галереи нужно разрешение на память
@@ -251,7 +271,7 @@ public class QrCardActivity extends AppCompatActivity {
         Bitmap bitmap=drawCard();
         CompletableFuture.supplyAsync(()->{
             try {
-                saveImage(bitmap);
+                saveImage(this,bitmap,IMAGE_NAME);
                 return true;
             } catch(IOException e) {
                 Log.e(TAG,"save",e);
@@ -263,12 +283,14 @@ public class QrCardActivity extends AppCompatActivity {
     /**
      * Сохраняет картинку в Pictures/HalChat. Вызывать не из главного потока
      *
+     * @param context Контекст
      * @param bitmap Картинка
+     * @param imageName Начало имени файла, дальше - время
      * @return void
      * @throws IOException Не удалось записать
      */
-    private void saveImage(Bitmap bitmap) throws IOException {
-        String name=IMAGE_NAME+"-"+System.currentTimeMillis()+".png";
+    protected static void saveImage(Context context,Bitmap bitmap,String imageName) throws IOException {
+        String name=imageName+"-"+System.currentTimeMillis()+".png";
         if(Build.VERSION.SDK_INT<Build.VERSION_CODES.Q) {
             File dir=new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),SAVE_DIR);
             if(!dir.exists()&&!dir.mkdirs())throw new IOException("Failed mkdirs "+dir);
@@ -276,10 +298,10 @@ public class QrCardActivity extends AppCompatActivity {
             try(OutputStream out=new FileOutputStream(file)) {
                 bitmap.compress(Bitmap.CompressFormat.PNG,100,out);
             }
-            MediaScannerConnection.scanFile(getApplicationContext(),new String[]{file.getAbsolutePath()},new String[]{"image/png"},null);
+            MediaScannerConnection.scanFile(context.getApplicationContext(),new String[]{file.getAbsolutePath()},new String[]{"image/png"},null);
             return;
         }
-        ContentResolver resolver=getContentResolver();
+        ContentResolver resolver=context.getContentResolver();
         ContentValues values=new ContentValues();
         values.put(MediaStore.Images.Media.DISPLAY_NAME,name);
         values.put(MediaStore.Images.Media.MIME_TYPE,"image/png");
