@@ -482,7 +482,7 @@ public class HalChat {
             if(type==0)  {
                 chatGroupChats.deleteMessageById(action.fromMsg);
             } else if((type==1||type==17)&&action.jdata.has("newmsg")) {
-                action.newmsg=chatGroupChats.editMessage(chatGroupChats.jsonMsgToHCMSG(action.jdata.getJSONObject("newmsg")));
+                action.newmsg=chatGroupChats.editMessage(chatGroupChats.keepSelectedReaction(chatGroupChats.jsonMsgToHCMSG(action.jdata.getJSONObject("newmsg"))));
             } else if(type==3) {
                 if(chatGroupChats.hasChatInDB(action.fromChat)) {
                     passwordSync.requestMissingPassword(action.fromChat);

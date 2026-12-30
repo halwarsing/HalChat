@@ -1549,7 +1549,7 @@ public class HalChatGroupChats {
     }
 
     /**
-     * Сохраняет пачку сообщений с сервера одной транзакцией, новые передаёт дальше, у уже сохранённых обновляет число просмотров
+     * Сохраняет пачку сообщений с сервера одной транзакцией, новые передаёт дальше, у уже сохранённых обновляет просмотры, реакции и число комментариев
      *
      * @param msgs Сообщения в JSON с сервера
      * @param chat Чат
@@ -1561,6 +1561,7 @@ public class HalChatGroupChats {
         List<HCMessage> insertedMessages=new ArrayList<>();
         //Уже сохранённые: свежее число просмотров
         Map<Long,Integer> views=new HashMap<>();
+        List<HCMessage> stored=new ArrayList<>();
         boolean committed=false;
         synchronized(this) {
             db.beginTransaction();
@@ -1569,8 +1570,10 @@ public class HalChatGroupChats {
                     HCMessage msg = jsonMsgToHCMSG(msgs.getJSONObject(i));
                     if(addMessageToChatIfAbsent(msg)) {
                         insertedMessages.add(msg);
-                    } else if(msg.views>0) {
-                        views.put(msg.msgId,msg.views);
+                    } else {
+                        if(msg.views>0)views.put(msg.msgId,msg.views);
+                        updateStoredReactions(msg);
+                        stored.add(msg);
                     }
                 }
                 db.setTransactionSuccessful();
@@ -1585,6 +1588,8 @@ public class HalChatGroupChats {
 
         if(!committed)return -1;
         setMessagesViews(chat.chatUID,views);
+        //Все, а не только изменённые в БД: лента могла прочитать БД до этого ответа
+        if(!stored.isEmpty()&&hc.chatInterface!=null)hc.chatInterface.onMessagesReactions(chat.chatUID,stored);
         if(!isNew)return insertedMessages.size();
         for(int i=0;i<insertedMessages.size();i++) {
             HCMessage message=insertedMessages.get(i);
@@ -2038,6 +2043,7 @@ public class HalChatGroupChats {
                 parseMessageReactions(msg.optJSONObject("reactions")),
                 parseSelectedReaction(msg.opt("selectedReaction"))
         );
+        message.countComments=msg.optInt("countComments",-1);
         if(readMessages.remove(message.msgId))message.isReceived=true;
         return message;
     }
@@ -2124,6 +2130,36 @@ public class HalChatGroupChats {
                 selectedValues,
                 SQLiteDatabase.CONFLICT_REPLACE
         );
+    }
+
+    /**
+     * Реакции и число комментариев уже сохранённого сообщения из getMessages
+     *
+     * @param msg Сообщение с сервера
+     * @return void
+     */
+    private void updateStoredReactions(HCMessage msg) {
+        Cursor cur=getCursorMessageById(msg.msgId);
+        if(cur==null)return;
+        HCMessage old=getMessageFromCursor(cur,userId);
+        int oldComments=cur.getInt(cur.getColumnIndexOrThrow("countComments"));
+        cur.close();
+        if(!old.hasSameReactions(msg))storeMessageReactions(msg);
+        if(msg.type==1&&oldComments!=msg.countComments)db.execSQL("UPDATE `groupChatsMessages` SET `countComments`=? WHERE `msgId`=?",new Object[]{msg.countComments,msg.msgId});
+    }
+
+    /**
+     * Своя реакция из БД. Действие 1 сервер собирает одно на всех участников, selectedReaction в нём всегда 0
+     *
+     * @param msg Сообщение из действия
+     * @return Это же сообщение
+     */
+    protected HCMessage keepSelectedReaction(HCMessage msg) {
+        Cursor cur=db.rawQuery("SELECT `emojiId` FROM `groupChatsMessagesSelectedReaction` WHERE `fromId`=? AND `chatId`=? AND `msgId`=?",
+                new String[]{String.valueOf(userId),String.valueOf(msg.chatId),String.valueOf(msg.msgId)});
+        if(cur.moveToFirst())msg.selectedReaction=cur.getLong(0);
+        cur.close();
+        return msg;
     }
 
     private void loadMessageReactions(HCMessage message,long currentUserId) {
@@ -2216,9 +2252,12 @@ public class HalChatGroupChats {
 
     protected void deleteMessageById(long id) {
         // Чат нужен, чтобы обновить его строку в списке (последнее сообщение, счётчик)
-        long chatId=-1;
-        Cursor chatCur=db.rawQuery("SELECT `chatId` FROM `groupChatsMessages` WHERE `msgId`=? AND `isDelete`=0",new String[]{String.valueOf(id)});
-        if(chatCur.moveToFirst())chatId=chatCur.getLong(0);
+        long chatId=-1,commentMsg=-1;
+        Cursor chatCur=db.rawQuery("SELECT `chatId`,`commentMsg` FROM `groupChatsMessages` WHERE `msgId`=? AND `isDelete`=0",new String[]{String.valueOf(id)});
+        if(chatCur.moveToFirst()) {
+            chatId=chatCur.getLong(0);
+            commentMsg=chatCur.getLong(1);
+        }
         chatCur.close();
 
         db.execSQL("UPDATE `groupChatsMessages` SET `isDelete`=1 WHERE `msgId`=? AND `isDelete`=0",new String[]{
@@ -2229,6 +2268,8 @@ public class HalChatGroupChats {
         db.delete("groupChatsPollSelectedVariant","msgId=?",new String[]{String.valueOf(id)});
         NotificationHelper.removeMessageNotification(hc.context,id);
         if(chatId!=-1)notifyChatListUpdated(chatId);
+        //Удалён комментарий: число под постом
+        if(commentMsg!=-1&&hasMessageById(commentMsg))updateMessage(chatId,commentMsg);
 
         if(hc.chatInterface != null) {
             hc.chatInterface.onDeleteMessage(id);
@@ -2311,11 +2352,11 @@ public class HalChatGroupChats {
                 db.beginTransaction();
             }
             try {
-                db.execSQL("UPDATE `groupChatsMessages` SET `message`=?, `encryptId`=?, `attachments`=?, `time`=?, `answerMsg`=?, `commentMsg`=?, `type`=?, `soundMsg`=?, `recordMic`=?, `isSended`=?, `isReceived`=?, `isHalEnc`=?, `isPinned`=?, `data`=?, `v`=?, `views`=? WHERE `msgId`=? AND `isDelete`=0",new Object[]{
+                db.execSQL("UPDATE `groupChatsMessages` SET `message`=?, `encryptId`=?, `attachments`=?, `time`=?, `answerMsg`=?, `commentMsg`=?, `type`=?, `soundMsg`=?, `recordMic`=?, `isSended`=?, `isReceived`=?, `isHalEnc`=?, `isPinned`=?, `data`=?, `v`=?, `views`=?, `countComments`=? WHERE `msgId`=? AND `isDelete`=0",new Object[]{
                         message.message, message.encryptId, message.attachments.toString(), String.valueOf(message.time), String.valueOf(message.answerMsg), String.valueOf(message.commentMsg),
                         String.valueOf(message.type), message.soundMsg, message.recordMic,message.isSended?"1":"0",message.isReceived?"1":"0",
                         message.isHalEnc?"1":"0", message.isPinned?"1":"0",
-                        message.data==null?null:message.data.toString(),String.valueOf(message.v),String.valueOf(message.views),String.valueOf(message.msgId)
+                        message.data==null?null:message.data.toString(),String.valueOf(message.v),String.valueOf(message.views),message.countComments,String.valueOf(message.msgId)
                 });
                 storeMessageReactions(message);
                 if(ownsTransaction) {
@@ -2363,12 +2404,12 @@ public class HalChatGroupChats {
             }
             try {
                 db.execSQL("INSERT OR IGNORE INTO `groupChatsMessages` (`msgId`, `chatId`, `fromId`, `message`, `encryptId`, `attachments`, `time`, `isDelete`, `answerMsg`," +
-                                " `commentMsg`, `type`, `soundMsg`, `dataBot`, `recordMic`, `isSended`, `isReceived`, `isHalEnc`, `data`, `shareId`, `pixelId`, `isPinned`, `v`, `fromSpace`, `views`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                " `commentMsg`, `type`, `soundMsg`, `dataBot`, `recordMic`, `isSended`, `isReceived`, `isHalEnc`, `data`, `shareId`, `pixelId`, `isPinned`, `v`, `fromSpace`, `views`, `countComments`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         new Object[]{String.valueOf(msg.msgId),String.valueOf(msg.chatId),String.valueOf(msg.fromId),msg.message,
                                 msg.encryptId,msg.attachments.toString(),String.valueOf(msg.time),msg.isDelete?"1":"0",
                                 String.valueOf(msg.answerMsg),String.valueOf(msg.commentMsg),String.valueOf(msg.type),msg.soundMsg,
                                 msg.dataBot,msg.recordMic,msg.isSended?"1":"0",msg.isReceived?"1":"0",msg.isHalEnc?"1":"0",msg.data==null?null:msg.data.toString(),
-                                String.valueOf(msg.shareId),String.valueOf(msg.pixelId),msg.isPinned?"1":"0",String.valueOf(msg.v),String.valueOf(msg.fromSpace),String.valueOf(msg.views)});
+                                String.valueOf(msg.shareId),String.valueOf(msg.pixelId),msg.isPinned?"1":"0",String.valueOf(msg.v),String.valueOf(msg.fromSpace),String.valueOf(msg.views),msg.countComments});
                 storeMessageReactions(msg);
                 if(ownsTransaction) {
                     db.setTransactionSuccessful();
@@ -3294,22 +3335,23 @@ public class HalChatGroupChats {
         return out;
     }
 
-    protected void loadComments(long chatId,long msgId) {
-        TaskExecutorManager.getInstance().submitChatSync("loadComments:msgId:"+msgId,()->{
-            return null;
-        });
-    }
-
+    /**
+     * Число комментариев под постом: последнее с сервера, а пока его нет - сохранённые на устройстве
+     *
+     * @param chatId UID чата
+     * @param msgId UID поста
+     * @return Число комментариев
+     */
     protected int loadCountComments(long chatId,long msgId) {
-        Cursor cursor=db.rawQuery("SELECT * FROM `groupChatsMessages` WHERE `chatId`=? AND `isDelete`=0 AND `commentMsg`=?",new String[]{String.valueOf(chatId),String.valueOf(msgId)});
-        loadComments(chatId,msgId);
-
-        int count=cursor.getCount();
-
-        if(cursor.moveToFirst()) {
-            count=cursor.getCount();
-        }
-        cursor.close();
+        String[] args=new String[]{String.valueOf(chatId),String.valueOf(msgId)};
+        int count=-1;
+        Cursor cur=db.rawQuery("SELECT `countComments` FROM `groupChatsMessages` WHERE `chatId`=? AND `msgId`=?",args);
+        if(cur.moveToFirst())count=cur.getInt(0);
+        cur.close();
+        if(count>=0)return count;
+        cur=db.rawQuery("SELECT COUNT(*) FROM `groupChatsMessages` WHERE `chatId`=? AND `isDelete`=0 AND `commentMsg`=?",args);
+        count=cur.moveToFirst()?cur.getInt(0):0;
+        cur.close();
         return count;
     }
 

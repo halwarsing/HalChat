@@ -128,6 +128,8 @@ public class ChatActivity extends AppCompatActivity {
     private EditText messageInput;
     private long chatId;
     private long commentId;
+    //Пост, комментарии которого открыли поверх ленты, -1 - нет
+    private long openedPostId=-1;
     //Пространство: 0 - основной чат. Комментарии открываются с пространством поста
     private long spaceUid;
     private HCSpace space;
@@ -460,6 +462,11 @@ public class ChatActivity extends AppCompatActivity {
                     //Свёрнутый чат обновляется, но сообщения в нём не видно - нужно уведомление
                     return isChatVisible;
                 }
+                if(data.chatId==chatId&&data.commentMsg!=-1) {
+                    runOnUiThread(()->{
+                        if(!isFinishing()&&!isDestroyed()&&messageAdapter.getMessageById(data.commentMsg)!=null)hc.chatGroupChats.updateMessage(chatId,data.commentMsg);
+                    });
+                }
                 //То же пространство (лента или комментарии рядом) - без уведомления, как раньше в основном чате
                 return isChatVisible&&data.chatId==chatId&&data.fromSpace==spaceUid;
             }
@@ -528,6 +535,14 @@ public class ChatActivity extends AppCompatActivity {
                 if(viewsChatId!=chatId)return;
                 runOnUiThread(()->{
                     if(!isFinishing()&&!isDestroyed())messageAdapter.setMessagesViews(views);
+                });
+            }
+
+            @Override
+            public void onMessagesReactions(long reactionsChatId,List<HCMessage> messages) {
+                if(reactionsChatId!=chatId)return;
+                runOnUiThread(()->{
+                    if(!isFinishing()&&!isDestroyed())messageAdapter.setMessagesReactions(messages);
                 });
             }
         };
@@ -1873,15 +1888,9 @@ public class ChatActivity extends AppCompatActivity {
 
         if(answerType==2&&answerMsg!=null) {
             message.msgId=answerMsg.msgId;
+            //message собран как новое (type 0, без реакций и просмотров): в ленту - только версия с сервера, иначе у поста пропадают комментарии
             hc.chatGroupChats.sendEditMessage(message).thenAccept(res->{
-                if(res) {
-                    hc.hnUsers.getUserByUserId(message.fromId).thenAccept(hnUser -> {
-                        runOnUiThread(()-> {
-                            message.setFromIcon(iconOf(hnUser));
-                            messageAdapter.editMessage(message);
-                        });
-                    });
-                }
+                if(res)hc.chatGroupChats.updateMessage(message.chatId,message.msgId);
             });
             answerType=0;
             answerMsg=null;
@@ -2030,6 +2039,7 @@ public class ChatActivity extends AppCompatActivity {
     }
 
     protected void openComments(long msgId) {
+        openedPostId=msgId;
         Intent intent=new Intent(ChatActivity.this,ChatActivity.class);
         intent.putExtra("uid",chatId);
         intent.putExtra("commentId",msgId);
@@ -2660,6 +2670,8 @@ public class ChatActivity extends AppCompatActivity {
                     message.time = msg.getLong("time");
                     //Комментарий сервер кладёт в пространство поста
                     message.fromSpace=msg.optLong("fromSpace",spaceUid);
+                    //1 - пост канала
+                    message.type=msg.optInt("type",message.type);
                     message.isSended=true;
                     hc.chatGroupChats.addMessageToChat(message,true);
                     runOnUiThread(() -> {
@@ -3047,6 +3059,9 @@ public class ChatActivity extends AppCompatActivity {
         if(chatInterfaceCallback!=null&&hc.chatInterface!=chatInterfaceCallback) {
             //Поверх открывали другой чат или комментарии, и новые сообщения сюда не приходили
             hc.setChatInterface(chatInterfaceCallback);
+            messageAdapter.refreshComments();
+            if(openedPostId!=-1)hc.chatGroupChats.updateMessage(chatId,openedPostId);
+            openedPostId=-1;
             if(isInitialShown)showSyncedMessages();
         }
         NetRoute.addListener(relayListener);

@@ -10,7 +10,7 @@ import android.util.Log;
 //Инициализация sql баз данных, создание новых и обновление старых
 public class HalChatDatabaseHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "halchat.db";
-    private static final int DATABASE_VERSION = 27;
+    private static final int DATABASE_VERSION = 28;
     private static final String TAG = "HCDBC";
     SQLiteDatabase db;
     String[] UIDNames=new String[]{"msg","chats","chatUsers","chatActions","actions"};
@@ -150,6 +150,9 @@ public class HalChatDatabaseHelper extends SQLiteOpenHelper {
 
             //Drafts
             addDrafts(db);
+
+            //Post comments
+            addCountComments(db);
 
             Log.d(TAG,"Database tables created");
         } catch (Exception e) {
@@ -414,6 +417,11 @@ public class HalChatDatabaseHelper extends SQLiteOpenHelper {
         addColumnIfMissing(rdb,"groupChatsMessages","views","INTEGER NOT NULL DEFAULT 0");
     }
 
+    //countComments - число комментариев под постом (getMessages.countComments), -1 - сервер ещё не присылал
+    private void addCountComments(SQLiteDatabase rdb) {
+        addColumnIfMissing(rdb,"groupChatsMessages","countComments","INTEGER NOT NULL DEFAULT -1");
+    }
+
     /**
      * Сбрасывает views=1: единицу ставило и действие 7 без просмотра. Настоящие числа вернёт getMessages при открытии чата
      *
@@ -631,6 +639,9 @@ public class HalChatDatabaseHelper extends SQLiteOpenHelper {
             }
             if(oldVersion<27) {
                 addDrafts(db);
+            }
+            if(oldVersion<28) {
+                addCountComments(db);
             }
         } catch (Exception e) {
             Log.e(TAG,"Error upgrading",e);
